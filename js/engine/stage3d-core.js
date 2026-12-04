@@ -319,7 +319,7 @@
 
   function updateDetailCables() {
     detailCables.forEach(function (item) {
-      item.mesh.material.color.setHex(!detailId || !item.part || detailId === item.part ? item.color : 0x334155);
+      item.mesh.material.color.setHex(!detailId || detailId === 'domino' || !item.part || detailId === item.part ? item.color : 0x334155);
     });
   }
 
@@ -328,9 +328,10 @@
     if (!detail) return;
     detailId = id;
     if (onInspectCb) onInspectCb(id);
-    camYaw = 0.80;
-    camPitch = 0.31;
-    camDist = Math.max(3.0, detail.span / Math.min(0.53, 0.54 * camera.aspect));
+    camYaw = id === 'domino' ? 0.24 : 0.80;
+    camPitch = id === 'domino' ? 0.19 : 0.31;
+    camDist = id === 'domino' ? Math.max(1.36, 0.8 / camera.aspect)
+      : Math.max(3.0, detail.span / Math.min(0.53, 0.54 * camera.aspect));
     panOffset.set(0, 0, 0);
     updateDetailCables();
     updateCamera();
@@ -560,7 +561,7 @@
         return point.space.localToWorld(new THREE.Vector3().fromArray(point.at));
       });
       var color = Number('0x' + wire.circuit.color.slice(1));
-      var mesh = addCable3D(points[0], points[points.length - 1], color, false, i, { points: points, radius: 0.011 });
+      var mesh = addCable3D(points[0], points[points.length - 1], color, false, i, { points: points, radius: wire.radius || 0.011 });
       detailCables.push({ mesh: mesh, part: wire.part, color: color });
     });
     updateDetailCables();

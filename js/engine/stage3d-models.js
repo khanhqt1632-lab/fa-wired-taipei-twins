@@ -371,18 +371,64 @@
         var blockWidth = domino.width * mm;
         var blockLength = domino.length * mm;
         var step = domino.pitch * mm;
-        part(block, blockWidth, blockLength, domino.height * mm, 0x181f29, 0x0b1016, 0, 0, 0);
-        [-1, 1].forEach(function (side) {
-          var mount = cyl(0.010, 0.010, 0.009, 16, 0x111827);
-          mount.rotation.x = Math.PI / 2;
-          mount.position.set(0, side * domino.mounting * mm / 2, 0.036);
-          block.add(mount);
-          part(block, 0.012, blockLength, 0.027, 0x2c3642, false, side * blockWidth / 2, 0, 0.025);
+        // GD40-25A-12P, catalogue 3-37: open-sided bays on both sides of the center web.
+        var resin = 0x181d22;
+        var baseThickness = 4 * mm;
+        var bodyHeight = domino.height * mm;
+        var mountingHole = 5 * mm;
+        var bayLength = domino.poles * step;
+        var endLength = (blockLength - bayLength) / 2;
+        var centerWidth = 4 * mm;
+        var floor = -bodyHeight / 2;
+        var top = bodyHeight / 2;
+        var clampHeight = floor + baseThickness + 0.012;
+        var screwTop = clampHeight + 0.016;
+
+        part(block, blockWidth, bayLength, baseThickness, resin, 0, 0, floor + baseThickness / 2);
+        part(block, centerWidth, bayLength, bodyHeight - baseThickness, resin, 0, 0, baseThickness / 2);
+        [-1, 1].forEach(function (end) {
+          var endY = end * (bayLength + endLength) / 2;
+          var holeY = end * domino.mounting * mm / 2;
+          var endShape = new THREE.Shape();
+          endShape.moveTo(-blockWidth / 2, endY - endLength / 2);
+          endShape.lineTo(blockWidth / 2, endY - endLength / 2);
+          endShape.lineTo(blockWidth / 2, endY + endLength / 2);
+          endShape.lineTo(-blockWidth / 2, endY + endLength / 2);
+          endShape.closePath();
+          var hole = new THREE.Path();
+          hole.absarc(0, holeY, mountingHole / 2, 0, Math.PI * 2, true);
+          endShape.holes.push(hole);
+          var boss = new THREE.Mesh(new THREE.ExtrudeGeometry(endShape, {
+            depth: bodyHeight, bevelEnabled: false, curveSegments: 14
+          }), std(resin));
+          boss.position.z = floor;
+          block.add(boss);
+          [-1, 1].forEach(function (side) {
+            part(block, 0.024, 0.012, 0.003, 0x0b0e12, side * 0.037, endY, top + 0.0015);
+          });
         });
-        var clearGuard = mountedBox(block, [blockWidth + 0.018, blockLength - 0.038, 0.011],
-          [0, 0, 0.073], 0xcde9fa, false, { opacity: 0.16 });
-        clearGuard.material.depthWrite = false;
-        clearGuard.raycast = function () {};
+        for (var divider = 1; divider < domino.poles; divider++) {
+          var dividerY = bayLength / 2 - divider * step;
+          part(block, blockWidth - 0.004, 2 * mm, bodyHeight - baseThickness, resin, 0, dividerY, baseThickness / 2);
+        }
+
+        var clearGuard = new THREE.Group();
+        clearGuard.name = 'domino-clear-cover';
+        clearGuard.position.set(s.coverOpen && s.dominoLidLifted ? 0.23 : 0, 0, top + 0.003);
+        block.add(clearGuard);
+        var clearWidth = blockWidth + 0.005;
+        var clearLength = blockLength - 0.004;
+        function coverPanel(size, offset, opacity) {
+          var panel = mountedBox(clearGuard, size, offset, 0xe0f2ff, false, { opacity: opacity, rough: 0.18 });
+          panel.material.depthWrite = false;
+          panel.raycast = function () {};
+        }
+        coverPanel([clearWidth, clearLength, 0.006], [0, 0, 0.006], 0.12);
+        [-1, 1].forEach(function (side) {
+          coverPanel([0.005, clearLength, 0.015], [side * clearWidth / 2, 0, 0], 0.42);
+          coverPanel([clearWidth, 0.005, 0.015], [0, side * clearLength / 2, 0], 0.42);
+          coverPanel([0.029, 0.022, 0.011], [0, side * 0.302, 0.003], 0.38);
+        });
 
         var dominoContacts = [];
         var poles = [];
@@ -390,21 +436,25 @@
           var py = ((domino.poles - 1) / 2 - row) * step;
           var route = routes[Math.floor(row / 2)];
           var terminalKey = route ? route.to : null;
-          part(block, blockWidth - 0.018, 0.009, 0.033, 0x33404c, false, 0, py - step / 2, 0.038);
-          part(block, blockWidth - 0.021, 0.025, 0.010, 0xb49448, false, 0, py, 0.038);
           var contacts = [];
           [-1, 1].forEach(function (side) {
-            var terminal = screw(terminalKey, true);
+            var terminalX = side * 0.035;
+            part(block, blockWidth / 2 - centerWidth / 2 - 0.002, 0.031, 0.009,
+              0xb8954f, terminalX, py, clampHeight - 0.007);
+            var terminal = cyl(0.016, 0.016, 0.010, 20, 0xc7a45a, { metal: 0.65, rough: 0.35 });
+            terminal.rotation.x = Math.PI / 2;
             terminal.name = 'domino-screw';
-            terminal.scale.setScalar(0.21);
-            terminal.position.set(side * 0.031, py, 0.051);
+            terminal.userData.terminalKey = terminalKey;
+            terminal.position.set(terminalX, py, screwTop - 0.005);
             block.add(terminal);
+            part(block, 0.020, 0.003, 0.001, 0x4b4030, terminalX, py, screwTop);
+            part(block, 0.003, 0.020, 0.001, 0x4b4030, terminalX, py, screwTop + 0.0003);
             contacts.push(terminal);
           });
           poles.push(contacts);
           if (s.coverOpen && route) {
             var pinTag = label(route.contacts[row % 2], { h: 0.032, fontSize: 23 });
-            pinTag.position.set(0.13, py, 0.066);
+            pinTag.position.set(0.11, py, top + 0.008);
             block.add(pinTag);
           }
         }
@@ -418,24 +468,26 @@
           collar.position.set(-1.10, py, 0.045);
           g.add(collar);
           cableEntries.push({ key: route.to, mesh: collar });
-          if (s.coverOpen) pair.forEach(function (pole, indexInPair) {
+          if (s.coverOpen) pair.forEach(function (pole) {
             var incoming = pole[0];
             var channelY = centerY + incoming.position.y;
             internalWires.push({
-              circuit: route, pole: indexInPair,
+              circuit: route, radius: 0.006,
               points: [
                 { space: collar, at: [0, 0, 0] },
                 { space: g, at: [-0.96, channelY, -0.028] },
-                { space: g, at: [dominoX - 0.14, channelY, -0.028] },
-                { space: incoming, at: [0, 0, 0.011] }
+                { space: block, at: [-blockWidth / 2 - 0.034, incoming.position.y, clampHeight - 0.009] },
+                { space: block, at: [-0.046, incoming.position.y, clampHeight - 0.007] }
               ]
             });
           });
         });
         if (s.coverOpen) {
-          var internal = label(domino.model + ' · 12P', { h: 0.063 });
+          var internal = label(domino.model + ' · 12P', { h: 0.044 });
           internal.position.set(dominoX, centerY + 0.39, 0.099);
           g.add(internal);
+          block.userData.inspect = 'domino';
+          details.domino = { part: block, anchor: clearGuard, name: domino.model };
         }
 
         var hinge = new THREE.Group();
@@ -518,10 +570,11 @@
                 rear.add(pinTag);
                 var channel = -0.22 - routeIndex * 0.034 - j * 0.014;
                 internalWires.push({
-                  part: info.id, circuit: route, pole: j,
+                  part: info.id, circuit: route, radius: 0.006,
                   points: [
-                    { space: from, at: [0, 0, 0.03] },
-                    { space: g, at: [from.position.x, centerY + channel, 0.075] },
+                    { space: block, at: [0.046, from.position.y, clampHeight - 0.007] },
+                    { space: block, at: [blockWidth / 2 + 0.020 + (2 * routeIndex + j) * 0.006, from.position.y, top + 0.006] },
+                    { space: g, at: [dominoX + blockWidth / 2 + 0.084 + j * 0.013, centerY + channel, 0.11] },
                     { space: g, at: [-0.95, centerY + channel, 0.17] },
                     { space: hinge, at: [0.12, channel, -0.14] },
                     { space: hinge, at: [info.x + x, channel, -0.14] },

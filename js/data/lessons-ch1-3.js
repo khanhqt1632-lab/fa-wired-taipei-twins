@@ -19,14 +19,15 @@
         zh: '透過 GD40-25A-12P 端子排連接 IDNet 與標示燈電源。打開面板查看端子與內部配線。',
         en: 'Connect the IDNet and lamp supply pairs through the GD40-25A-12P terminal block. Open the cover to inspect the terminals and internal wiring.'
       },
-      defaults: { idnetOn: true, power24On: true, lampWireOn: false, mcpTriggered: false, phonePlugged: false, coverOpen: false, facpOpen: false },
+      defaults: { idnetOn: true, power24On: true, lampWireOn: false, mcpTriggered: false, phonePlugged: false, coverOpen: false, facpOpen: false, dominoLidLifted: true },
       controls: [
         { key: 'facpOpen', type: 'toggle', label: { vi: 'Mở tủ FACP 4100ES', zh: '打開 4100ES 火警總機', en: 'Open the 4100ES FACP' } },
         { key: 'coverOpen', type: 'toggle', label: { vi: 'Mở mặt hộp PBL', zh: '打開 PBL 面板', en: 'Open PBL cover' } },
         { key: 'idnetOn', type: 'toggle', label: { vi: 'Đường truyền IDNet (cặp L+/L−)', zh: 'IDNet 通訊線 (L+/L−)', en: 'IDNet bus (L+/L− pair)' } },
         { key: 'lampWireOn', type: 'toggle', label: { vi: 'Nguồn đèn 24 VDC (cặp F+/F−)', zh: '24VDC 標示燈 (F+/F−)', en: '24 VDC lamp supply (F+/F− pair)' } },
         { key: 'mcpTriggered', type: 'toggle', label: { vi: 'Kéo tay báo cháy 4099-9004', zh: '拉下 4099-9004 手動發信機', en: 'Pull 4099-9004 alarm station' }, isAlarm: true },
-        { key: 'phonePlugged', type: 'toggle', label: { vi: 'Cắm điện thoại PCCC', zh: '插入消防電話', en: 'Plug in firefighter phone' } }
+        { key: 'phonePlugged', type: 'toggle', label: { vi: 'Cắm điện thoại PCCC', zh: '插入消防電話', en: 'Plug in firefighter phone' } },
+        { key: 'dominoLidLifted', type: 'toggle', label: { vi: 'Nhấc nắp trong của domino', zh: '移開端子台透明蓋', en: 'Lift the terminal block cover' } }
       ],
       terminalPairs: [
         { id: 'la', from: 'FACP:IDNet LA±', to: 'DOMINO:LA±', code: 'L', label: 'LA+/LA− → domino', part: 'mcp', sourcePins: ['LA+', 'LA−'], contacts: ['L+', 'L−'], devicePins: ['LA+', 'LA−'], color: '#f97316', direction: -1 },
