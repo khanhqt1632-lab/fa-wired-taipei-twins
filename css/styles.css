@@ -662,6 +662,12 @@ html:not(.dark) .hiw-status-banner.supervisory { color: #b45309; }
 }
 html:not(.dark) .hiw-schematic-wrap { background: #f8fafc; }
 .hiw-schematic { width: 100%; height: auto; display: block; }
+.hiw-pbl-schematic-toolbar { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+.hiw-pbl-schematic-toggle {
+  padding: 4px 8px; color: var(--text-primary); background: transparent;
+  border: 1px solid var(--border-color); border-radius: 5px; cursor: pointer;
+}
+.hiw-schematic-wrap:has(.hiw-pbl-schematic) + .hiw-legend-row { display: none; }
 .hiw-wire-flow {
   stroke-dasharray: 6 6;
   animation: wireFlowAnim 0.7s linear infinite;

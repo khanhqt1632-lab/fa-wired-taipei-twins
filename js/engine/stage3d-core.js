@@ -18,6 +18,8 @@
   var currentLessonSlug = '';
 
   var camYaw = 0.36, camPitch = 0.44, camDist = 7.8;
+  var panOffset, dragButton;
+  var worldPerPixel;
   var dragPointer = null, movedPx = 0, lastX = 0, lastY = 0;
   var raycaster, mouse;
   var onInteractCb = null;
@@ -71,6 +73,7 @@
 
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(39, 1, 0.1, 100);
+    panOffset = new THREE.Vector3();
     updateCamera();
 
     var hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.98);
@@ -118,13 +121,16 @@
     var y = distance * Math.sin(camPitch) + 0.95;
     var z = distance * Math.cos(camYaw) * Math.cos(camPitch);
     var focusX = isPbl ? 1.86 * (1 - overview) : 0;
-    camera.position.set(x + focusX, y, z);
-    camera.lookAt(focusX, 0.95, 0);
+    camera.position.set(x + focusX, y, z).add(panOffset);
+    camera.lookAt(focusX + panOffset.x, 0.95 + panOffset.y, panOffset.z);
+    worldPerPixel = 2 * distance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / Math.max(1, canvas.clientHeight);
   }
 
   function bindEvents() {
     canvas.addEventListener('pointerdown', function (e) {
-      if (dragPointer !== null || e.button !== 0) return;
+      if (dragPointer !== null || (e.button !== 0 && e.button !== 1)) return;
+      if (e.button === 1) e.preventDefault();
+      dragButton = e.button;
       dragPointer = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
       movedPx = 0;
@@ -138,12 +144,26 @@
       movedPx += Math.abs(dx) + Math.abs(dy);
       lastX = e.clientX;
       lastY = e.clientY;
-      camYaw -= dx * 0.0075;
-      camPitch = Math.max(-1.48, Math.min(1.48, camPitch + dy * 0.0065));
+      if (dragButton === 1) {
+        var right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+        var up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+        panOffset.addScaledVector(right, -dx * worldPerPixel);
+        panOffset.addScaledVector(up, dy * worldPerPixel);
+      } else {
+        camYaw -= dx * 0.0075;
+        camPitch = Math.max(-1.48, Math.min(1.48, camPitch + dy * 0.0065));
+      }
       updateCamera();
     });
     canvas.addEventListener('lostpointercapture', function (e) {
       if (e.pointerId === dragPointer) dragPointer = null;
+    });
+
+    canvas.addEventListener('mousedown', function (e) {
+      if (e.button === 1) e.preventDefault();
+    });
+    canvas.addEventListener('auxclick', function (e) {
+      if (e.button === 1) e.preventDefault();
     });
 
     canvas.addEventListener('wheel', function (e) {
@@ -343,6 +363,7 @@
     if (currentLessonSlug !== lesson.slug) {
       lerpState = {};
       currentLessonSlug = lesson.slug;
+      panOffset.set(0, 0, 0);
       updateCamera();
     }
 
@@ -597,7 +618,12 @@
     rotateRight: function () { camYaw += 0.35; updateCamera(); },
     zoomIn: function () { camDist = Math.max(1.2, camDist / 1.18); updateCamera(); },
     zoomOut: function () { camDist = Math.min(16, camDist * 1.18); updateCamera(); },
-    resetView: function () { camYaw = 0.36; camPitch = 0.44; camDist = 7.8; updateCamera(); },
+    resetView: function () {
+      if (!camera) return;
+      camYaw = 0.36; camPitch = 0.44; camDist = 7.8;
+      panOffset.set(0, 0, 0);
+      updateCamera();
+    },
     toggleLabels: function () { labelsVisible = !labelsVisible; return labelsVisible; },
     setWireMode: function (v) { wireMode = !!v; selectedTerminal = null; highlightSelectedScrew(); },
     setCableCode: function (c) { activeCableCode = c || 'L'; },

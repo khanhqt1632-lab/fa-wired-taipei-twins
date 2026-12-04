@@ -4,44 +4,87 @@
 
   function L(vi, zh, en) { var lang = (root.FAWired.I18n && root.FAWired.I18n.lang) || 'vi'; return lang === 'zh' ? zh : (lang === 'en' ? en : vi); }
 
-  function renderPbl(container, lesson, state, sim) {
-    var ys = [54, 80, 120, 146];
-    var routes = lesson.terminalPairs.map(function (pair, index) {
-      var y = ys[index];
-      var isSignal = pair.code === 'L';
-      var live = isSignal ? state.idnetOn : sim.loadActive;
-      var color = live ? (isSignal ? '#fb923c' : '#facc15') : '#64748b';
-      var label = ['LA+/LA−', 'LB+/LB−', 'F+/F− (1)', 'F+/F− (2)'][index];
-      var end = index === 3 ? 305 : 326;
-      return '<text x="138" y="' + (y - 4) + '" text-anchor="end" fill="#cbd5e1" font-size="9">' + label + '</text>' +
-        '<path d="M 84 ' + y + ' H 157 M 231 ' + y + ' H ' + end + '" fill="none" stroke="' + color + '" stroke-width="2.4"/>' +
-        '<circle cx="157" cy="' + y + '" r="3" fill="' + color + '"/><circle cx="231" cy="' + y + '" r="3" fill="' + color + '"/>';
+  var pblPaired = false;
+
+  function renderPbl(container, state, sim) {
+    var routes = [
+      { y: 95, from: 'LA', terminal: 'L', to: 'LA', color: state.idnetOn ? '#fb923c' : '#8492a6' },
+      { y: 145, from: 'LB', terminal: 'L', to: 'LB', color: state.idnetOn ? '#fb923c' : '#8492a6' },
+      { y: 220, from: 'F', terminal: 'F', to: '', color: sim.loadActive ? '#facc15' : '#8492a6' },
+      { y: 295, from: 'F', terminal: 'F', to: '', color: state.phonePlugged ? '#38bdf8' : '#8492a6' }
+    ];
+
+    function text(x, y, value, options) {
+      return '<text x="' + x + '" y="' + y + '" ' + (options || '') + '>' + value + '</text>';
+    }
+
+    function terminal(x, y, value, position, color) {
+      return '<circle cx="' + x + '" cy="' + y + '" r="3" fill="#0f172a" stroke="' + color + '" stroke-width="1.5"/>' +
+        text(x + (position === 'end' ? -8 : 8), y + 4, value, 'text-anchor="' + position + '"');
+    }
+
+    var wires = routes.map(function (route, index) {
+      var signs = pblPaired ? ['+/−'] : ['+', '−'];
+      return signs.map(function (sign, pin) {
+        var y = route.y + (pblPaired ? 0 : pin === 0 ? -8 : 8);
+        var color = route.color;
+        var componentPin = index === 3 ? (pblPaired ? 'A/B' : pin === 0 ? 'A' : 'B') : route.to + sign;
+        return '<g class="pbl-conductor" data-circuit="' + ['LA', 'LB', 'F1', 'F2'][index] + '">' +
+          '<path d="M 81 ' + y + ' H 126 M 218 ' + y + ' H 268" fill="none" stroke="' + color + '" stroke-width="2"/>' +
+          '<path d="M 169 ' + y + ' H 218" fill="none" stroke="' + color + '" stroke-width="1" opacity=".55"/>' +
+          terminal(81, y, route.from + sign, 'end', color) +
+          terminal(126, y, route.terminal + sign, 'start', color) +
+          terminal(268, y, componentPin, 'start', color) + '</g>';
+      }).join('');
     }).join('');
+
+    var trackDivider = [119, 184, 257, 331].map(function (y) {
+      return '<path d="M 127 ' + y + ' H 217" stroke="#475569" stroke-width="1"/>';
+    }).join('');
+    var spareContacts = [141, 162, 183, 204].map(function (x) {
+      return '<circle cx="' + x + '" cy="366" r="4" fill="#0f172a" stroke="#8492a6" stroke-width="1.5"/>';
+    }).join('');
+
     container.innerHTML = [
-      '<svg class="hiw-schematic" viewBox="0 0 460 233" role="img" aria-label="PBL / IDNet / 24 VDC" xmlns="http://www.w3.org/2000/svg">',
-      '<rect x="7" y="18" width="77" height="154" rx="7" fill="#16223a" stroke="#64748b"/>',
-      '<text x="45" y="38" fill="#f1f5f9" font-size="11" text-anchor="middle">4100ES</text>',
-      '<text x="45" y="101" fill="#94a3b8" font-size="10" text-anchor="middle">FACP</text>',
-      '<rect x="148" y="7" width="305" height="188" rx="8" fill="#0f172a" stroke="#64748b"/>',
-      '<text x="432" y="28" fill="#f8fafc" font-size="12" text-anchor="end">PBL</text>',
-      '<rect x="157" y="22" width="74" height="148" rx="5" fill="#1e293b" stroke="#475569"/>',
-      '<text x="194" y="39" fill="#f8fafc" font-size="9" text-anchor="middle">DOMINO · 12</text>',
-      routes,
-      '<rect x="326" y="41" width="113" height="52" rx="5" fill="#16223a" stroke="#fb923c"/>',
-      '<text x="382" y="62" fill="#f8fafc" font-size="11" text-anchor="middle">4099-9004</text>',
-      '<text x="382" y="78" fill="#fdba74" font-size="9" text-anchor="middle">' + sim.sysState + ' · IDNet</text>',
-      '<rect x="326" y="105" width="113" height="30" rx="5" fill="#16223a" stroke="' + (sim.loadActive ? '#facc15' : '#475569') + '"/>',
-      '<text x="382" y="124" fill="#f8fafc" font-size="10" text-anchor="middle">CM-FL1 · 24 VDC</text>',
-      '<text x="313" y="149" fill="#cbd5e1" font-size="9">F+/F− (2)</text>',
-      '<text x="432" y="178" fill="#cbd5e1" font-size="10" text-anchor="end">' + L('Ổ điện thoại PCCC', '消防電話插孔', 'Firefighter phone jack') + '</text>',
-      '<text x="230" y="220" text-anchor="middle" fill="#94a3b8" font-size="10">' + L('Mỗi nét biểu diễn một cặp hai lõi (+/−)', '每條線代表一對芯線 (+/−)', 'Each line represents one two-core pair (+/−)') + '</text>',
-      '</svg>'
+      '<div class="hiw-pbl-schematic-toolbar"><button type="button" class="hiw-pbl-schematic-toggle" aria-pressed="' + pblPaired + '">' +
+        (pblPaired ? L('Xem từng lõi', '顯示各芯線', 'Show conductors') : L('Gộp theo cặp', '依線對合併', 'Show pairs')) + '</button></div>',
+      '<svg class="hiw-schematic hiw-pbl-schematic" viewBox="0 0 407 445" role="img" aria-label="' +
+        L('Sơ đồ đấu dây hộp báo cháy PBL', 'PBL 火警綜合盤接線圖', 'PBL fire alarm box wiring diagram') + '" xmlns="http://www.w3.org/2000/svg">',
+      '<g font-family="system-ui,sans-serif" fill="#e2e8f0" font-size="11">',
+      '<rect x="6" y="50" width="75" height="278" rx="5" fill="#16223a" stroke="#64748b"/>',
+      '<rect x="113" y="8" width="287" height="396" rx="8" fill="#0f172a" stroke="#64748b" stroke-dasharray="5 3"/>',
+      '<rect x="126" y="50" width="92" height="336" rx="5" fill="#1e293b" stroke="#64748b"/>',
+      '<rect x="268" y="60" width="122" height="108" rx="5" fill="#16223a" stroke="#fb923c"/>',
+      '<rect x="268" y="191" width="122" height="57" rx="5" fill="#16223a" stroke="' + routes[2].color + '"/>',
+      '<rect x="268" y="265" width="122" height="61" rx="5" fill="#16223a" stroke="' + routes[3].color + '"/>',
+      text(44, 36, 'FACP', 'text-anchor="middle" font-weight="700"'),
+      text(44, 70, '4100ES', 'text-anchor="middle" font-weight="700"'),
+      text(388, 32, 'PBL', 'text-anchor="end" font-weight="700" font-size="16"'),
+      text(172, 70, 'DOMINO · 12', 'text-anchor="middle" font-weight="700"'),
+      text(377, 82, '4099-9004', 'text-anchor="end" font-weight="700"'),
+      text(377, 121, 'IDNet · ' + sim.sysState, 'text-anchor="end" fill="#fdba74" font-size="10"'),
+      text(377, 213, 'CM-FL1', 'text-anchor="end" font-weight="700"'),
+      text(377, 233, '24 VDC · 12 mA', 'text-anchor="end" fill="#cbd5e1" font-size="10"'),
+      text(377, 287, L('Ổ điện thoại', '消防電話插孔', 'Phone jack'), 'text-anchor="end" font-weight="700"'),
+      text(377, 307, L('Hai đầu dây', '兩條引線', 'Two leads'), 'text-anchor="end" fill="#cbd5e1" font-size="10"'),
+      trackDivider,
+      spareContacts,
+      text(172, 350, L('4 chân chưa ghi', '4 個未標記端子', '4 unmarked terminals'), 'text-anchor="middle" font-size="9" fill="#cbd5e1"'),
+      wires,
+      text(203, 421, L('A/B tại ổ điện thoại: ký hiệu minh họa hai đầu dây.', '電話插孔 A/B：兩條引線的示意標記。', 'Phone jack A/B: diagram labels for the two leads.'), 'text-anchor="middle" font-size="10" fill="#94a3b8"'),
+      text(203, 436, L('Domino: giữ nhãn cực theo DWG. Không có số cọc trong vùng PBL.', '端子排沿用 DWG 極性，PBL 區域未標端子編號。', 'Domino polarities follow the DWG. PBL terminal numbers are unspecified.'), 'text-anchor="middle" font-size="9" fill="#94a3b8"'),
+      '</g></svg>'
     ].join('');
+    container.querySelector('.hiw-pbl-schematic-toggle').onclick = function () {
+      pblPaired = !pblPaired;
+      renderPbl(container, state, sim);
+      container.querySelector('.hiw-pbl-schematic-toggle').focus();
+    };
   }
 
   function render(container, lesson, state, sim) {
     if (!container) return;
-    if (lesson.sceneType === 'pbl') return renderPbl(container, lesson, state, sim);
+    if (lesson.sceneType === 'pbl') return renderPbl(container, state, sim);
     var active = sim.loadActive || sim.relayEnergized || sim.sysState === 'ALARM';
     var flowCls = active ? 'hiw-wire-flow' : '';
     var idnetColor = state.idnetOn !== false ? '#f97316' : '#475569';
