@@ -1,0 +1,400 @@
+(function (root) {
+  'use strict';
+  root.FAWired = root.FAWired || {};
+
+  root.FAWired.CATALOGUE_CATEGORIES = [
+    { id: 'all', label: { vi: 'Tất cả thiết bị', zh: '全部設備', en: 'All Devices' } },
+    { id: 'panel', label: { vi: 'Tủ Trung tâm & Nguồn', zh: '火警總機與電源', en: 'Panels & Power' } },
+    { id: 'module', label: { vi: 'Module Địa chỉ 4090', zh: '4090 定址模組', en: '4090 Modules' } },
+    { id: 'sensor', label: { vi: 'Đầu báo 4098 & EOL', zh: '4098 探測器與終端電阻', en: '4098 Sensors & EOL' } },
+    { id: 'field', label: { vi: 'Hiện trường PCCC & Nước', zh: '現場水系統與消防箱', en: 'Field & Sprinkler' } },
+    { id: 'deluge_co2', label: { vi: 'Xả nước Thông tầng & CO2', zh: '放水型與CO2滅火', en: 'Deluge & CO2' } },
+    { id: 'pa', label: { vi: 'Truyền thanh Bosch PA', zh: 'Bosch 緊急廣播', en: 'Bosch PA & Phone' } },
+    { id: 'em', label: { vi: 'Đèn Khẩn cấp & Vô tuyến', zh: '緊急照明與無線電', en: 'EM / EXIT & Radio' } }
+  ];
+
+  var NONE_EOL = { vi: 'Không dùng', zh: '無需使用', en: 'None' };
+
+  root.FAWired.CATALOGUE_DEVICES = [
+    {
+      id: '4100es', model: 'Simplex 4100ES', brand: 'Simplex', category: 'panel',
+      name: { vi: 'Tủ trung tâm báo cháy địa chỉ 4100ES (4100-9706 Touch)', zh: 'Simplex 4100ES 智慧型火警受信總機', en: '4100ES Addressable Fire Alarm Control Panel' },
+      specs: {
+        vi: '120–240 VAC · 24 VDC ES-PS (9.5–12.7A) · IDNet 2 / 2+2 (250 điểm/card, 0.8mA/dev) · 610×1016×296mm (2-Bay)',
+        zh: '120–240 VAC · 24 VDC ES-PS (9.5–12.7A) · IDNet 2 / 2+2 (每卡 250 點, 0.8mA/顆) · 610×1016×296mm (2-Bay)',
+        en: '120–240 VAC · 24 VDC ES-PS (9.5–12.7A) · IDNet 2 / 2+2 (250 pts/card, 0.8mA/dev) · 610×1016×296mm (2-Bay)'
+      },
+      pinout: {
+        vi: 'IDNet+ / IDNet- (18–12 AWG UTP, tối đa 1219m), NAC/IDNAC 29VDC, RUI+, RUI-, Aux 24V (2A)',
+        zh: 'IDNet+ / IDNet- (18–12 AWG UTP, 最遠 1219m), NAC/IDNAC 29VDC, RUI+, RUI-, Aux 24V (2A)',
+        en: 'IDNet+ / IDNet- (18–12 AWG UTP, max 1219m), NAC/IDNAC 29VDC, RUI+, RUI-, Aux 24V (2A)'
+      },
+      eol: { vi: '3.3 kΩ (trên card Zone 4100-5013)', zh: '3.3 kΩ (4100-5013 傳統迴路卡)', en: '3.3 kΩ (on 4100-5013 IDC card)' },
+      source: '1. Tủ báo cháy / S4100-1031.pdf',
+      lessonSlug: 'light-a-lamp'
+    },
+    {
+      id: 'eps-cabinet', model: 'SIMPLEX電源供應器 (Cheng-An)', brand: '承安實業 / Simplex', category: 'panel',
+      name: { vi: 'Tủ nguồn phụ 24VDC & Ắc quy dự phòng (EPS)', zh: '自動充電蓄電池組及不斷電裝置', en: '24VDC Auxiliary Power Supply Cabinet (EPS)' },
+      specs: {
+        vi: '610×400×200 mm · Ắc quy 24V 4.5Ah · 2 ống nghe điện thoại chữa cháy · Ngõ ra 24VDC Bus (P/S/SS/R/G)',
+        zh: '610×400×200 mm · 24V 4.5Ah 蓄電池組 · 附消防電話話筒二支 · 24VDC 電源輸出 (P/S/SS/R/G)',
+        en: '610×400×200 mm · 24V 4.5Ah battery pack · 2 fire phone handsets · 24VDC Bus outputs (P/S/SS/R/G)'
+      },
+      pinout: {
+        vi: 'AC Input -> Nguồn sạc tự động -> +24VDC / 0V (P, S, SS, R, G Line)',
+        zh: 'AC 輸入 -> 自動充電電源模組 -> +24VDC / 0V (P, S, SS, R, G 線)',
+        en: 'AC Input -> Auto-charging PSU -> +24VDC / 0V (P, S, SS, R, G Lines)'
+      },
+      eol: NONE_EOL,
+      source: '1. Tủ báo cháy / SIMPLEX電源供應器 Host Panel.pdf',
+      lessonSlug: 'horn-strobe'
+    },
+    {
+      id: '4004r', model: 'Simplex 4004R', brand: 'Simplex', category: 'panel',
+      name: { vi: 'Tủ điều khiển xả khí CO2 tự động 2 vùng (Cross-Zone)', zh: '4004R 二氧化碳氣體滅火控制主機', en: '4004R Suppression Release Control Panel' },
+      specs: {
+        vi: 'UL/FM · 24 VDC · 2 vùng đầu báo nhiệt 135°F/194°F (Cross-Zone) · Còi, đèn báo xả, tiếp điểm chuyển mạch',
+        zh: 'UL/FM 認證 · 24 VDC · 雙迴路 135°F/194°F Cross-Zone 偵測 · 警報與釋放移報接點',
+        en: 'UL/FM listed · 24 VDC · Dual-zone 135°F/194°F Cross-Zone detection · Release & status transfer contacts'
+      },
+      pinout: {
+        vi: 'IDC1/IDC2 (3.3kΩ EOL), Ngõ ra van xả, 3 tiếp điểm khô Lỗi/Báo động/Đã xả',
+        zh: 'IDC1/IDC2 (3.3kΩ EOL)、電磁閥釋放輸出、故障/警報/釋放三組乾接點',
+        en: 'IDC1/IDC2 (3.3kΩ EOL), Release Solenoid Out, Trouble/Alarm/Released Dry Contacts'
+      },
+      eol: { vi: '3.3 kΩ (IDC) · 6.8 kΩ (trên 3× 4090-9001 giám sát)', zh: '3.3 kΩ (IDC) · 6.8 kΩ (3顆 4090-9001 移報)', en: '3.3 kΩ (IDC) · 6.8 kΩ (on 3× 4090-9001 monitors)' },
+      source: '16. DS-25002-4 / TT-2506068 p.13',
+      lessonSlug: 'co2-suppression'
+    },
+    {
+      id: '4090-9001', model: '4090-9001 (IM)', brand: 'Simplex', category: 'module',
+      name: { vi: 'Module giám sát ngõ vào địa chỉ (Supervised IAM)', zh: '監視模組 4090-9001 (IM)', en: 'Supervised Individual Addressable Module (IAM)' },
+      specs: {
+        vi: 'Cấp nguồn trực tiếp từ IDNet (0.8 mA standby, 1 địa chỉ) · Kích thước 40×44×32 mm · Đế âm đơn',
+        zh: '由 IDNet 直接供電 (0.8 mA 待機, 1 個位址) · 尺寸 40×44×32 mm · 單聯接線盒安裝',
+        en: 'IDNet loop-powered (0.8 mA standby, 1 address) · 40×44×32 mm · Single-gang box mount'
+      },
+      pinout: {
+        vi: '1: +IDNET | 2: -IDNET | 3: IN- | 4: IN+ (mắc song song trở 6.8 kΩ tại tiếp điểm NO)',
+        zh: '1: +IDNET | 2: -IDNET | 3: IN- | 4: IN+ (現場 NO 接點末端並聯 6.8 kΩ)',
+        en: '1: +IDNET | 2: -IDNET | 3: IN- | 4: IN+ (parallel 6.8 kΩ EOL at field NO contact)'
+      },
+      eol: { vi: '6.8 kΩ 1/2W (4081-9004) hoặc 4.7 kΩ + 1.8 kΩ (T-Sense)', zh: '6.8 kΩ 1/2W (4081-9004) 或 4.7 kΩ + 1.8 kΩ (T-Sense)', en: '6.8 kΩ 1/2W (4081-9004) or 4.7 kΩ + 1.8 kΩ (T-Sense)' },
+      source: '5. SIMPLEX-Datasheet / 4090-0001.pdf',
+      lessonSlug: 'light-a-lamp'
+    },
+    {
+      id: '4090-9002', model: '4090-9002 (RM)', brand: 'Simplex', category: 'module',
+      name: { vi: 'Module điều khiển Rơ-le địa chỉ (Relay IAM)', zh: '控制模組 4090-9002 (RM)', en: 'Addressable Form-C Relay IAM' },
+      specs: {
+        vi: 'Nguồn IDNet (1 địa chỉ) · Tiếp điểm Form-C SPDT 2A @ 24VDC / 0.5A @ 120VAC · 105×105×35 mm',
+        zh: 'IDNet 供電 (1 個位址) · Form-C SPDT 繼電器 2A @ 24VDC / 0.5A @ 120VAC · 105×105×35 mm',
+        en: 'IDNet loop-powered (1 address) · Form-C SPDT 2A @ 24VDC / 0.5A @ 120VAC · 105×105×35 mm'
+      },
+      pinout: {
+        vi: '3: +IDNET | 4: -IDNET | 5: N.C. (Khóa từ) | 6: COM | 7: N.O. (Chuông/Thang máy) | 1,2,8: Trống',
+        zh: '3: +IDNET | 4: -IDNET | 5: N.C. (磁力門扣) | 6: COM | 7: N.O. (聲光/電梯) | 1,2,8: 空腳',
+        en: '3: +IDNET | 4: -IDNET | 5: N.C. (Mag-Lock) | 6: COM | 7: N.O. (Horn/Elevator) | 1,2,8: Empty'
+      },
+      eol: NONE_EOL,
+      source: '5. SIMPLEX-Datasheet / 4090-0002.pdf',
+      lessonSlug: 'magnetic-door-lock'
+    },
+    {
+      id: '4090-9101', model: '4090-9101 (MM)', brand: 'Simplex', category: 'module',
+      name: { vi: 'Module chuyển đổi vùng đầu báo thường (Monitor ZAM)', zh: '傳統模組 / 訊號轉換模組 4090-9101 (MM)', en: 'Class B Monitor Zone Adapter Module (ZAM)' },
+      specs: {
+        vi: 'Cần nguồn ngoài 24VDC (P-Line, 16mA supv / 72mA alarm) + IDNet · Quản lý tối đa 20 đầu báo thường',
+        zh: '需外接 24VDC (P線, 待機 16mA / 警報 72mA) + IDNet · 每迴路最多接 20 顆傳統探測器',
+        en: 'Requires external 24VDC (P-Line, 16mA supv / 72mA alarm) + IDNet · Up to 20 two-wire detectors'
+      },
+      pinout: '1: +24V | 2: 0V | 3: +IDNET | 4: -IDNET | 5,6: Zone Pwr | 7: IDC+ (L1) | 8: IDC- (C1/C2)',
+      eol: { vi: '3.3 kΩ 1W (4081-9002) tại đầu báo cuối tuyến', zh: '3.3 kΩ 1W (4081-9002) 裝於末端探測器', en: '3.3 kΩ 1W (4081-9002) at last detector' },
+      source: '5. SIMPLEX-Datasheet / 4090-0003.pdf',
+      lessonSlug: 'zam-conventional'
+    },
+    {
+      id: '4090-9118', model: '4090-9118 (IO)', brand: 'Simplex', category: 'module',
+      name: { vi: 'Module Giám sát & Điều khiển kết hợp (Relay IAM w/ T-Sense)', zh: '監視控制模組 4090-9118 (IO)', en: 'Relay IAM with Supervised T-Sense Input' },
+      specs: {
+        vi: 'Nguồn IDNet (1 địa chỉ, 2 điểm con) · Rơ-le 2A @ 30VDC / 0.5A @ 120VAC · 105×105×35 mm',
+        zh: 'IDNet 直接供電 (1 位址含 2 子點) · 繼電器 2A @ 30VDC / 0.5A @ 120VAC · 105×105×35 mm',
+        en: 'IDNet powered (1 address, 2 sub-points) · Relay 2A @ 30VDC / 0.5A @ 120VAC · 105×105×35 mm'
+      },
+      pinout: {
+        vi: '1: MON+ | 2: MON- (6.8kΩ) | 3: +IDNET | 4: -IDNET | 5: N.C. | 6: COM | 7: N.O. | 8: Trống',
+        zh: '1: MON+ | 2: MON- (6.8kΩ) | 3: +IDNET | 4: -IDNET | 5: N.C. | 6: COM | 7: N.O. | 8: 空腳',
+        en: '1: MON+ | 2: MON- (6.8kΩ) | 3: +IDNET | 4: -IDNET | 5: N.C. | 6: COM | 7: N.O. | 8: Empty'
+      },
+      eol: { vi: '6.8 kΩ (TT-2506068) hoặc 4.7kΩ+1.8kΩ · 10 kΩ (chân 6-7 cửa cuốn)', zh: '6.8 kΩ (TT-2506068) · 鐵捲門 6-7 端加裝 10 kΩ', en: '6.8 kΩ (TT-2506068) · 10 kΩ across 6-7 on fire shutter' },
+      source: '5. SIMPLEX-Datasheet / 4090-0007.pdf',
+      lessonSlug: 'indoor-smoke-damper'
+    },
+    {
+      id: '4090-9116', model: '4090-9116', brand: 'Simplex', category: 'module',
+      name: { vi: 'Module cách ly ngắn mạch đường truyền IDNet', zh: 'IDNet 短路隔離模組 4090-9116', en: 'IDNet Communications Short-Circuit Isolator' },
+      specs: {
+        vi: 'Nguồn IDNet (1 địa chỉ) · Cách ly hai chiều tự động khi chập mạch hoặc chạm đất · Max 10Ω giữa 2 isolator',
+        zh: 'IDNet 供電 (1 位址) · 短路或接地故障雙向自動隔離 · 兩隔離器間阻抗上限 10Ω',
+        en: 'IDNet powered (1 address) · Bi-directional automatic short/earth isolation · Max 10Ω between isolators'
+      },
+      pinout: {
+        vi: '3: +IDNET_A | 4: -IDNET_A | 7: +IDNET_B | 8: -IDNET_B | 1,2,5,6: Trống',
+        zh: '3: +IDNET_A | 4: -IDNET_A | 7: +IDNET_B | 8: -IDNET_B | 1,2,5,6: 空腳',
+        en: '3: +IDNET_A | 4: -IDNET_A | 7: +IDNET_B | 8: -IDNET_B | 1,2,5,6: Empty'
+      },
+      eol: NONE_EOL,
+      source: '5. SIMPLEX-Datasheet / 4090-0005.pdf',
+      lessonSlug: 'idnet-isolator'
+    },
+    {
+      id: '4090-9117', model: '4090-9117', brand: 'Simplex', category: 'module',
+      name: { vi: 'Module cách ly nguồn 24VDC điều khiển qua IDNet', zh: '24VDC 電源隔離模組 4090-9117', en: 'Addressable 24VDC Power Isolator' },
+      specs: {
+        vi: 'Đóng cắt cách ly hai chiều nguồn DC tối đa 2A @ 32VDC · Tự tiêu thụ 10mA @ 24V + IDNet',
+        zh: '雙向電子開關隔離系統直流電源最大 2A @ 32VDC · 耗電 10mA @ 24V + IDNet',
+        en: 'Bi-directional dual-port DC power isolation up to 2A @ 32VDC · 10mA @ 24V + IDNet'
+      },
+      pinout: '24VA+ / 24VA- | IDNet+ / IDNet- | 24VB+ / 24VB-',
+      eol: NONE_EOL,
+      source: '5. SIMPLEX-Datasheet / 4090-0006.pdf',
+      lessonSlug: 'idnet-isolator'
+    },
+    {
+      id: '4090-9007', model: '4090-9007 (SIGIAM)', brand: 'Simplex', category: 'module',
+      name: { vi: 'Module điều khiển mạch Chuông đèn / Loa có giám sát', zh: '訊號控制模組 4090-9007', en: 'IDNet Signal IAM (NAC / Speaker Control)' },
+      specs: {
+        vi: '24VDC NAC (0.5A) hoặc Loa 25V/70.7V (12.5W/35W) · Tiêu thụ 2 unit loads IDNet · Style Y/Z',
+        zh: '24VDC NAC (0.5A) 或 25V/70.7V 廣播喇叭 (12.5W/35W) · 佔 2 個 IDNet 負載 · Style Y/Z',
+        en: '24VDC NAC (0.5A) or 25V/70.7V Audio Speakers (12.5W/35W) · 2 IDNet unit loads · Style Y/Z'
+      },
+      pinout: 'LOOP (+,-,SHLD) | SIGNAL IN (-,+,SHLD) | RETURN (-,+) | SIGNAL OUT (-,+,SHLD)',
+      eol: '10 kΩ 1/2W (4081-9008)',
+      source: '5. SIMPLEX-Datasheet / 4090-0010.pdf',
+      lessonSlug: 'horn-strobe'
+    },
+    {
+      id: '4090-9005', model: '4090-9005 (SRP)', brand: 'Simplex', category: 'module',
+      name: { vi: 'Module kích hoạt & giám sát van điện từ xả nước (SRP)', zh: '放水釋放監視模組 4090-9005 (SRP)', en: 'Suppression Release Peripheral (SRP)' },
+      specs: {
+        vi: 'Cấp nguồn 24VDC riêng (SCN 2.0mm×2C FR, max 100m) + IDNet SB · Giám sát cuộn coil van điện từ',
+        zh: '專用 24VDC 電源 (SCN 2.0mm×2C FR, 限 100m) + IDNet SB · 全時監視電磁閥線圈',
+        en: 'Dedicated 24VDC feed (SCN 2.0mm×2C FR, max 100m) + IDNet SB · Supervises deluge solenoid coil'
+      },
+      pinout: {
+        vi: 'IDNet (SB) | 24VDC (SCN) | Ngõ ra van điện từ SDR (TB 13-14 trong hộp 放水模組箱)',
+        zh: 'IDNet (SB) | 24VDC (SCN) | 電磁閥釋放輸出 SDR (放水模組箱 TB 13-14)',
+        en: 'IDNet (SB) | 24VDC (SCN) | Solenoid Release Output SDR (TB 13-14 in Deluge Box)'
+      },
+      eol: { vi: 'Diode/Resistor giám sát tại cuộn coil van điện từ', zh: '電磁閥線圈並聯專用監視二極體/電阻組', en: 'Supervisory diode/resistor across solenoid coil' },
+      source: '13.放水型資料 / SIMPLEX 1010906.pdf',
+      lessonSlug: 'atrium-deluge-zone'
+    },
+    {
+      id: '4090-9120', model: '4090-9120 (6-PT)', brand: 'Simplex', category: 'module',
+      name: { vi: 'Module đa điểm 6 ngõ (4 vào T-Sense + 2 Rơ-le Form-C)', zh: '六點監視控制模組 4090-9120', en: 'Six Point I/O Module (4 Inputs / 2 Relays)' },
+      specs: {
+        vi: '24VDC (30mA max) + 1 địa chỉ IDNet (6 sub-points) · 2 Rơ-le 2A @ 30VDC',
+        zh: '24VDC (最大 30mA) + 1 個 IDNet 位址 (6 子點) · 2 組 Form-C 繼電器 2A @ 30VDC',
+        en: '24VDC (30mA max) + 1 IDNet address (6 sub-points) · 2 Form-C relays 2A @ 30VDC'
+      },
+      pinout: '+1,-1..+4,-4 | IDNet+,IDNet- | 24V,24VC | OUT1 (NC,COM,NO) | OUT2 (NC,COM,NO)',
+      eol: { vi: '6.8 kΩ (đơn) hoặc 4.7kΩ + 1.8kΩ (T-Sense)', zh: '6.8 kΩ (單接點) 或 4.7kΩ + 1.8kΩ (T-Sense)', en: '6.8 kΩ (single) or 4.7kΩ + 1.8kΩ (T-Sense)' },
+      source: '5. SIMPLEX-Datasheet / 4090-0009.pdf',
+      lessonSlug: 'fire-pump'
+    },
+    {
+      id: '4090-9008-9010', model: '4090-9008 / 9010', brand: 'Simplex', category: 'module',
+      name: { vi: 'Module Rơ-le kép DPDT (9008) & Rơ-le dòng cao 8A (9010)', zh: '雙接點 / 8A 高電流控制模組', en: 'Dual Relay IAM (9008) & 8A Relay IAM (9010)' },
+      specs: {
+        vi: '9008: 2×Form C cầu chì 2A | 9010: 1 NO + 1 NC riêng 8A @ 250VAC/30VDC (3.5A cảm kháng)',
+        zh: '9008：雙組 Form-C 附 2A 保險絲 | 9010：獨立 NO/NC 高電流 8A @ 250VAC/30VDC (電感性 3.5A)',
+        en: '9008: Dual Form-C w/ 2A fuses | 9010: Separate NO & NC 8A @ 250VAC/30VDC (3.5A inductive)'
+      },
+      pinout: '9008: 2×(NO,C,NC) + COMM(-,+) | 9010: NO,NO,NC,NC + COMM(-,+)',
+      eol: NONE_EOL,
+      source: '5. SIMPLEX-Datasheet / S4090-0014 & S4090-0015',
+      lessonSlug: 'multi-shutter-relays'
+    },
+    {
+      id: '4098-9714', model: '4098-9714 + 4098-9792', brand: 'Simplex', category: 'sensor',
+      name: { vi: 'Đầu báo khói quang địa chỉ TrueAlarm & Đế chuẩn', zh: '定址式光電偵煙探測器 4098-9714', en: 'TrueAlarm Analog Photoelectric Smoke Sensor' },
+      specs: {
+        vi: 'IDNet 24–40VDC (400µA typ) · 7 mức nhạy (0.2%–3.7%/ft) · Ø124×54 mm · Nhựa Frost White',
+        zh: 'IDNet 24–40VDC (400µA) · 7 段靈敏度 (0.2%–3.7%/ft) · Ø124×54 mm · 霧白色外殼',
+        en: 'IDNet 24–40VDC (400µA typ) · 7 sensitivity levels (0.2%–3.7%/ft) · Ø124×54 mm · Frost White'
+      },
+      pinout: {
+        vi: 'Đế 4098-9792: +COM (IDNet+), -COM (IDNet-) · Không cần nguồn phụ 24V',
+        zh: '底座 4098-9792：+COM (IDNet+)、-COM (IDNet-) · 無需外接 24V 電源',
+        en: '4098-9792 Base: +COM (IDNet+), -COM (IDNet-) · No external 24V needed'
+      },
+      eol: { vi: 'Không dùng (địa chỉ số)', zh: '無需使用 (數位定址)', en: 'None (digital addressable)' },
+      source: '5. SIMPLEX-Datasheet / 4098-0019.pdf & Rev G',
+      lessonSlug: 'smoke-co-sensor'
+    },
+    {
+      id: '4098-co', model: 'Simplex Smoke + CO', brand: 'Simplex', category: 'sensor',
+      name: { vi: 'Đầu báo khói tích hợp cảm biến khí CO địa chỉ (4 dây)', zh: '偵煙探測器(附一氧化碳檢知)', en: 'Addressable Smoke + CO Multi-Sensor (4-Wire)' },
+      specs: {
+        vi: 'IDNet (Line L) + Nguồn phụ 24VDC từ tủ (Line P hoặc B 2.0mm² FR) · Tuổi thọ cell CO 10 năm',
+        zh: 'IDNet (L線) + 主機 24VDC 電源 (P線或 B線 2.0mm² FR) · CO 電化學感測器 10 年壽命',
+        en: 'IDNet (Line L) + 24VDC host power (Line P or B 2.0mm² FR) · 10-year electrolytic CO cell'
+      },
+      pinout: {
+        vi: '2 chân dưới: IDNet+ / IDNet- (Line L) | 2 chân trên: +24V / 0V (Line P/B)',
+        zh: '下方 2 腳：IDNet+ / IDNet- (L線) | 上方 2 腳：+24V / 0V (P/B線)',
+        en: 'Lower 2 screws: IDNet+ / IDNet- (Line L) | Upper 2 screws: +24V / 0V (Line P/B)'
+      },
+      eol: NONE_EOL,
+      source: '1. Tủ báo cháy / trang1111.pdf p.1',
+      lessonSlug: 'smoke-co-sensor'
+    },
+    {
+      id: '4098-9733', model: '4098-9733', brand: 'Simplex', category: 'sensor',
+      name: { vi: 'Đầu báo nhiệt địa chỉ (Cố định 57.2°C/68°C & Gia tăng)', zh: '定址式差動/定溫探測器 4098-9733', en: 'TrueAlarm Analog Heat Sensor' },
+      specs: {
+        vi: 'IDNet 400µA · Chọn 135°F/155°F + ROR 15°F/20°F/phút · Ø124×60 mm',
+        zh: 'IDNet 400µA · 可設定溫 135°F/155°F + 差動 15°F/20°F/min · Ø124×60 mm',
+        en: 'IDNet 400µA · Selectable 135°F/155°F fixed + 15°F/20°F/min ROR · Ø124×60 mm'
+      },
+      pinout: {
+        vi: 'Đế 4098-9792 (+COM, -COM) hoặc đế còi 4098-9794 (+COM,-COM,+S,-S)',
+        zh: '4098-9792 標準底座 (+COM, -COM) 或 4098-9794 蜂鳴器底座 (+COM,-COM,+S,-S)',
+        en: '4098-9792 Base (+COM, -COM) or 4098-9794 Sounder Base (+COM,-COM,+S,-S)'
+      },
+      eol: NONE_EOL,
+      source: '5. SIMPLEX-Datasheet / 4098-0019.pdf',
+      lessonSlug: 'zam-conventional'
+    },
+    {
+      id: '4081-eols', model: '4081-9002 / 9004 / 9008', brand: 'Simplex', category: 'sensor',
+      name: { vi: 'Bộ điện trở cuối tuyến (EOL: 3.3kΩ, 6.8kΩ, 10kΩ, 4.7k+1.8kΩ)', zh: '終端電阻組 (3.3KΩ / 6.8KΩ / 10KΩ)', en: 'End-of-Line (EOL) Supervisory Resistors' },
+      specs: '4081-9002: 3.3kΩ 1W (MM) | 4081-9004: 6.8kΩ 1/2W (IM/IO) | 4081-9008: 10kΩ 1/2W (NAC/Shutter)',
+      pinout: {
+        vi: 'Đấu song song tại thiết bị cuối tuyến để giám sát đứt dây (hở mạch) và chập mạch',
+        zh: '並聯安裝於現場迴路最末端接點，全時監視線路開路與短路狀態',
+        en: 'Wired in parallel at the furthest field contact to supervise open and short faults'
+      },
+      eol: { vi: 'Giá trị chuẩn 3.3kΩ / 6.8kΩ / 10kΩ', zh: '標準阻值 3.3kΩ / 6.8kΩ / 10kΩ', en: 'Standard 3.3kΩ / 6.8kΩ / 10kΩ values' },
+      source: '5. SIMPLEX-Datasheet / 4090-0001..0010',
+      lessonSlug: 'dual-smoke-dampers'
+    },
+    {
+      id: 'combo-box', model: 'A-2065AT + CM-FL1 + PRI-1U', brand: '承安 / 中美', category: 'field',
+      name: { vi: 'Hộp báo cháy tổng hợp P-O-L (Nút ấn, Điện thoại, Đèn vị trí)', zh: '火警綜合盤 (手動發信機 P / 電話 O / 標示燈 L)', en: 'Combined Fire Alarm Box (MCP / Phone / Lamp)' },
+      specs: {
+        vi: 'Thép sơn tĩnh điện 1.6t (Mã màu A-2065AT) · Đèn LED CM-FL1 · Chuông CM-FB6 · Nút khẩn PRI-1U',
+        zh: '1.6t 鋼板烤漆 (色號 A-2065AT) · LED 標示燈 CM-FL1 · 6吋警鈴 CM-FB6 · 手動發信機 PRI-1U',
+        en: '1.6t baked-enamel steel (color A-2065AT) · CM-FL1 LED Lamp · CM-FB6 6" Bell · PRI-1U MCP'
+      },
+      pinout: {
+        vi: 'P: 4090-9001 (3,4 + 6.8kΩ) | O: T, TC về tổng đài | L: Đèn 24V về tủ trung tâm',
+        zh: 'P：4090-9001 (3,4 + 6.8kΩ) | O：T, TC 回火警總機 | L：24V 標示燈回總機',
+        en: 'P: 4090-9001 (3,4 + 6.8kΩ) | O: T, TC to FACP | L: 24V Position Lamp to FACP'
+      },
+      eol: { vi: '6.8 kΩ tại nút khẩn P', zh: '6.8 kΩ (手動發信機 P)', en: '6.8 kΩ across MCP P' },
+      source: '4. SO DO DAU DAY / TT-2506068 p.4 & DS-26002',
+      lessonSlug: 'light-a-lamp'
+    },
+    {
+      id: 'horn-strobe', model: 'HRL / SSM24-6', brand: 'System Sensor', category: 'field',
+      name: { vi: 'Còi đèn chớp báo cháy (聲光警報) & Chuông 6 inch', zh: '聲光警報器 HRL / 6吋警鈴 SSM24-6', en: 'Audio/Visual Horn Strobe & 6" Alarm Bell' },
+      specs: {
+        vi: '24 VDC (S/SS Line từ EPS) · Cấp kích hoạt qua tiếp điểm NO (6-7) của 4090-9002 (RM)',
+        zh: '24 VDC (EPS S/SS 線供電) · 由 4090-9002 (RM) 端子 6-7 (NO) 導通啟動',
+        en: '24 VDC (EPS S/SS Line) · Energize-to-activate via 4090-9002 (RM) Pins 6-7 (NO)'
+      },
+      pinout: '+EPS -> 6(COM), 7(NO) -> Horn(+), Horn(-) -> -EPS',
+      eol: { vi: 'Không dùng trên nhánh RM (10 kΩ nếu dùng 4090-9007)', zh: 'RM 迴路無需電阻 (若用 4090-9007 則裝 10 kΩ)', en: 'None on RM circuit (10 kΩ if driven by 4090-9007)' },
+      source: '4. SO DO DAU DAY / TT-2506068 p.22 & DS-24002',
+      lessonSlug: 'horn-strobe'
+    },
+    {
+      id: 'ps10-1a', model: 'POTTER PS10-1A + OS&Y', brand: 'Potter / Protector', category: 'field',
+      name: { vi: 'Công tắc áp lực dòng chảy Sprinkler & Công tắc giám sát van', zh: '流水檢知壓力開關 PS10-1A & 制水閥開關', en: 'Sprinkler Waterflow Pressure Switch & Tamper' },
+      specs: {
+        vi: 'Cụm van báo động Protector · Cáp MS 1.2mm×2C HR · Còi cục bộ MS_SR 24VDC',
+        zh: 'Protector 自動警報逆止閥組 · MS 線 1.2mm×2C HR · 現場蜂鳴器 MS_SR 24VDC',
+        en: 'Protector Alarm Check Valve trim · MS 1.2mm×2C HR cable · Local 24VDC buzzer MS_SR'
+      },
+      pinout: {
+        vi: 'PS10 -> 4090-9118 (1,2 + 6.8kΩ) | Van -> 4090-9001 (3,4 + 6.8kΩ) | Còi -> 4090-9118 (6-7)',
+        zh: 'PS10 -> 4090-9118 (1,2 + 6.8kΩ) | 制水閥 -> 4090-9001 (3,4 + 6.8kΩ) | 蜂鳴器 -> 4090-9118 (6-7)',
+        en: 'PS10 -> 4090-9118 (1,2 + 6.8kΩ) | Tamper -> 4090-9001 (3,4 + 6.8kΩ) | Buzzer -> 4090-9118 (6-7)'
+      },
+      eol: '2 × 6.8 kΩ',
+      source: '4. SO DO DAU DAY / TT-2506068 p.11 & DS-25001',
+      lessonSlug: 'sprinkler-waterflow'
+    },
+    {
+      id: 'deluge-zone', model: 'RFD-3000 + PROC023 + 一齊開放閥', brand: 'Simplex / Protector', category: 'deluge_co2',
+      name: { vi: 'Hệ thống Xả nước Thông tầng (Đầu báo lửa IR3 + Van tràn ngập)', zh: '放水型撒水系統 (紅外線火焰感知器 + 放水模組箱)', en: 'Atrium Open-Type Deluge System (IR3 Flame + Solenoid)' },
+      specs: {
+        vi: 'Logic AND (Khói + Lửa IR3) -> Đếm ngược -> 4090-9005 (SRP) mở van điện từ · Đầu phun hở 120–3210 L/min',
+        zh: 'AND 雙重偵測 (煙霧 + IR3 火焰) -> 倒數預警 -> 4090-9005 開啟電磁閥 · 開放式噴頭 120–3210 L/min',
+        en: 'AND-gate (Smoke + IR3 Flame) -> Countdown -> 4090-9005 SRP solenoid release · Open nozzles 120–3210 L/min'
+      },
+      pinout: {
+        vi: 'TB11-12: SDD Lửa (4090-9101) | TB13-14: SDR Solenoid (4090-9005) | TB17-18: SDP Áp lực (4090-9118)',
+        zh: 'TB11-12：SDD 火焰 (4090-9101) | TB13-14：SDR 電磁閥 (4090-9005) | TB17-18：SDP 壓力開關 (4090-9118)',
+        en: 'TB11-12: SDD Flame (4090-9101) | TB13-14: SDR Solenoid (4090-9005) | TB17-18: SDP Pressure (4090-9118)'
+      },
+      eol: { vi: '3.3 kΩ (Lửa) · 6.8 kΩ (Áp lực)', zh: '3.3 kΩ (火焰迴路) · 6.8 kΩ (壓力開關)', en: '3.3 kΩ (Flame IDC) · 6.8 kΩ (Pressure Switch)' },
+      source: '13.放水型資料 / SIMPLEX 1010906.pdf',
+      lessonSlug: 'atrium-deluge-zone'
+    },
+    {
+      id: 'co2-viking', model: 'Thermotech 302-EPM + Viking CO2', brand: 'Thermotech / Viking', category: 'deluge_co2',
+      name: { vi: 'Hệ thống chữa cháy khí CO2 (Đầu báo phòng nổ 135/194°F & Van chai)', zh: 'CO2 氣體自動滅火設備 (防爆定溫感知器 & 鋼瓶閥)', en: 'CO2 Automatic Suppression Hardware' },
+      specs: {
+        vi: 'Đầu báo phòng nổ 302-EPM-135 / 194 · Công tắc áp suất thấp 876530 · Đầu phun 186193',
+        zh: '防爆定溫感知器 302-EPM-135 / 194 · 低壓洩漏監視開關 876530 · CO2 噴頭 186193',
+        en: 'Explosion-proof heat detectors 302-EPM-135 / 194 · Low-pressure switch 876530 · CO2 nozzle 186193'
+      },
+      pinout: {
+        vi: 'Tủ 4004R xuất 3 cặp tiếp điểm khô (Lỗi / Báo động / Đã xả) vào 3 × 4090-9001 (IM)',
+        zh: '4004R 輸出三組乾接點 (故障 / 警報 / 釋放) 接入 3 × 4090-9001 (IM)',
+        en: '4004R outputs 3 dry contacts (Fault / Pre-Alarm / Released) into 3 × 4090-9001 (IM)'
+      },
+      eol: { vi: '3 × 6.8 kΩ trên 3 module IM', zh: '3 × 6.8 kΩ (3 顆 IM 監視模組)', en: '3 × 6.8 kΩ across 3 IM modules' },
+      source: '16. DS-25002-4 & TT-2506068 p.13',
+      lessonSlug: 'co2-suppression'
+    },
+    {
+      id: 'bosch-pa', model: 'PLL-FMCP-TW + PRA-AD608 + MPS3', brand: 'BOSCH / RADISTAR', category: 'pa',
+      name: { vi: 'Tủ Truyền thanh Khẩn cấp Bosch PRAESENSA (Rack 41U RA1-41-750)', zh: 'BOSCH 緊急廣播系統機櫃 (41U)', en: 'Bosch PRAESENSA Emergency PA Rack' },
+      specs: {
+        vi: 'Amp Class-D 600W + 600W dự phòng nóng · Loa 100V/70V · Nguồn 48VDC + Ắc quy 12V 100Ah · 140/200 vùng',
+        zh: '600W D類功放 (內含 600W 備援) · 100V/70V 喇叭輸出 · 48VDC 供電 + 12V 100Ah 電池 · 140/200 迴路',
+        en: '600W Class-D DSP amp + 600W hot spare · 100V/70V speaker lines · 48VDC + 12V 100Ah VRLA · 140/200 zones'
+      },
+      pinout: {
+        vi: 'Vào FA: 16 ngõ 24VDC (<2mA, >240ms) trên PLL-ZSP-TW | Ra loa 3 dây: S (100V), 0 (COM), Z (Cưỡng bức)',
+        zh: '火警移報輸入：PLL-ZSP-TW 16 點 24VDC (<2mA, >240ms) | 三線式喇叭輸出：S (100V)、0 (COM)、Z (強制切替)',
+        en: 'FA Trigger In: 16× 24VDC (<2mA, >240ms) on PLL-ZSP-TW | 3-Wire Speaker Out: S (100V), 0 (COM), Z (Override)'
+      },
+      eol: 'PRA-EOL / Pilot tone 25.5 kHz',
+      source: '2. Tủ loa / 1131226 & DS-26005-1',
+      lessonSlug: 'bosch-pa-override'
+    },
+    {
+      id: 'em-exit', model: 'SH-52E / SH-201CSH / LS Radio', brand: '仙暉 / LS', category: 'em',
+      name: { vi: 'Đèn Khẩn cấp, Đèn EXIT BH & Hệ thống Hỗ trợ Vô tuyến PCCC', zh: '緊急照明燈 / 避難標示燈 / 消防無線電輔助設備', en: 'Emergency Light, BH Exit Sign & Fire Radio Assist' },
+      specs: {
+        vi: 'Cấp nguồn PVC 5.5mm² (2C) + Tiếp địa 2.0mm² G/Y · Tự chuyển pin khi mất lưới AC · Cáp đồng trục rò sóng LS',
+        zh: '電源 EM 5.5mm² PVC (2C) + 2.0mm² 綠黃接地 · 斷電自動切換預備電池 · LS 洩波同軸電纜',
+        en: 'PVC 5.5mm² (2C) + 2.0mm² G/Y PE ground · Auto battery transfer on AC loss · LS leaky coaxial radio system'
+      },
+      pinout: {
+        vi: 'AC 110/220V (EM 5.5mm²) + PE (2.0mm²) -> Mạch sạc & ắc quy Ni-Cd/LiFePO4 nội bộ',
+        zh: 'AC 110/220V (EM 5.5mm²) + PE (2.0mm²) -> 內部充電迴路與預備電池',
+        en: 'AC 110/220V (EM 5.5mm²) + PE (2.0mm²) -> Internal charger & Ni-Cd/LiFePO4 battery'
+      },
+      eol: NONE_EOL,
+      source: '16. DS-24008-4 & DS-24009-3',
+      lessonSlug: 'em-exit-radio'
+    }
+  ];
+})(window);

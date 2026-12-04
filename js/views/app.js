@@ -1,0 +1,501 @@
+(function (root) {
+  'use strict';
+  root.FAWired = root.FAWired || {};
+
+  var LESSONS = root.FAWired.LESSONS || [];
+  var I18n = root.FAWired.I18n;
+  var AudioFX = root.FAWired.Audio;
+  var Sim = root.FAWired.Simulator;
+  var Stage3D = root.FAWired.Stage3D;
+  var Schematic = root.FAWired.Schematic2D;
+
+  var currentLesson = LESSONS[0];
+  var currentView = 'workbench';
+  var state = {};
+  var wireMode = false;
+  var selectedCableCode = 'L';
+  var wireEol = 0;
+  var cableLengthM = 120;
+  var completedGoals = {};
+  try {
+    completedGoals = JSON.parse(localStorage.getItem('fawired_goals_v1') || '{}');
+  } catch (e) { completedGoals = {}; }
+
+  function saveProgress() {
+    try { localStorage.setItem('fawired_goals_v1', JSON.stringify(completedGoals)); } catch (e) {}
+  }
+
+  function getLessonBySlug(slug) {
+    for (var i = 0; i < LESSONS.length; i++) {
+      if (LESSONS[i].slug === slug) return LESSONS[i];
+    }
+    return LESSONS[0];
+  }
+
+  function selectLesson(slug, pushUrl) {
+    currentLesson = getLessonBySlug(slug);
+    state = Object.assign({}, currentLesson.defaults);
+    wireMode = false;
+    wireEol = 0;
+    selectedCableCode = currentLesson.cableCode || 'L';
+    Stage3D.setWireMode(false);
+    Stage3D.setCableCode(selectedCableCode);
+    Stage3D.clearCustomWires();
+    var wmBtn = document.getElementById('tb-wire-mode');
+    if (wmBtn) wmBtn.classList.remove('active');
+    var wb = document.getElementById('wiring-mode-banner');
+    if (wb) wb.hidden = true;
+
+    if (pushUrl && window.history && window.history.replaceState) {
+      try { window.history.replaceState(null, '', '?lesson=' + currentLesson.slug); } catch (e) {}
+    }
+    renderAll();
+  }
+
+  function evaluateGoals(effectiveState, sim) {
+    var doneCount = 0;
+    var key = currentLesson.slug;
+    if (!completedGoals[key]) completedGoals[key] = {};
+    (currentLesson.goals || []).forEach(function (g) {
+      if (g.check && g.check(effectiveState, sim)) {
+        if (!completedGoals[key][g.id]) AudioFX.success();
+        completedGoals[key][g.id] = true;
+      }
+      if (completedGoals[key][g.id]) doneCount++;
+    });
+    saveProgress();
+    return doneCount;
+  }
+
+  function renderSidebar() {
+    var listEl = document.getElementById('lesson-list');
+    var q = (document.getElementById('lesson-search') && document.getElementById('lesson-search').value || '').toLowerCase();
+    var chapters = {};
+    LESSONS.forEach(function (l) {
+      var hay = (I18n.pick(l.title) + ' ' + l.modules.join(' ') + ' ' + l.sourceRef).toLowerCase();
+      if (q && hay.indexOf(q) < 0) return;
+      if (!chapters[l.chapter]) chapters[l.chapter] = { title: I18n.pick(l.chapterTitle), items: [] };
+      chapters[l.chapter].items.push(l);
+    });
+
+    var html = '';
+    Object.keys(chapters).forEach(function (ch) {
+      html += '<div class="hiw-chapter-group"><div class="hiw-chapter-title">' + chapters[ch].title + '</div>';
+      chapters[ch].items.forEach(function (l) {
+        var gObj = completedGoals[l.slug] || {};
+        var isDone = Object.keys(gObj).length >= 3;
+        var isActive = l.slug === currentLesson.slug;
+        html += '<button class="hiw-lesson-item ' + (isActive ? 'active ' : '') + (isDone ? 'completed' : '') + '" data-slug="' + l.slug + '">';
+        html += '<span class="hiw-lesson-num">' + (isDone ? '✓' : l.id) + '</span>';
+        html += '<span class="hiw-lesson-meta"><span class="hiw-lesson-name">' + I18n.pick(l.title).replace(/^\d+\.\s*/, '') + '</span>';
+        html += '<span class="hiw-lesson-tags">' + l.modules.slice(0, 3).map(function (m) { return '<span class="hiw-mod-tag">' + m + '</span>'; }).join('') + '</span>';
+        html += '</span></button>';
+      });
+      html += '</div>';
+    });
+    listEl.innerHTML = html;
+
+    listEl.querySelectorAll('.hiw-lesson-item').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        AudioFX.click();
+        selectLesson(btn.getAttribute('data-slug'), true);
+        var sb = document.getElementById('lesson-sidebar');
+        if (sb) sb.classList.remove('open');
+      });
+    });
+
+    var totalGoalsDone = 0;
+    var lessonsDone = 0;
+    LESSONS.forEach(function (l) {
+      var c = Object.keys(completedGoals[l.slug] || {}).length;
+      totalGoalsDone += Math.min(3, c);
+      if (c >= 3) lessonsDone++;
+    });
+    document.getElementById('sidebar-done-counter').textContent = lessonsDone + ' / ' + LESSONS.length;
+    document.getElementById('mobile-lesson-count').textContent = lessonsDone + '/' + LESSONS.length;
+    document.getElementById('sidebar-progress-fill').style.width = ((lessonsDone / LESSONS.length) * 100) + '%';
+    document.getElementById('global-progress-text').textContent = 'Goals ' + totalGoalsDone + '/' + (LESSONS.length * 3);
+  }
+
+  function makeControlHtml(ctrl) {
+    var val = state[ctrl.key];
+    var label = I18n.pick(ctrl.label);
+    if (ctrl.type === 'toggle') {
+      return [
+        '<div class="hiw-control-row" data-key="' + ctrl.key + '">',
+        '  <span>' + label + '</span>',
+        '  <div class="hiw-seg">',
+        '    <button data-val="false" class="' + (!val ? 'active-off' : '') + '">OFF</button>',
+        '    <button data-val="true" class="' + (val ? 'active-on' : '') + '">ON</button>',
+        '  </div>',
+        '</div>'
+      ].join('');
+    }
+    if (ctrl.type === 'select') {
+      return [
+        '<div class="hiw-control-row" data-key="' + ctrl.key + '">',
+        '  <span>' + label + '</span>',
+        '  <select class="hiw-select-sm">' + ctrl.options.map(function (o) {
+          return '<option value="' + o.value + '" ' + (val === o.value ? 'selected' : '') + '>' + I18n.optionLabel(currentLesson, ctrl.key, o) + '</option>';
+        }).join('') + '</select>',
+        '</div>'
+      ].join('');
+    }
+    return '';
+  }
+
+  function bindControls(container) {
+    container.querySelectorAll('.hiw-seg button').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var key = btn.closest('[data-key]').getAttribute('data-key');
+        state[key] = btn.getAttribute('data-val') === 'true';
+        AudioFX.relay();
+        renderAll();
+      });
+    });
+    container.querySelectorAll('.hiw-select-sm').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        var row = sel.closest('[data-key]');
+        if (!row) return;
+        state[row.getAttribute('data-key')] = sel.value;
+        AudioFX.click();
+        renderAll();
+      });
+    });
+  }
+
+  function renderWiringValidationCard(wiringCheck) {
+    var card = document.getElementById('wiring-validation-card');
+    if (!card) return;
+    if (!wireMode || !wiringCheck) {
+      card.hidden = true;
+      card.innerHTML = '';
+      return;
+    }
+    card.hidden = false;
+    var pillCls = wiringCheck.allComplete ? 'ok' : (wiringCheck.score >= 50 ? 'warn' : 'err');
+    var chipsHtml = wiringCheck.wireResults.map(function (r) {
+      var cls = !r.valid ? 'invalid' : (r.wrongCable ? 'warn' : 'valid');
+      return '<span class="hiw-wire-chip ' + cls + '"><span>[' + r.code + '] ' + r.from + ' ↔ ' + r.to + '</span><button data-del-wire="' + r.id + '" title="Xóa dây">✕</button></span>';
+    }).join('');
+
+    var diagHtml = wiringCheck.diagnostics.map(function (d) {
+      return '<li class="hiw-diag-item ' + d.cls + '">' + d.text + '</li>';
+    }).join('');
+
+    card.innerHTML = [
+      '<div class="hiw-wiring-score-row">',
+      '  <h3 style="margin:0;font-size:12.5px">' + I18n.t('wiringCheckTitle') + '</h3>',
+      '  <span class="hiw-score-pill ' + pillCls + '">' + wiringCheck.matchedCount + '/' + wiringCheck.totalRequired + ' · ' + wiringCheck.score + '%</span>',
+      '</div>',
+      chipsHtml ? ('<div class="hiw-wire-chips">' + chipsHtml + '</div>') : '',
+      '<ul class="hiw-diag-list">' + diagHtml + '</ul>'
+    ].join('');
+
+    card.querySelectorAll('[data-del-wire]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        Stage3D.removeCustomWire(btn.getAttribute('data-del-wire'));
+        AudioFX.click();
+        renderAll();
+      });
+    });
+  }
+
+  function renderQuickBar() {
+    var bar = document.getElementById('quick-controls-bar');
+    if (wireMode) {
+      var codes = ['L', 'L1', 'P', 'S', 'SS', 'R', 'G', 'B', 'F', 'MS', 'PA', 'EM', 'SC1', 'SCN', 'SDD', 'SDR', 'SDP', 'SDH'];
+      var eols = [
+        { val: 0, text: I18n.t('eolNone') },
+        { val: 3300, text: '3.3 kΩ (MM / Zone)' },
+        { val: 6800, text: '6.8 kΩ (IM / IO)' },
+        { val: 10000, text: '10 kΩ (Shutter / NAC)' }
+      ];
+      var reqPairs = Sim.getRequiredPairs ? Sim.getRequiredPairs(currentLesson) : (currentLesson.terminalPairs || []);
+      bar.innerHTML = [
+        '<div class="hiw-quick-group"><label>' + I18n.t('cableTypeLabel') + '</label><select id="wire-cable-select" class="hiw-select-sm">' +
+        codes.map(function (c) { return '<option value="' + c + '" ' + (c === selectedCableCode ? 'selected' : '') + '>Line ' + c + '</option>'; }).join('') +
+        '</select></div>',
+        '<div class="hiw-quick-group"><label>' + I18n.t('eolSelectLabel') + '</label><select id="wire-eol-select" class="hiw-select-sm">' +
+        eols.map(function (eo) { return '<option value="' + eo.val + '" ' + (Number(wireEol) === eo.val ? 'selected' : '') + '>' + eo.text + '</option>'; }).join('') +
+        '</select></div>',
+        '<button class="hiw-action-btn" id="btn-auto-wire">⚡ ' + I18n.t('autoWire') + '</button>',
+        '<button class="hiw-action-btn danger" id="btn-clear-wire">✕ ' + I18n.t('clearWires') + '</button>',
+        '<span style="font-size:11.5px;color:var(--text-secondary)"><strong>' + I18n.t('wiringHint') + '</strong> ' + reqPairs.map(function (p) { return p.from + '↔' + p.to + ' (' + p.code + ')'; }).join(' · ') + '</span>'
+      ].join('');
+
+      document.getElementById('wire-cable-select').addEventListener('change', function (e) {
+        selectedCableCode = e.target.value;
+        Stage3D.setCableCode(selectedCableCode);
+      });
+      document.getElementById('wire-eol-select').addEventListener('change', function (e) {
+        wireEol = parseInt(e.target.value, 10) || 0;
+        AudioFX.click();
+        renderAll();
+      });
+      document.getElementById('btn-auto-wire').addEventListener('click', function () {
+        Stage3D.autoWireLesson(currentLesson);
+        wireEol = currentLesson.eolValue || 0;
+        AudioFX.success();
+        renderAll();
+      });
+      document.getElementById('btn-clear-wire').addEventListener('click', function () {
+        Stage3D.clearCustomWires();
+        wireEol = 0;
+        AudioFX.click();
+        renderAll();
+      });
+      return;
+    }
+
+    bar.innerHTML = (currentLesson.controls || []).slice(0, 4).map(function (ctrl) {
+      if (ctrl.type === 'toggle') {
+        var v = state[ctrl.key];
+        return '<div class="hiw-quick-group" data-key="' + ctrl.key + '"><label>' + I18n.pick(ctrl.label) + '</label><div class="hiw-seg"><button data-val="false" class="' + (!v ? 'active-off' : '') + '">OFF</button><button data-val="true" class="' + (v ? 'active-on' : '') + '">ON</button></div></div>';
+      }
+      return '<div class="hiw-quick-group" data-key="' + ctrl.key + '"><label>' + I18n.pick(ctrl.label) + '</label><select class="hiw-select-sm">' + ctrl.options.map(function (o) { return '<option value="' + o.value + '" ' + (state[ctrl.key] === o.value ? 'selected' : '') + '>' + I18n.optionLabel(currentLesson, ctrl.key, o) + '</option>'; }).join('') + '</select></div>';
+    }).join('');
+    bindControls(bar);
+  }
+
+  function renderAll() {
+    var wiringCheck = wireMode ? Sim.validateWiring(currentLesson, Stage3D.getCustomWires(), wireEol) : null;
+    var effectiveState = Object.assign({}, state);
+    if (wiringCheck && wiringCheck.overrides) {
+      Object.assign(effectiveState, wiringCheck.overrides);
+    }
+
+    var sim = Sim.evaluate(currentLesson, state, cableLengthM, wiringCheck);
+    var goalsDone = evaluateGoals(effectiveState, sim);
+
+    if (sim.sysState === 'ALARM') {
+      if (currentLesson.sceneType === 'bosch_pa') AudioFX.paChime();
+      else AudioFX.alarmTemporal3();
+    } else if (sim.sysState === 'TROUBLE') {
+      AudioFX.beepTrouble();
+    }
+
+    // HUD
+    document.getElementById('hud-lesson-badge').textContent = 'CH' + currentLesson.chapter + ' · #' + currentLesson.id;
+    document.getElementById('hud-lesson-title').textContent = I18n.pick(currentLesson.title);
+    document.getElementById('hud-idnet').textContent = 'IDNet ' + sim.idnetV + 'V · ' + sim.idnetMa.toFixed(1) + ' mA';
+    document.getElementById('hud-dc').textContent = sim.dcV + 'VDC · ' + sim.dcMa + ' mA';
+    document.getElementById('hud-eol').textContent = 'EOL ' + sim.eolText;
+    var stEl = document.getElementById('hud-state');
+    stEl.textContent = sim.sysState;
+    stEl.className = 'hiw-telemetry-pill pill-state state-' + sim.sysState.toLowerCase();
+    document.getElementById('hud-goals').textContent = 'Goals ' + goalsDone + '/3';
+
+    // Inspector: Circuit Tab
+    var banner = document.getElementById('circuit-status-banner');
+    banner.className = 'hiw-status-banner ' + sim.bannerClass;
+    banner.textContent = sim.bannerText;
+
+    renderWiringValidationCard(wiringCheck);
+
+    var inspCtrl = document.getElementById('inspector-controls');
+    inspCtrl.innerHTML = (currentLesson.controls || []).map(makeControlHtml).join('');
+    bindControls(inspCtrl);
+
+    document.getElementById('schematic-source-tag').textContent = currentLesson.sourceRef;
+    Schematic.render(document.getElementById('schematic-2d-wrap'), currentLesson, effectiveState, sim);
+
+    document.getElementById('inspector-goals-count').textContent = goalsDone + '/3';
+    var gObj = completedGoals[currentLesson.slug] || {};
+    document.getElementById('inspector-goals-list').innerHTML = (currentLesson.goals || []).map(function (g) {
+      var done = !!gObj[g.id];
+      return '<li class="hiw-goal-item ' + (done ? 'done' : '') + '"><span class="hiw-goal-check">' + (done ? '✓' : '') + '</span><span>' + I18n.pick(g.text) + '</span></li>';
+    }).join('');
+
+    // Inspector: Parts Tab
+    document.getElementById('parts-live-list').innerHTML = sim.parts.map(function (p) {
+      return '<div class="hiw-part-row"><div><strong>' + p.name + '</strong><div style="font-size:11px;color:var(--text-secondary)">' + p.detail + '</div></div><span class="hiw-part-badge badge-' + p.cls + '">' + p.status + '</span></div>';
+    }).join('');
+    document.getElementById('parts-specs-list').innerHTML = I18n.lessonArr(currentLesson, 'specs').map(function (sp) {
+      return '<div class="hiw-spec-item"><strong>' + currentLesson.sourceRef + '</strong>' + sp + '</div>';
+    }).join('');
+
+    // Inspector: Maths Tab
+    document.getElementById('maths-length-val').textContent = cableLengthM + ' m';
+    document.getElementById('maths-formulas-list').innerHTML = sim.maths.map(function (m) {
+      return '<div class="hiw-math-card"><h4>' + m.title + '</h4><div class="hiw-math-formula">' + m.formula + '</div><div class="hiw-math-note">' + m.note + '</div></div>';
+    }).join('');
+
+    // Inspector: Overview Tab
+    document.getElementById('overview-summary').textContent = I18n.pick(currentLesson.summary);
+    document.getElementById('overview-sequence').innerHTML = I18n.lessonArr(currentLesson, 'sequence').map(function (s) { return '<li>' + s + '</li>'; }).join('');
+    document.getElementById('overview-notes').innerHTML = I18n.lessonArr(currentLesson, 'notes').map(function (n) { return '<li>' + n + '</li>'; }).join('');
+
+    // Footer Prev/Next
+    var idx = LESSONS.indexOf(currentLesson);
+    document.getElementById('footer-lesson-counter').textContent = I18n.t('lessonOf').replace('{n}', idx + 1).replace('{total}', LESSONS.length);
+    document.getElementById('btn-prev-lesson').disabled = idx <= 0;
+    document.getElementById('btn-next-lesson').disabled = idx >= LESSONS.length - 1;
+
+    renderQuickBar();
+    renderSidebar();
+    Stage3D.renderScene(currentLesson, effectiveState, sim, wiringCheck);
+  }
+
+  function applyStaticI18n() {
+    document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      el.textContent = I18n.t(el.getAttribute('data-i18n'));
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) {
+      el.setAttribute('placeholder', I18n.t(el.getAttribute('data-i18n-placeholder')));
+    });
+    var wb = document.getElementById('wiring-banner-text');
+    if (wb) wb.textContent = I18n.t('wiringBanner');
+  }
+
+  root.FAWired.openDeviceModal = function (dev) {
+    var modal = document.getElementById('device-modal');
+    document.getElementById('modal-device-title').textContent = dev.model + ' — ' + dev.brand;
+    document.getElementById('modal-device-body').innerHTML = [
+      '<p><strong>' + I18n.t('modalName') + '</strong> ' + I18n.pick(dev.name) + '</p>',
+      '<p><strong>' + I18n.t('modalSpecs') + '</strong> ' + I18n.pick(dev.specs) + '</p>',
+      '<p><strong>' + I18n.t('modalPinout') + '</strong> <code>' + I18n.pick(dev.pinout) + '</code></p>',
+      '<p><strong>' + I18n.t('modalEol') + '</strong> ' + I18n.pick(dev.eol) + '</p>',
+      '<p><strong>' + I18n.t('modalSource') + '</strong> ' + dev.source + '</p>',
+      '<button class="hiw-action-btn" id="modal-go-lesson">⚡ ' + I18n.t('modalGoLesson') + '</button>'
+    ].join('');
+    modal.hidden = false;
+    document.getElementById('modal-go-lesson').addEventListener('click', function () {
+      modal.hidden = true;
+      switchView('workbench');
+      selectLesson(dev.lessonSlug, true);
+    });
+  };
+
+  function switchView(viewName) {
+    currentView = viewName;
+    document.querySelectorAll('.hiw-view').forEach(function (v) { v.classList.remove('active'); });
+    document.querySelectorAll('.hiw-nav-btn').forEach(function (b) { b.classList.remove('active'); });
+    document.getElementById('view-' + viewName).classList.add('active');
+    document.getElementById('nav-' + viewName).classList.add('active');
+
+    if (viewName === 'catalogue') {
+      root.FAWired.CatalogueView.render(document.getElementById('catalogue-container'), function (slug) {
+        switchView('workbench');
+        selectLesson(slug, true);
+      });
+    } else if (viewName === 'riser') {
+      root.FAWired.RiserView.render(document.getElementById('riser-container'));
+    }
+  }
+
+  function init() {
+    Stage3D.init(document.getElementById('fa-stage-canvas'), document.getElementById('stage-canvas-wrap'), {
+      onInteract: function (action) {
+        if (action && action.indexOf('toggle:') === 0) {
+          var key = action.split(':')[1];
+          if (key in state) {
+            state[key] = !state[key];
+            AudioFX.relay();
+            renderAll();
+          }
+        }
+      },
+      onWireConnect: function (evt, info, code) {
+        AudioFX.click();
+        var wb = document.getElementById('wiring-banner-text');
+        if (evt === 'selected') {
+          if (wb) wb.textContent = I18n.t('selectedPinMsg').replace('{pin}', info);
+        } else if (evt === 'connected') {
+          if (wb) wb.textContent = I18n.t('connectedWireMsg').replace('{code}', 'Line ' + (code || selectedCableCode)).replace('{info}', info);
+          renderAll();
+        }
+      }
+    });
+
+    document.querySelectorAll('.hiw-nav-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        AudioFX.click();
+        switchView(btn.getAttribute('data-view'));
+      });
+    });
+
+    document.querySelectorAll('.hiw-tab-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.querySelectorAll('.hiw-tab-btn').forEach(function (b) { b.classList.remove('active'); });
+        document.querySelectorAll('.hiw-tab-pane').forEach(function (p) { p.classList.remove('active'); });
+        btn.classList.add('active');
+        document.getElementById('pane-' + btn.getAttribute('data-tab')).classList.add('active');
+      });
+    });
+
+    document.getElementById('tb-rot-left').addEventListener('click', Stage3D.rotateLeft);
+    document.getElementById('tb-rot-right').addEventListener('click', Stage3D.rotateRight);
+    document.getElementById('tb-zoom-in').addEventListener('click', Stage3D.zoomIn);
+    document.getElementById('tb-zoom-out').addEventListener('click', Stage3D.zoomOut);
+    document.getElementById('tb-view-reset').addEventListener('click', Stage3D.resetView);
+    document.getElementById('tb-labels').addEventListener('click', function () {
+      var on = Stage3D.toggleLabels();
+      this.classList.toggle('active', on);
+    });
+    document.getElementById('tb-wire-mode').addEventListener('click', function () {
+      wireMode = !wireMode;
+      this.classList.toggle('active', wireMode);
+      selectedCableCode = currentLesson.cableCode || 'L';
+      Stage3D.setCableCode(selectedCableCode);
+      Stage3D.setWireMode(wireMode);
+      var wb = document.getElementById('wiring-mode-banner');
+      wb.hidden = !wireMode;
+      document.getElementById('wiring-banner-text').textContent = I18n.t('wiringBanner');
+      renderAll();
+    });
+    document.getElementById('tb-reset-circuit').addEventListener('click', function () {
+      AudioFX.click();
+      selectLesson(currentLesson.slug, false);
+    });
+
+    document.getElementById('btn-prev-lesson').addEventListener('click', function () {
+      var idx = LESSONS.indexOf(currentLesson);
+      if (idx > 0) selectLesson(LESSONS[idx - 1].slug, true);
+    });
+    document.getElementById('btn-next-lesson').addEventListener('click', function () {
+      var idx = LESSONS.indexOf(currentLesson);
+      if (idx < LESSONS.length - 1) selectLesson(LESSONS[idx + 1].slug, true);
+    });
+
+    document.getElementById('lesson-search').addEventListener('input', renderSidebar);
+    document.getElementById('maths-length-slider').addEventListener('input', function (e) {
+      cableLengthM = parseInt(e.target.value, 10) || 120;
+      renderAll();
+    });
+    document.getElementById('btn-theme-toggle').addEventListener('click', function () {
+      var isDark = document.documentElement.classList.toggle('dark');
+      this.textContent = isDark ? '☀️' : '🌙';
+    });
+    document.getElementById('btn-audio-toggle').addEventListener('click', function () {
+      var on = AudioFX.toggle();
+      this.textContent = on ? '🔊' : '🔇';
+    });
+    document.getElementById('lang-select').addEventListener('change', function (e) {
+      I18n.setLang(e.target.value);
+      applyStaticI18n();
+      renderAll();
+      if (currentView === 'catalogue') {
+        root.FAWired.CatalogueView.render(document.getElementById('catalogue-container'), function (slug) {
+          switchView('workbench');
+          selectLesson(slug, true);
+        });
+      } else if (currentView === 'riser') {
+        root.FAWired.RiserView.render(document.getElementById('riser-container'));
+      }
+    });
+    document.getElementById('modal-close-btn').addEventListener('click', function () {
+      document.getElementById('device-modal').hidden = true;
+    });
+    document.getElementById('btn-mobile-lessons').addEventListener('click', function () {
+      document.getElementById('lesson-sidebar').classList.toggle('open');
+    });
+
+    var params = new URLSearchParams(window.location.search);
+    var startSlug = params.get('lesson') || 'light-a-lamp';
+    applyStaticI18n();
+    selectLesson(startSlug, false);
+  }
+
+  window.addEventListener('DOMContentLoaded', init);
+})(window);

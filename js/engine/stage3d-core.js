@@ -1,0 +1,592 @@
+(function (root) {
+  'use strict';
+  root.FAWired = root.FAWired || {};
+
+  var renderer, scene, camera, canvas, wrapEl;
+  var benchGroup, cablesGroup;
+  var beads = [], calloutAnchors = [];
+  var animRefs = { spinners: [], blinkers: [], lerps: [], pulses: [] };
+  var lerpState = {};
+  var screwMap = {};
+  var screwMeshes = {};
+  var labelsVisible = true;
+  var wireMode = false;
+  var activeCableCode = 'L';
+  var selectedTerminal = null;
+  var customWires = [];
+  var currentLessonSlug = '';
+
+  var camYaw = 0.36, camPitch = 0.44, camDist = 7.8;
+  var dragging = false, movedPx = 0, lastX = 0, lastY = 0;
+  var raycaster, mouse;
+  var onInteractCb = null;
+  var onWireEventCb = null;
+
+  var CABLE_COLORS = {
+    L: 0xf97316,
+    L1: 0x22c55e,
+    P: 0xef4444,
+    S: 0xef4444,
+    SS: 0xef4444,
+    R: 0xef4444,
+    G: 0xef4444,
+    B: 0xef4444,
+    SCN: 0xef4444,
+    F: 0xf59e0b,
+    MS: 0x38bdf8,
+    PA: 0xa855f7,
+    EM: 0x22c55e,
+    SC1: 0xef4444,
+    SDD: 0x22c55e,
+    SDR: 0x38bdf8,
+    SDP: 0x38bdf8,
+    SDH: 0xf59e0b
+  };
+
+  function init(canvasEl, wrap, callbacks) {
+    canvas = canvasEl;
+    wrapEl = wrap;
+    onInteractCb = callbacks && callbacks.onInteract;
+    onWireEventCb = callbacks && callbacks.onWireConnect;
+
+    if (!window.THREE) {
+      showFallback('Three.js chưa được tải. Vui lòng kiểm tra vendor/three.min.js.');
+      return false;
+    }
+
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+    } catch (e) {
+      showFallback('Trình duyệt không hỗ trợ WebGL. Đang dùng sơ đồ 2D đồng bộ.');
+      return false;
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) {
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+    } else if ('outputEncoding' in renderer && THREE.sRGBEncoding) {
+      renderer.outputEncoding = THREE.sRGBEncoding;
+    }
+
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(39, 1, 0.1, 100);
+    updateCamera();
+
+    var hemi = new THREE.HemisphereLight(0xf8fafc, 0x1e293b, 0.98);
+    scene.add(hemi);
+    var dir = new THREE.DirectionalLight(0xffffff, 0.88);
+    dir.position.set(4.5, 7.5, 5.5);
+    scene.add(dir);
+
+    // Workbench slab (matching howitswired.org wooden/beige mockup slab)
+    var slabGeo = new THREE.BoxGeometry(7.8, 0.24, 4.2);
+    var slabMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.78, metalness: 0.05 });
+    var slab = new THREE.Mesh(slabGeo, slabMat);
+    slab.position.y = -0.12;
+    slab.add(new THREE.LineSegments(new THREE.EdgesGeometry(slabGeo, 20), new THREE.LineBasicMaterial({ color: 0x475569 })));
+    scene.add(slab);
+
+    benchGroup = new THREE.Group();
+    cablesGroup = new THREE.Group();
+    scene.add(benchGroup);
+    scene.add(cablesGroup);
+
+    raycaster = new THREE.Raycaster();
+    mouse = new THREE.Vector2();
+
+    bindEvents();
+    if (window.ResizeObserver && wrapEl) {
+      new ResizeObserver(resize).observe(wrapEl);
+    }
+    resize();
+    animate();
+    return true;
+  }
+
+  function showFallback(msg) {
+    var fb = document.getElementById('stage-fallback-msg');
+    if (fb) { fb.hidden = false; fb.textContent = msg; }
+  }
+
+  function updateCamera() {
+    if (!camera) return;
+    var x = camDist * Math.sin(camYaw) * Math.cos(camPitch);
+    var y = camDist * Math.sin(camPitch) + 0.85;
+    var z = camDist * Math.cos(camYaw) * Math.cos(camPitch);
+    camera.position.set(x, y, z);
+    camera.lookAt(0, 0.95, 0);
+  }
+
+  function bindEvents() {
+    canvas.addEventListener('pointerdown', function (e) {
+      dragging = true;
+      movedPx = 0;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      var dx = e.clientX - lastX;
+      var dy = e.clientY - lastY;
+      movedPx += Math.abs(dx) + Math.abs(dy);
+      lastX = e.clientX;
+      lastY = e.clientY;
+      camYaw -= dx * 0.0075;
+      camPitch = Math.max(0.16, Math.min(1.25, camPitch + dy * 0.0065));
+      updateCamera();
+    });
+    window.addEventListener('pointerup', function () { dragging = false; });
+
+    canvas.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      camDist = Math.max(4.0, Math.min(13.0, camDist + (e.deltaY > 0 ? 0.45 : -0.45)));
+      updateCamera();
+    }, { passive: false });
+
+    canvas.addEventListener('click', function (e) {
+      if (movedPx > 6 || !raycaster || !camera || !benchGroup) return;
+      var rect = canvas.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      var hits = raycaster.intersectObjects(benchGroup.children, true);
+      for (var i = 0; i < hits.length; i++) {
+        var cur = hits[i].object;
+        while (cur && cur !== benchGroup) {
+          if (wireMode && cur.userData && cur.userData.terminalKey) {
+            handleTerminalClick(cur.userData.terminalKey);
+            return;
+          }
+          if (cur.userData && cur.userData.clickAction && onInteractCb) {
+            onInteractCb(cur.userData.clickAction);
+            return;
+          }
+          cur = cur.parent;
+        }
+      }
+    });
+
+    window.addEventListener('resize', resize);
+  }
+
+  function highlightSelectedScrew() {
+    Object.keys(screwMeshes).forEach(function (k) {
+      var m = screwMeshes[k];
+      if (!m || !m.material) return;
+      if (selectedTerminal === k) {
+        m.material.emissive = new THREE.Color(0x38bdf8);
+        m.material.emissiveIntensity = 1.4;
+      } else {
+        m.material.emissive = new THREE.Color(0x000000);
+        m.material.emissiveIntensity = 0;
+      }
+    });
+  }
+
+  function handleTerminalClick(termKey) {
+    if (!selectedTerminal) {
+      selectedTerminal = termKey;
+      highlightSelectedScrew();
+      if (onWireEventCb) onWireEventCb('selected', termKey);
+      return;
+    }
+    if (selectedTerminal === termKey) {
+      selectedTerminal = null;
+      highlightSelectedScrew();
+      return;
+    }
+    var fromKey = selectedTerminal;
+    selectedTerminal = null;
+    highlightSelectedScrew();
+
+    // Prevent exact duplicate wire
+    var dup = customWires.some(function (w) {
+      return (w.from === fromKey && w.to === termKey) || (w.from === termKey && w.to === fromKey);
+    });
+    if (!dup) {
+      customWires.push({
+        id: 'cw_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        from: fromKey,
+        to: termKey,
+        code: activeCableCode
+      });
+    }
+    if (onWireEventCb) onWireEventCb('connected', fromKey + ' ↔ ' + termKey, activeCableCode);
+  }
+
+  function resize() {
+    if (!renderer || !wrapEl) return;
+    var w = wrapEl.clientWidth || 720;
+    var h = wrapEl.clientHeight || 460;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  function disposeGroup(grp) {
+    if (!grp) return;
+    while (grp.children.length) {
+      var ch = grp.children[0];
+      grp.remove(ch);
+      ch.traverse(function (o) {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          var mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach(function (m) {
+            if (m.map) m.map.dispose();
+            m.dispose();
+          });
+        }
+      });
+    }
+  }
+
+  function addCable3D(p1, p2, colorHex, energized, indexOffset) {
+    if (!p1 || !p2) return;
+    var sag = 0.12 + ((indexOffset || 0) % 4) * 0.05;
+    var zLift = Math.max(p1.z, p2.z) + 0.34 + ((indexOffset || 0) % 3) * 0.06;
+    var mid = new THREE.Vector3((p1.x + p2.x) * 0.5, Math.max(0.14, (p1.y + p2.y) * 0.45 - sag), zLift);
+    var curve = new THREE.CatmullRomCurve3([p1.clone(), mid, p2.clone()]);
+    var tube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 24, 0.03, 8, false),
+      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.42, metalness: 0.08 })
+    );
+    cablesGroup.add(tube);
+
+    if (energized) {
+      for (var i = 0; i < 2; i++) {
+        var bead = new THREE.Mesh(
+          new THREE.SphereGeometry(0.048, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        cablesGroup.add(bead);
+        beads.push({ mesh: bead, curve: curve, t: (i * 0.5 + (indexOffset || 0) * 0.13) % 1 });
+      }
+    }
+  }
+
+  function build3DEolBadge(eolOhms, x, y, z) {
+    var M = root.FAWired.StageModels;
+    var g = new THREE.Group();
+    var body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.048, 0.048, 0.24, 14),
+      new THREE.MeshStandardMaterial({ color: eolOhms === 3300 ? 0xfdba74 : (eolOhms === 10000 ? 0xc084fc : 0x60a5fa), roughness: 0.4 })
+    );
+    body.rotation.z = Math.PI / 2;
+    g.add(body);
+    var txt = (eolOhms >= 1000 ? (eolOhms / 1000) + 'kΩ' : eolOhms + 'Ω') + ' EOL';
+    var sp = M.label(txt, { h: 0.07, color: '#e9d5ff', border: 'rgba(168,85,247,0.8)' });
+    sp.position.set(0, 0.13, 0);
+    g.add(sp);
+    g.position.set(x, y, z);
+    benchGroup.add(g);
+  }
+
+  function collectLessonTopology(lesson) {
+    var M = root.FAWired.StageModels;
+    var sourceMap = {}, fieldMap = {}, modMap = {};
+    var sourceList = [], fieldList = [], modList = [];
+
+    // Ensure IDNet source pins are always available for wiring practice
+    var pairs = (lesson.terminalPairs || []).slice();
+    var hasIdnetPair = pairs.some(function (p) { return p.from.indexOf('IDNet') >= 0 || p.to.indexOf('IDNet') >= 0; });
+
+    pairs.forEach(function (p) {
+      [p.from, p.to].forEach(function (raw) {
+        var ep = M.parseEndpoint(raw);
+        if (ep.kind === 'source') {
+          if (!sourceMap[ep.key]) { sourceMap[ep.key] = ep; sourceList.push(ep); }
+        } else if (ep.kind === 'field') {
+          if (!fieldMap[ep.key]) { fieldMap[ep.key] = ep; fieldList.push(ep); }
+        } else if (ep.kind === 'module') {
+          if (!modMap[ep.dev]) { modMap[ep.dev] = { dev: ep.dev, type: ep.type }; modList.push(modMap[ep.dev]); }
+        }
+      });
+    });
+
+    // If lesson has a 4090-9005 SRP (atrium-deluge-zone) where terminalPairs used TB*, still show SRP module!
+    if (modList.length === 0 && lesson.modules) {
+      lesson.modules.forEach(function (mStr) {
+        if (mStr.indexOf('9005') >= 0) modList.push({ dev: 'SRP', type: 'SRP' });
+        else if (mStr.indexOf('9118') >= 0) modList.push({ dev: 'IO', type: 'IO' });
+        else if (mStr.indexOf('9002') >= 0) modList.push({ dev: 'RM', type: 'RM' });
+        else if (mStr.indexOf('9101') >= 0) modList.push({ dev: 'MM', type: 'MM' });
+        else if (mStr.indexOf('9001') >= 0) modList.push({ dev: 'IM', type: 'IM' });
+      });
+    }
+
+    if (modList.length > 0 && !hasIdnetPair) {
+      ['FACP:IDNet+', 'FACP:IDNet-'].forEach(function (k) {
+        if (!sourceMap[k]) {
+          var ep = M.parseEndpoint(k);
+          sourceMap[k] = ep;
+          sourceList.unshift(ep);
+        }
+      });
+    }
+
+    return { sources: sourceList, fields: fieldList, modules: modList };
+  }
+
+  function renderScene(lesson, state, sim, wiringValidation) {
+    if (!scene || !root.FAWired.StageModels) return;
+    if (currentLessonSlug !== lesson.slug) {
+      lerpState = {};
+      currentLessonSlug = lesson.slug;
+    }
+
+    disposeGroup(benchGroup);
+    disposeGroup(cablesGroup);
+    beads = [];
+    calloutAnchors = [];
+    screwMap = {};
+    screwMeshes = {};
+
+    var M = root.FAWired.StageModels;
+    var I18n = root.FAWired.I18n;
+    var topo = collectLessonTopology(lesson);
+    var rawScrews = [];
+
+    // 1. Left Source Panel (4100ES or AC DB + optional EPS)
+    if (lesson.sceneType === 'em_exit') {
+      var db = M.buildDB(state.acMainsOn !== false);
+      db.position.set(-2.75, 0, -0.15);
+      benchGroup.add(db);
+    } else {
+      var facp = M.build4100ES(sim);
+      facp.position.set(-2.75, 0, -0.25);
+      benchGroup.add(facp);
+      if (/^(P|S|SS|R|G|B|SCN)$/.test(lesson.cableCode || '')) {
+        var eps = M.buildEPS(sim.dcV);
+        eps.scale.set(0.68, 0.68, 0.68);
+        eps.position.set(-2.75, 0, 0.95);
+        benchGroup.add(eps);
+      }
+    }
+
+    // 2. Source Terminal Strip
+    if (topo.sources.length > 0) {
+      var sStrip = M.buildStrip(topo.sources, -1, I18n ? I18n.t('stripSource') : 'SOURCE');
+      sStrip.group.position.set(-1.52, 0.05, 0.35);
+      benchGroup.add(sStrip.group);
+      rawScrews = rawScrews.concat(sStrip.screws);
+    }
+
+    // 3. Center 4090 Modules (1 to 4 modules with full 1..4 / 1..8 labeled pins)
+    var mCount = topo.modules.length;
+    topo.modules.forEach(function (mInfo, idx) {
+      var built = M.buildModule(mInfo.dev, mInfo.type, sim);
+      if (mCount === 1) {
+        built.group.position.set(-0.12, 0.88, 0.2);
+      } else if (mCount === 2) {
+        built.group.scale.set(0.78, 0.78, 0.78);
+        built.group.position.set(-0.12, idx === 0 ? 1.48 : 0.52, 0.2);
+      } else {
+        var col = idx % 2;
+        var row = Math.floor(idx / 2);
+        built.group.scale.set(0.66, 0.66, 0.66);
+        built.group.position.set(-0.52 + col * 0.82, 1.52 - row * 0.92, 0.22);
+      }
+      benchGroup.add(built.group);
+      rawScrews = rawScrews.concat(built.screws);
+    });
+
+    // 4. Field Terminal Strip + 3D EOL Resistor
+    if (topo.fields.length > 0) {
+      var fStrip = M.buildStrip(topo.fields, 1, I18n ? I18n.t('stripField') : 'FIELD');
+      fStrip.group.position.set(1.18, 0.05, 0.35);
+      benchGroup.add(fStrip.group);
+      rawScrews = rawScrews.concat(fStrip.screws);
+    }
+
+    var showEolOhm = wireMode
+      ? (wiringValidation && wiringValidation.wireEol > 0 ? wiringValidation.wireEol : 0)
+      : ((lesson.eolValue > 0 && state.eolFault !== 'open') ? lesson.eolValue : 0);
+    if (showEolOhm > 0) {
+      build3DEolBadge(showEolOhm, 1.18, 0.16, 0.68);
+    }
+
+    // 5. Right Dedicated Field Hardware Model
+    var field = M.buildFieldDevice(lesson, state, sim);
+    field.group.position.set(2.55, 0, -0.08);
+    benchGroup.add(field.group);
+    animRefs = field.anim || { spinners: [], blinkers: [], lerps: [], pulses: [] };
+
+    // Apply current lerp values immediately so re-renders don't snap back to 0
+    (animRefs.lerps || []).forEach(function (lp) {
+      if (!(lp.key in lerpState)) lerpState[lp.key] = lp.target;
+      lp.apply(lerpState[lp.key]);
+    });
+
+    // Compute exact world positions of every screw terminal
+    benchGroup.updateMatrixWorld(true);
+    rawScrews.forEach(function (item) {
+      if (!item || !item.key || !item.mesh) return;
+      var wp = new THREE.Vector3();
+      wp.setFromMatrixPosition(item.mesh.matrixWorld);
+      screwMap[item.key] = wp;
+      screwMeshes[item.key] = item.mesh;
+    });
+    highlightSelectedScrew();
+
+    // 6. Route 3D Cables
+    var energized = !!(sim.loadActive || sim.relayEnergized || sim.sysState === 'ALARM' || sim.idnetV > 0);
+    if (!wireMode) {
+      // Guided Mode: connect all reference terminalPairs + IDNet link if module present
+      var allGuided = (lesson.terminalPairs || []).slice();
+      if (topo.modules.length > 0 && !allGuided.some(function (p) { return p.from.indexOf('IDNet') >= 0; })) {
+        topo.modules.forEach(function (mInfo) {
+          var pPlus = mInfo.type === 'IM' ? 1 : 3;
+          var pMinus = mInfo.type === 'IM' ? 2 : 4;
+          allGuided.unshift({ from: 'FACP:IDNet-', to: mInfo.dev + ':' + pMinus, code: 'L' });
+          allGuided.unshift({ from: 'FACP:IDNet+', to: mInfo.dev + ':' + pPlus, code: 'L' });
+        });
+      }
+      allGuided.forEach(function (p, idx) {
+        var k1 = M.parseEndpoint(p.from).key;
+        var k2 = M.parseEndpoint(p.to).key;
+        var col = CABLE_COLORS[p.code] || 0x38bdf8;
+        var wireOn = state.idnetOn !== false;
+        if (p.code === 'F' && 'lampWireOn' in state && !state.lampWireOn) col = 0x64748b;
+        if (p.code === 'B' && 'auxCoPowerOn' in state && !state.auxCoPowerOn) col = 0x64748b;
+        addCable3D(screwMap[k1], screwMap[k2], col, energized && col !== 0x64748b, idx);
+      });
+    } else {
+      // Interactive Terminal-to-Terminal Wiring Mode: draw ONLY user customWires
+      var resById = {};
+      if (wiringValidation && wiringValidation.wireResults) {
+        wiringValidation.wireResults.forEach(function (r) { resById[r.id] = r; });
+      }
+      customWires.forEach(function (w, idx) {
+        var r = resById[w.id];
+        var col = (r && !r.valid) ? 0xef4444 : (r && r.wrongCable ? 0xeab308 : (CABLE_COLORS[w.code] || 0xf59e0b));
+        var flow = !!(r && r.valid && sim.sysState !== 'TROUBLE');
+        addCable3D(screwMap[w.from], screwMap[w.to], col, flow, idx);
+      });
+    }
+
+    calloutAnchors = [
+      { label: lesson.sceneType === 'em_exit' ? 'DB AC 220V' : '4100ES FACP', pos: new THREE.Vector3(-2.75, 2.25, -0.25) },
+      { label: (lesson.modules && lesson.modules[0]) || 'Terminal Block', pos: new THREE.Vector3(-0.12, 2.05, 0.2) },
+      { label: lesson.cableCode ? ('Line ' + lesson.cableCode + (lesson.eolValue ? ' · EOL ' + (lesson.eolValue >= 1000 ? (lesson.eolValue / 1000) + 'kΩ' : lesson.eolValue + 'Ω') : '')) : 'Field Device', pos: new THREE.Vector3(2.55, 2.25, -0.08) }
+    ];
+  }
+
+  function autoWireLesson(lesson) {
+    var M = root.FAWired.StageModels;
+    customWires = [];
+    var topo = collectLessonTopology(lesson);
+    var pairs = (lesson.terminalPairs || []).slice();
+    if (topo.modules.length > 0 && !pairs.some(function (p) { return p.from.indexOf('IDNet') >= 0; })) {
+      topo.modules.forEach(function (mInfo) {
+        var pPlus = mInfo.type === 'IM' ? 1 : 3;
+        var pMinus = mInfo.type === 'IM' ? 2 : 4;
+        pairs.unshift({ from: 'FACP:IDNet-', to: mInfo.dev + ':' + pMinus, code: 'L' });
+        pairs.unshift({ from: 'FACP:IDNet+', to: mInfo.dev + ':' + pPlus, code: 'L' });
+      });
+    }
+    pairs.forEach(function (p, i) {
+      customWires.push({
+        id: 'auto_' + i,
+        from: M.parseEndpoint(p.from).key,
+        to: M.parseEndpoint(p.to).key,
+        code: p.code || lesson.cableCode || 'L'
+      });
+    });
+    selectedTerminal = null;
+  }
+
+  function updateCallouts() {
+    var layer = document.getElementById('callouts-layer');
+    var svg = document.getElementById('callouts-svg');
+    var pills = document.getElementById('callouts-pills');
+    if (!layer || !svg || !pills || !camera || !wrapEl) return;
+
+    layer.style.display = labelsVisible ? 'block' : 'none';
+    if (!labelsVisible) return;
+
+    var w = wrapEl.clientWidth;
+    var h = wrapEl.clientHeight;
+    var svgHtml = '';
+    var pillsHtml = '';
+
+    for (var i = 0; i < calloutAnchors.length; i++) {
+      var a = calloutAnchors[i];
+      var v = a.pos.clone().project(camera);
+      if (v.z > 1) continue;
+      var sx = (v.x * 0.5 + 0.5) * w;
+      var sy = (-v.y * 0.5 + 0.5) * h;
+      var ly = Math.max(30, sy - 30);
+      svgHtml += '<line x1="' + sx + '" y1="' + sy + '" x2="' + sx + '" y2="' + ly + '" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3 3"/>';
+      svgHtml += '<circle cx="' + sx + '" cy="' + sy + '" r="4" fill="#f59e0b"/>';
+      pillsHtml += '<div class="hiw-callout-pill" style="left:' + sx + 'px;top:' + ly + 'px">' + a.label + '</div>';
+    }
+    svg.innerHTML = svgHtml;
+    pills.innerHTML = pillsHtml;
+  }
+
+  var clock = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    clock += 0.016;
+
+    // 1. Current beads along 3D cables
+    for (var i = 0; i < beads.length; i++) {
+      var b = beads[i];
+      b.t = (b.t + 0.0075) % 1;
+      b.mesh.position.copy(b.curve.getPointAt(b.t));
+    }
+
+    // 2. Continuous spinners (pump shaft, exhaust fan, generator fan)
+    (animRefs.spinners || []).forEach(function (sp) {
+      if (sp.obj) sp.obj.rotation[sp.axis || 'z'] += (sp.speed || 0.25);
+    });
+
+    // 3. Strobe & alarm LED blinkers
+    (animRefs.blinkers || []).forEach(function (bl) {
+      if (bl.mat) {
+        bl.mat.emissiveIntensity = Math.sin(clock * (bl.freq || 8)) > 0 ? bl.hi : bl.lo;
+      }
+    });
+
+    // 4. Opacity pulses (smoke, CO2 mist, deluge spray, PA sound waves)
+    (animRefs.pulses || []).forEach(function (pl) {
+      if (pl.mat) {
+        pl.mat.opacity = pl.base + Math.sin(clock * 4.5) * pl.amp;
+      }
+    });
+
+    // 5. Smooth mechanical lerps (doors, elevator, tank water, damper blades, shutters)
+    (animRefs.lerps || []).forEach(function (lp) {
+      var cur = (lp.key in lerpState) ? lerpState[lp.key] : lp.target;
+      var next = cur + (lp.target - cur) * 0.12;
+      if (Math.abs(lp.target - next) < 0.002) next = lp.target;
+      lerpState[lp.key] = next;
+      lp.apply(next);
+    });
+
+    if (renderer && scene && camera) {
+      renderer.render(scene, camera);
+      updateCallouts();
+    }
+  }
+
+  root.FAWired.Stage3D = {
+    init: init,
+    renderScene: renderScene,
+    rotateLeft: function () { camYaw -= 0.35; updateCamera(); },
+    rotateRight: function () { camYaw += 0.35; updateCamera(); },
+    zoomIn: function () { camDist = Math.max(4.0, camDist - 0.7); updateCamera(); },
+    zoomOut: function () { camDist = Math.min(13.0, camDist + 0.7); updateCamera(); },
+    resetView: function () { camYaw = 0.36; camPitch = 0.44; camDist = 7.8; updateCamera(); },
+    toggleLabels: function () { labelsVisible = !labelsVisible; return labelsVisible; },
+    setWireMode: function (v) { wireMode = !!v; selectedTerminal = null; highlightSelectedScrew(); },
+    setCableCode: function (c) { activeCableCode = c || 'L'; },
+    getCustomWires: function () { return customWires.slice(); },
+    removeCustomWire: function (id) {
+      customWires = customWires.filter(function (w) { return w.id !== id; });
+    },
+    clearCustomWires: function () { customWires = []; selectedTerminal = null; highlightSelectedScrew(); },
+    autoWireLesson: autoWireLesson
+  };
+})(window);

@@ -1,0 +1,739 @@
+(function (root) {
+  'use strict';
+  root.FAWired = root.FAWired || {};
+
+  function L(vi, zh, en) {
+    var lang = (root.FAWired.I18n && root.FAWired.I18n.lang) || 'vi';
+    return lang === 'zh' ? zh : (lang === 'en' ? en : vi);
+  }
+
+  /* ------------------------------------------------------------------
+   * Real Terminal-to-Terminal Wiring Validator (TT-2506068 Standard)
+   * ------------------------------------------------------------------ */
+  function getRequiredPairs(lesson) {
+    var M = root.FAWired.StageModels;
+    var pairs = (lesson.terminalPairs || []).slice();
+    if (!M) return pairs;
+
+    var modMap = {}, modList = [];
+    pairs.forEach(function (p) {
+      [p.from, p.to].forEach(function (raw) {
+        var ep = M.parseEndpoint(raw);
+        if (ep.kind === 'module' && !modMap[ep.dev]) {
+          modMap[ep.dev] = { dev: ep.dev, type: ep.type };
+          modList.push(modMap[ep.dev]);
+        }
+      });
+    });
+
+    if (modList.length > 0 && !pairs.some(function (p) { return p.from.indexOf('IDNet') >= 0 || p.to.indexOf('IDNet') >= 0; })) {
+      modList.forEach(function (mInfo) {
+        var pPlus = mInfo.type === 'IM' ? 1 : 3;
+        var pMinus = mInfo.type === 'IM' ? 2 : 4;
+        pairs.unshift({ id: 'idn_m_' + mInfo.dev, from: 'FACP:IDNet-', to: mInfo.dev + ':' + pMinus, code: 'L', label: 'IDNet- -> ' + mInfo.dev + ':' + pMinus });
+        pairs.unshift({ id: 'idn_p_' + mInfo.dev, from: 'FACP:IDNet+', to: mInfo.dev + ':' + pPlus, code: 'L', label: 'IDNet+ -> ' + mInfo.dev + ':' + pPlus });
+      });
+    }
+    return pairs;
+  }
+
+  function endpointMatches(userKey, specRaw) {
+    var M = root.FAWired.StageModels;
+    if (!M) return userKey === specRaw;
+    var specEp = M.parseEndpoint(specRaw);
+    if (userKey === specEp.key) return true;
+    if (specEp.kind === 'module') {
+      var colon = specRaw.indexOf(':');
+      var pinPart = colon >= 0 ? specRaw.slice(colon + 1) : '';
+      var nums = pinPart.match(/\d+/g) || [];
+      for (var i = 0; i < nums.length; i++) {
+        if (userKey === specEp.dev + ':' + nums[i]) return true;
+      }
+    }
+    return false;
+  }
+
+  function isSwappedRelayPin(userKey, specRaw) {
+    var M = root.FAWired.StageModels;
+    if (!M) return null;
+    var specEp = M.parseEndpoint(specRaw);
+    if (specEp.kind !== 'module') return null;
+    if (specEp.pinNum === 5 && userKey === specEp.dev + ':7') return 'no_instead_of_nc';
+    if ((specEp.pinNum === 7 || specRaw.indexOf('6-7') >= 0) && userKey === specEp.dev + ':5') return 'nc_instead_of_no';
+    return null;
+  }
+
+  function validateWiring(lesson, customWires, wireEol) {
+    var reqs = getRequiredPairs(lesson);
+    var matchedReq = {};
+    var wireResults = [];
+    var diagnostics = [];
+    var wrongCount = 0;
+    var earnedPoints = 0;
+    var hasNcNoSwap = false;
+
+    (customWires || []).forEach(function (w) {
+      var matchedIdx = -1;
+      var swapKind = null;
+
+      for (var i = 0; i < reqs.length; i++) {
+        if (matchedReq[i]) continue;
+        var r = reqs[i];
+        var fwd = endpointMatches(w.from, r.from) && endpointMatches(w.to, r.to);
+        var rev = endpointMatches(w.from, r.to) && endpointMatches(w.to, r.from);
+        if (fwd || rev) {
+          matchedIdx = i;
+          break;
+        }
+      }
+
+      if (matchedIdx >= 0) {
+        matchedReq[matchedIdx] = w;
+        var expectedCode = reqs[matchedIdx].code || lesson.cableCode || 'L';
+        var wrongCable = w.code !== expectedCode;
+        earnedPoints += wrongCable ? 0.85 : 1.0;
+        wireResults.push({ id: w.id, from: w.from, to: w.to, code: w.code, valid: true, wrongCable: wrongCable, expectedCode: expectedCode });
+        if (wrongCable) {
+          diagnostics.push({
+            cls: 'warn',
+            text: L(
+              '⚠️ Đúng chân (' + w.from + ' ↔ ' + w.to + ') nhưng chọn cáp Line ' + w.code + ' thay vì chuẩn Line ' + expectedCode + '.',
+              '⚠️ 腳位正確 (' + w.from + ' ↔ ' + w.to + ')，但線種選為 Line ' + w.code + ' (規範應為 Line ' + expectedCode + ')。',
+              '⚠️ Correct pins (' + w.from + ' ↔ ' + w.to + '), but cable Line ' + w.code + ' used instead of spec Line ' + expectedCode + '.'
+            )
+          });
+        }
+      } else {
+        // Check specifically for NC (Pin 5) vs NO (Pin 7) swap!
+        for (var j = 0; j < reqs.length; j++) {
+          var rq = reqs[j];
+          var s1 = (isSwappedRelayPin(w.from, rq.from) && endpointMatches(w.to, rq.to)) ? isSwappedRelayPin(w.from, rq.from) : null;
+          var s2 = (isSwappedRelayPin(w.to, rq.from) && endpointMatches(w.from, rq.to)) ? isSwappedRelayPin(w.to, rq.from) : null;
+          var s3 = (isSwappedRelayPin(w.from, rq.to) && endpointMatches(w.to, rq.from)) ? isSwappedRelayPin(w.from, rq.to) : null;
+          var s4 = (isSwappedRelayPin(w.to, rq.to) && endpointMatches(w.from, rq.from)) ? isSwappedRelayPin(w.to, rq.from) : null;
+          swapKind = s1 || s2 || s3 || s4;
+          if (swapKind) break;
+        }
+
+        wrongCount++;
+        wireResults.push({ id: w.id, from: w.from, to: w.to, code: w.code, valid: false, swapKind: swapKind });
+        if (swapKind === 'no_instead_of_nc') {
+          hasNcNoSwap = true;
+          diagnostics.push({
+            cls: 'err',
+            text: L(
+              '❌ SAI NGUYÊN TẮC FAIL-SAFE (' + w.from + ' ↔ ' + w.to + '): Đấu nhầm chân 7 (NO) thay vì chân 5 (NC)! Khóa từ sẽ khóa chặt khi cháy!',
+              '❌ 違反 Fail-Safe 原則 (' + w.from + ' ↔ ' + w.to + ')：誤接端子 7 (NO)，應接端子 5 (NC) 常閉接點！',
+              '❌ FAIL-SAFE VIOLATION (' + w.from + ' ↔ ' + w.to + '): Wired Pin 7 (NO) instead of Pin 5 (NC)!'
+            )
+          });
+        } else if (swapKind === 'nc_instead_of_no') {
+          hasNcNoSwap = true;
+          diagnostics.push({
+            cls: 'err',
+            text: L(
+              '❌ ĐẤU NGƯỢC TIẾP ĐIỂM (' + w.from + ' ↔ ' + w.to + '): Đấu nhầm chân 5 (NC) thay vì chân 7 (NO)! Thiết bị sẽ kêu/chạy ngược ngay lúc bình thường!',
+              '❌ 接點極性顛倒 (' + w.from + ' ↔ ' + w.to + ')：誤接端子 5 (NC)，應接端子 7 (NO) 常開接點！',
+              '❌ CONTACT REVERSED (' + w.from + ' ↔ ' + w.to + '): Wired Pin 5 (NC) instead of Pin 7 (NO)!'
+            )
+          });
+        } else {
+          diagnostics.push({
+            cls: 'err',
+            text: L(
+              '❌ Dây đấu sai sơ đồ: ' + w.from + ' ↔ ' + w.to + ' (không khớp bản vẽ TT-2506068).',
+              '❌ 接線不符圖說：' + w.from + ' ↔ ' + w.to + ' (與 TT-2506068 標準圖不符)。',
+              '❌ Incorrect connection: ' + w.from + ' ↔ ' + w.to + ' (does not match TT-2506068).'
+            )
+          });
+        }
+      }
+    });
+
+    // Missing required wires
+    var missingLabels = [];
+    var idnetMissing = false;
+    var powerMissing = false;
+    var lampConnected = false;
+    var coPowerConnected = false;
+    var hornNoConnected = false;
+    var peConnected = false;
+
+    reqs.forEach(function (r, idx) {
+      var isMatched = !!matchedReq[idx];
+      var pairStr = r.from + ' ' + r.to;
+      if (pairStr.indexOf('IDNet') >= 0 && !isMatched) idnetMissing = true;
+      if ((pairStr.indexOf('EPS:') >= 0 || pairStr.indexOf('DB:AC_') >= 0) && !isMatched) powerMissing = true;
+      if (pairStr.indexOf('LAMP:L+') >= 0 && isMatched) lampConnected = true;
+      if (pairStr.indexOf('CO:') >= 0 && isMatched) coPowerConnected = true;
+      if (pairStr.indexOf('HORN:+') >= 0 && isMatched) hornNoConnected = true;
+      if (pairStr.indexOf('EM:PE') >= 0 && isMatched) peConnected = true;
+      var isVi = ((root.FAWired.I18n && root.FAWired.I18n.lang) || 'vi') === 'vi';
+      if (!isMatched) missingLabels.push((isVi && r.label) ? r.label : (r.from + ' ↔ ' + r.to));
+    });
+
+    if (missingLabels.length > 0) {
+      diagnostics.push({
+        cls: 'warn',
+        text: L(
+          '🔌 Còn thiếu ' + missingLabels.length + ' dây: ' + missingLabels.slice(0, 3).join(' · ') + (missingLabels.length > 3 ? '...' : ''),
+          '🔌 尚缺 ' + missingLabels.length + ' 條線路：' + missingLabels.slice(0, 3).join(' · ') + (missingLabels.length > 3 ? '...' : ''),
+          '🔌 Missing ' + missingLabels.length + ' wire(s): ' + missingLabels.slice(0, 3).join(' · ') + (missingLabels.length > 3 ? '...' : '')
+        )
+      });
+    }
+
+    // EOL check
+    var eolNum = Number(wireEol) || 0;
+    var eolOk = true;
+    if (lesson.eolValue > 0) {
+      if (eolNum === 0) {
+        eolOk = false;
+        diagnostics.push({
+          cls: 'err',
+          text: L(
+            '❌ Chưa lắp điện trở cuối tuyến EOL (' + (lesson.eolValue / 1000) + ' kΩ) -> Hở mạch giám sát (OPEN TROUBLE)!',
+            '❌ 未安裝終端電阻 (' + (lesson.eolValue / 1000) + ' kΩ) -> 監視迴路開路故障 (OPEN TROUBLE)！',
+            '❌ Missing required ' + (lesson.eolValue / 1000) + ' kΩ EOL resistor -> OPEN TROUBLE!'
+          )
+        });
+      } else if (eolNum !== lesson.eolValue) {
+        eolOk = false;
+        diagnostics.push({
+          cls: 'err',
+          text: L(
+            '❌ Lắp sai trị số trở EOL (' + (eolNum / 1000) + ' kΩ thay vì chuẩn ' + (lesson.eolValue / 1000) + ' kΩ)!',
+            '❌ 終端電阻阻值錯誤 (目前 ' + (eolNum / 1000) + ' kΩ，規範應為 ' + (lesson.eolValue / 1000) + ' kΩ)！',
+            '❌ Wrong EOL value (' + (eolNum / 1000) + ' kΩ fitted; requires ' + (lesson.eolValue / 1000) + ' kΩ)!'
+          )
+        });
+      } else {
+        earnedPoints += 1.0;
+      }
+    } else if (eolNum > 0) {
+      diagnostics.push({
+        cls: 'warn',
+        text: L(
+          '⚠️ Mạch này không sử dụng điện trở EOL (hãy chọn "Chưa lắp EOL").',
+          '⚠️ 本迴路無需終端電阻 (請切換為「未裝終端電阻」)。',
+          '⚠️ This circuit does not use an EOL resistor (select "No EOL fitted").'
+        )
+      });
+    }
+
+    var totalChecks = reqs.length + (lesson.eolValue > 0 ? 1 : 0);
+    var matchedCount = Object.keys(matchedReq).length;
+    var rawScore = totalChecks > 0 ? ((earnedPoints - wrongCount * 0.25) / totalChecks) * 100 : 100;
+    var score = Math.max(0, Math.min(100, Math.round(rawScore)));
+    var allPerfect = matchedCount === reqs.length && wrongCount === 0 && eolOk && (lesson.eolValue > 0 || eolNum === 0);
+
+    if (allPerfect) {
+      diagnostics.unshift({
+        cls: 'ok',
+        text: L(
+          '✅ Đấu nối chính xác 100% theo bản vẽ chuẩn TT-2506068! Hãy thử tác động các nút điều khiển để kiểm tra liên động.',
+          '✅ 100% 符合 TT-2506068 標準圖說！現在可操作控制開關測試實際連動。',
+          '✅ 100% verified against TT-2506068! Toggle lesson controls to test live operation.'
+        )
+      });
+    }
+
+    // Derived live state overrides so custom wiring genuinely drives simulation
+    var overrides = {};
+    if (idnetMissing) overrides.idnetOn = false;
+    if (powerMissing) {
+      if ('acMainsOn' in (lesson.defaults || {})) overrides.acMainsOn = false;
+      else overrides.power24On = false;
+    }
+    if ('lampWireOn' in (lesson.defaults || {})) overrides.lampWireOn = lampConnected;
+    if ('auxCoPowerOn' in (lesson.defaults || {})) overrides.auxCoPowerOn = coPowerConnected;
+    if ('wireNoOn' in (lesson.defaults || {})) overrides.wireNoOn = hornNoConnected;
+    if ('peGroundOn' in (lesson.defaults || {})) overrides.peGroundOn = peConnected;
+    if (lesson.eolValue > 0 && !eolOk) overrides.eolFault = 'open';
+
+    return {
+      score: score,
+      matchedCount: matchedCount,
+      totalRequired: reqs.length,
+      wrongCount: wrongCount,
+      wireEol: eolNum,
+      eolOk: eolOk,
+      hasNcNoSwap: hasNcNoSwap,
+      allComplete: matchedCount === reqs.length && wrongCount === 0 && eolOk,
+      wireResults: wireResults,
+      diagnostics: diagnostics,
+      overrides: overrides
+    };
+  }
+
+  /* ------------------------------------------------------------------
+   * Real-time Trilingual Circuit & Telemetry Evaluator
+   * ------------------------------------------------------------------ */
+  function evaluate(lesson, rawState, lengthMeters, wiringCheck) {
+    var s = Object.assign({}, rawState || {});
+    if (wiringCheck && wiringCheck.overrides) {
+      Object.assign(s, wiringCheck.overrides);
+    }
+
+    var lenKm = (lengthMeters || 120) / 1000;
+    var cable = root.FAWired.getCableByCode(lesson.cableCode || 'L');
+
+    var idnetV = s.idnetOn === false ? 0 : 35.0;
+    var idnetMa = s.idnetOn === false ? 0 : 0.8 * (lesson.modules ? lesson.modules.length : 1);
+    var dcV = s.power24On === false ? 0 : 24.0;
+    var dcMa = 0;
+    var eolText = lesson.eolValue ? (lesson.eolValue >= 1000 ? (lesson.eolValue / 1000) + ' kΩ' : lesson.eolValue + ' Ω') : L('Không dùng', '無需使用', 'None');
+    var sysState = 'NORMAL';
+    var bannerClass = 'normal';
+    var bannerText = L(
+      'Mạch giám sát bình thường · Dòng IDNet & điện trở EOL ổn định.',
+      '迴路監視正常 · IDNet 通訊與終端電阻穩定。',
+      'Circuit normal · IDNet SLC & EOL supervision stable.'
+    );
+    var parts = [];
+    var relayEnergized = false;
+    var loadActive = false;
+
+    switch (lesson.sceneType) {
+      case 'combo_box':
+        if (s.lampWireOn && s.power24On) { dcMa += 18; loadActive = true; }
+        if (!s.idnetOn) {
+          sysState = 'TROUBLE'; bannerClass = 'trouble';
+          bannerText = L('Mất truyền thông IDNet (Line L) về 4090-9001!', '4090-9001 失去 IDNet (L線) 通訊訊號！', 'IDNet (Line L) communication lost to 4090-9001!');
+        } else if (s.eolFault === 'open') {
+          sysState = 'TROUBLE'; bannerClass = 'trouble';
+          bannerText = L('TROUBLE: Hở mạch điện trở 6.8kΩ (đứt dây từ 4090-9001 ra nút P)!', 'TROUBLE：6.8kΩ 終端電阻開路 (4090-9001 至手動發信機 P 斷線)！', 'TROUBLE: 6.8kΩ EOL open circuit (wire break between 4090-9001 and MCP P)!');
+        } else if (s.eolFault === 'short' || s.mcpTriggered) {
+          sysState = 'ALARM'; bannerClass = 'alarm'; idnetMa += 2.2;
+          bannerText = s.mcpTriggered
+            ? L('FIRE ALARM: Nút ấn khẩn cấp (P) đã nhấn -> 4090-9001 báo cháy!', 'FIRE ALARM：手動發信機 (P) 已按下 -> 4090-9001 觸發火警！', 'FIRE ALARM: Manual Call Point (P) pressed -> 4090-9001 reports fire!')
+            : L('Cảnh báo ngắn mạch / tác động trên ngõ vào 3-4!', '輸入端子 3-4 短路觸發警報！', 'Short-circuit activation across supervised input 3-4!');
+        } else {
+          bannerText = (s.lampWireOn
+            ? L('Đèn vị trí CM-FL1 đang sáng (24VDC) · ', 'CM-FL1 標示燈常亮中 (24VDC) · ', 'CM-FL1 position lamp lit (24VDC) · ')
+            : L('Đèn vị trí chưa cấp dây (L) · ', '標示燈尚未接通 24V (L) · ', 'Position lamp unpowered (L) · ')
+          ) + L('Giám sát 6.8kΩ bình thường (≈3.5 mA).', '6.8kΩ 監視電流正常 (≈3.5 mA)。', '6.8kΩ supervision normal (~3.5 mA).');
+        }
+        parts = [
+          { name: '4100ES Host Panel', detail: s.idnetOn ? 'Polling IDNet 35V' : L('Mất bus L', '失去 L 線訊號', 'IDNet L lost'), status: s.idnetOn ? 'LIVE' : 'OFF', cls: s.idnetOn ? 'live' : 'off' },
+          { name: '4090-9001 (IM)', detail: s.eolFault === 'open' ? 'OPEN FAULT' : (s.mcpTriggered ? 'ALARM (IN+)' : 'EOL 6.8kΩ OK'), status: s.mcpTriggered ? 'ALARM' : (s.eolFault === 'open' ? 'TROUBLE' : 'OK'), cls: s.mcpTriggered ? 'alarm' : (s.eolFault === 'open' ? 'live' : 'ok') },
+          { name: L('Đèn vị trí CM-FL1 (L)', '標示燈 CM-FL1 (L)', 'Position Lamp CM-FL1 (L)'), detail: (s.lampWireOn && s.power24On) ? L('Sáng đỏ (24VDC · 18mA)', '紅燈常亮 (24VDC · 18mA)', 'Glowing red (24VDC · 18mA)') : L('Tắt', '未點亮', 'Off'), status: (s.lampWireOn && s.power24On) ? 'LIVE' : 'OFF', cls: (s.lampWireOn && s.power24On) ? 'live' : 'off' },
+          { name: L('Điện thoại PCCC (O)', '消防電話插孔 (O)', 'Fire Phone Jack (O)'), detail: s.phonePlugged ? L('Đang đàm thoại T/TC', 'T/TC 通話連線中', 'Handset active T/TC') : L('Chờ', '待機中', 'Standby'), status: s.phonePlugged ? 'LIVE' : 'OK', cls: s.phonePlugged ? 'live' : 'ok' }
+        ];
+        break;
+
+      case 'smoke_co':
+        if (s.auxCoPowerOn && s.power24On && s.headFitted) dcMa += 12;
+        if (!s.idnetOn || !s.headFitted) {
+          sysState = 'TROUBLE'; bannerClass = 'trouble';
+          bannerText = !s.headFitted
+            ? L('TROUBLE: Đầu báo đã bị tháo khỏi đế 4098-9792 (MISSING)!', 'TROUBLE：探測器本體已自 4098-9792 底座拔除 (MISSING)！', 'TROUBLE: Sensor head removed from 4098-9792 base (MISSING)!')
+            : L('Mất nguồn bus IDNet!', 'IDNet 通訊迴路中斷！', 'IDNet bus communication lost!');
+        } else if (s.smokeTest || (s.coTest && s.auxCoPowerOn)) {
+          sysState = 'ALARM'; bannerClass = 'alarm'; idnetMa += 2.2;
+          bannerText = s.smokeTest
+            ? L('FIRE ALARM: Đầu báo khói 4098-9714 phát hiện khói!', 'FIRE ALARM：4098-9714 光電偵煙探測器偵測到煙霧！', 'FIRE ALARM: 4098-9714 photoelectric sensor detected smoke!')
+            : L('CO ALARM: Cảm biến khí CO vượt ngưỡng (>70 ppm)!', 'CO ALARM：一氧化碳濃度超標 (>70 ppm)！', 'CO ALARM: Carbon monoxide sensor exceeded threshold (>70 ppm)!');
+        } else if (!s.auxCoPowerOn) {
+          sysState = 'SUPERVISORY'; bannerClass = 'supervisory';
+          bannerText = L('Đầu báo khói 2 dây hoạt động · Đầu báo Khói+CO thiếu nguồn 24VDC (Line B/P).', '2線式偵煙正常 · CO 複合探測器尚未接通 24VDC 電源 (Line B/P)。', '2-wire smoke sensor online · Smoke+CO sensor missing 24VDC (Line B/P).');
+        } else {
+          bannerText = L('Cả 2 đầu báo hoạt động ổn định · LED đỏ nháy chu kỳ quét IDNet.', '兩顆探測器皆正常連線 · 隨 IDNet 輪詢閃爍紅燈。', 'Both sensors online · Red LEDs pulsing on IDNet poll.');
+        }
+        parts = [
+          { name: '4098-9714 (2-Wire)', detail: s.headFitted && s.idnetOn ? (s.smokeTest ? 'SMOKE ALARM' : 'Polling 400µA') : L('Mất kết nối', '離線', 'Offline'), status: s.smokeTest ? 'ALARM' : (s.headFitted ? 'OK' : 'OFF'), cls: s.smokeTest ? 'alarm' : (s.headFitted ? 'ok' : 'off') },
+          { name: 'Smoke + CO (4-Wire)', detail: (s.auxCoPowerOn && s.headFitted) ? (s.coTest ? 'CO ALARM' : 'IDNet + 24V Line B OK') : L('Thiếu 24V / Tháo đầu', '缺 24V / 拔除本體', 'Missing 24V / Head off'), status: s.coTest ? 'ALARM' : (s.auxCoPowerOn ? 'OK' : 'OFF'), cls: s.coTest ? 'alarm' : (s.auxCoPowerOn ? 'ok' : 'off') }
+        ];
+        break;
+
+      case 'zam_zone':
+        if (s.power24On) dcMa += s.heatTriggered ? 72 : 16;
+        if (!s.idnetOn || !s.power24On || s.eolFault === 'open') {
+          sysState = 'TROUBLE'; bannerClass = 'trouble';
+          bannerText = !s.power24On
+            ? L('TROUBLE: Mất nguồn 24VDC Line P cho 4090-9101 (MM)!', 'TROUBLE：4090-9101 (MM) 失去 P 線 24VDC 電源！', 'TROUBLE: 24VDC P-Line supply lost on 4090-9101 (MM)!')
+            : L('TROUBLE: Hở mạch trở cuối tuyến 3.3kΩ!', 'TROUBLE：傳統迴路末端 3.3kΩ 終端電阻開路！', 'TROUBLE: 3.3kΩ EOL resistor open fault on conventional zone!');
+        } else if (s.heatTriggered || s.eolFault === 'short') {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = L('FIRE ALARM: Đầu báo nhiệt thường đóng tiếp điểm L1-C1 (Module MM 4090-9101)!', 'FIRE ALARM：傳統差動探測器導通 L1-C1 (4090-9101 觸發區域火警)！', 'FIRE ALARM: Conventional heat detector shorted L1-C1 on 4090-9101 (MM)!');
+        } else {
+          bannerText = L('Vòng đầu báo thường ổn định · Giám sát 3.3kΩ (≈7.2 mA trên chân 7-8).', '傳統探測器迴路正常 · 3.3kΩ 監視電流穩定 (端子 7-8 約 7.2 mA)。', 'Conventional zone normal · 3.3kΩ EOL supervising ~7.2 mA across Pins 7-8.');
+        }
+        parts = [
+          { name: '4090-9101 (MM)', detail: s.power24On ? '24V Line P OK' : L('Mất 24V (1,2)', '失去 24V (1,2)', '24V Lost (1,2)'), status: s.power24On ? 'LIVE' : 'OFF', cls: s.power24On ? 'live' : 'off' },
+          { name: L('Nhóm đầu báo thường', '傳統差動探測器組', 'Conventional Zone'), detail: s.heatTriggered ? 'ALARM (L1-C1)' : (s.eolFault === 'open' ? L('Hở mạch 3.3kΩ', '3.3kΩ 開路', '3.3kΩ Open') : '3.3kΩ EOL OK'), status: s.heatTriggered ? 'ALARM' : (s.eolFault === 'open' ? 'OFF' : 'OK'), cls: s.heatTriggered ? 'alarm' : (s.eolFault === 'open' ? 'off' : 'ok') }
+        ];
+        break;
+
+      case 'isolator':
+        if (!s.idnetOn) {
+          sysState = 'TROUBLE'; bannerClass = 'trouble'; bannerText = L('Mất tín hiệu IDNet đầu vào Port A!', 'Port A 失去輸入 IDNet 訊號！', 'IDNet input lost on Port A!');
+        } else if (s.branchBShort && s.isolatorEnabled) {
+          sysState = 'SUPERVISORY'; bannerClass = 'supervisory';
+          bannerText = L('CÁCH LY THÀNH CÔNG: 4090-9116 đã mở ngắt Port B (ngắn mạch), Port A vẫn hoạt động bình thường!', '隔離成功：4090-9116 已自動切斷短路的 Port B，Port A 維持正常運作！', 'ISOLATED: 4090-9116 disconnected shorted Port B while keeping Port A online!');
+        } else if (s.branchBShort && !s.isolatorEnabled) {
+          sysState = 'TROUBLE'; bannerClass = 'alarm'; idnetV = 0;
+          bannerText = L('SẬP TOÀN TUYẾN: Chập nhánh B làm sập nguồn IDNet do chưa bật cách ly!', '全迴路癱瘓：未啟用隔離保護，Port B 短路導致整條 IDNet 斷訊！', 'LOOP COLLAPSE: Branch B short brought down the entire IDNet channel!');
+        } else {
+          bannerText = L('Port A <-> Port B thông suốt · Trở kháng tuyến < 10Ω.', 'Port A <-> Port B 雙向導通正常 · 線路阻抗 < 10Ω。', 'Port A <-> Port B closed and communicating · Line impedance < 10Ω.');
+        }
+        parts = [
+          { name: L('Nhánh A (Port A)', 'A 分支 (Port A)', 'Branch A (Port A)'), detail: (s.idnetOn && (!s.branchBShort || s.isolatorEnabled)) ? L('Hoạt động bình thường', '正常運作中', 'Online & Polling') : L('Sập nguồn', '迴路癱瘓', 'Collapsed'), status: (s.idnetOn && (!s.branchBShort || s.isolatorEnabled)) ? 'OK' : 'OFF', cls: (s.idnetOn && (!s.branchBShort || s.isolatorEnabled)) ? 'ok' : 'off' },
+          { name: '4090-9116 Isolator', detail: s.branchBShort ? L('Đang CÁCH LY Port B', '已隔離 Port B', 'Port B ISOLATED') : L('Đang thông mạch', '導通中', 'Closed / Thru'), status: s.branchBShort ? 'LIVE' : 'OK', cls: s.branchBShort ? 'live' : 'ok' },
+          { name: L('Nhánh B (Port B)', 'B 分支 (Port B)', 'Branch B (Port B)'), detail: s.branchBShort ? L('NGẮN MẠCH (Đã cô lập)', '發生短路 (已隔離)', 'SHORTED (Isolated)') : L('Hoạt động bình thường', '正常運作中', 'Online & Polling'), status: s.branchBShort ? 'ALARM' : 'OK', cls: s.branchBShort ? 'alarm' : 'ok' }
+        ];
+        break;
+
+      case 'horn_strobe':
+        relayEnergized = !!(s.idnetOn && s.relayActive);
+        loadActive = !!(relayEnergized && s.power24On && s.wireNoOn);
+        if (loadActive) dcMa += 145;
+        if (!s.power24On) { sysState = 'TROUBLE'; bannerClass = 'trouble'; bannerText = L('Mất nguồn EPS 24VDC (Line S/SS)!', '失去 EPS 24VDC 電源 (S/SS 線)！', 'EPS 24VDC power lost (Line S/SS)!'); }
+        else if (loadActive) { sysState = 'ALARM'; bannerClass = 'alarm'; bannerText = L('ALARM: 4090-9002 đóng tiếp điểm NO (6-7) -> Còi hú & Đèn chớp 24VDC!', 'ALARM：4090-9002 閉合 NO (6-7) -> 24VDC 聲光警報器鳴響閃爍！', 'ALARM: 4090-9002 closed NO (6-7) -> 24VDC Horn/Strobes active!'); }
+        else { bannerText = L('Chế độ chờ: Tiếp điểm 6-7 đang hở, còi đèn tắt.', '待機狀態：端子 6-7 開路，聲光警報器靜音。', 'Standby: Pins 6-7 (NO) open, horn/strobes silent.'); }
+        parts = [
+          { name: '4090-9002 (RM)', detail: relayEnergized ? L('Rơ-le ĐÓNG (6 -> 7 NO)', '繼電器閉合 (6 -> 7 NO)', 'Relay CLOSED (6 -> 7 NO)') : L('Rơ-le NHẢ (6 -> 5 NC)', '繼電器釋放 (6 -> 5 NC)', 'Relay IDLE (6 -> 5 NC)'), status: relayEnergized ? 'ALARM' : 'OK', cls: relayEnergized ? 'alarm' : 'ok' },
+          { name: L('Còi đèn HRL / SSM24', '聲光警報器 HRL', 'Horn/Strobe HRL'), detail: loadActive ? L('Đang hú & chớp (145 mA)', '鳴響閃爍中 (145 mA)', 'Sounding & Flashing (145 mA)') : L('Tắt', '靜止', 'Silent'), status: loadActive ? 'ALARM' : 'OFF', cls: loadActive ? 'alarm' : 'off' }
+        ];
+        break;
+
+      case 'mag_lock':
+        relayEnergized = !!(s.idnetOn && s.relayActive);
+        loadActive = !!(s.power24On && !relayEnergized);
+        if (loadActive) dcMa += (s.doorMode === 'dual' ? 240 : 120);
+        if (relayEnergized) {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = L('FAIL-SAFE NHẢ CỬA: 4090-9002 mở chân 5 (NC) -> Ngắt 24V nhả khóa từ ER_D!', 'FAIL-SAFE 釋放門扣：4090-9002 斷開端子 5 (NC) -> 切斷 24V 打開逃生門！', 'FAIL-SAFE RELEASE: 4090-9002 opened Pin 5 (NC) -> De-energized ER_D door locks!');
+        } else if (!s.power24On) {
+          sysState = 'TROUBLE'; bannerClass = 'trouble';
+          bannerText = L('Mất nguồn EPS Line R -> Khóa từ tự nhả an toàn!', '失去 EPS R線電源 -> 磁力門扣自動斷電釋放！', 'EPS R-Line lost -> Magnetic locks fail-safe released!');
+        } else {
+          bannerText = L(
+            'Bình thường: Chân 6-5 (NC) đóng kín cấp 24VDC giữ ' + (s.doorMode === 'dual' ? '2 khóa từ.' : '1 khóa từ.'),
+            '平時正常：端子 6-5 (NC) 導通供電 24VDC 吸住' + (s.doorMode === 'dual' ? '雙門磁力門扣。' : '單門磁力門扣。'),
+            'Normal standby: Pins 6-5 (NC) supply 24VDC holding ' + (s.doorMode === 'dual' ? 'dual magnetic locks.' : 'single magnetic lock.')
+          );
+        }
+        parts = [
+          { name: '4090-9002 (RM)', detail: relayEnergized ? L('MỞ tiếp điểm 6-5 (NC)', '斷開 6-5 (NC)', 'OPENED 6-5 (NC)') : L('ĐÓNG tiếp điểm 6-5 (NC)', '導通 6-5 (NC)', 'CLOSED 6-5 (NC)'), status: relayEnergized ? 'ALARM' : 'LIVE', cls: relayEnergized ? 'alarm' : 'live' },
+          { name: L('Khóa từ ER_D', '磁力門扣 ER_D', 'Mag-Lock ER_D'), detail: loadActive ? L('Đang HÚT GIỮ CỬA', '通電吸合鎖門中', 'ENERGIZED (Locked)') : L('ĐÃ NHẢ CỬA THOÁT HIỂM', '已斷電釋放逃生門', 'RELEASED (Unlocked)'), status: loadActive ? 'LIVE' : 'OK', cls: loadActive ? 'live' : 'ok' }
+        ];
+        break;
+
+      case 'elevator':
+        relayEnergized = !!(s.idnetOn && s.relayActive);
+        loadActive = relayEnergized;
+        if (relayEnergized) {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = L('THU HỒI THANG MÁY: Tiếp điểm khô 6-7 đóng -> Cabin chạy về tầng 1 & mở cửa!', '電梯緊急迫降：6-7 乾接點閉合 -> 車廂迫降至 1F 避難層並開門！', 'ELEVATOR RECALL: Dry contact 6-7 closed -> Car homing to 1F refuge floor!');
+        } else {
+          bannerText = L('Thang máy phục vụ bình thường · Tiếp điểm khô 6-7 hở.', '電梯正常載客運行 · 6-7 乾接點開路。', 'Elevator in normal service · Dry contact 6-7 open.');
+        }
+        parts = [
+          { name: '4090-9002 (RM)', detail: relayEnergized ? L('ĐÓNG khô 6-7 (NO)', '6-7 (NO) 乾接點閉合', 'Dry 6-7 (NO) CLOSED') : L('Hở 6-7', '6-7 開路', 'Open 6-7'), status: relayEnergized ? 'ALARM' : 'OK', cls: relayEnergized ? 'alarm' : 'ok' },
+          { name: L('Tủ Thang máy 電梯', '電梯控制盤', 'Elevator Controller'), detail: relayEnergized ? L('Đang chạy thu hồi về 1F', '迫降至 1F 避難層', 'Recalling to 1F') : L('Phục vụ bình thường', '正常運行', 'Normal Service'), status: relayEnergized ? 'ALARM' : 'OK', cls: relayEnergized ? 'alarm' : 'ok' }
+        ];
+        break;
+
+      case 'water_tank':
+        if (s.eolFault === 'open') { sysState = 'TROUBLE'; bannerClass = 'trouble'; bannerText = L('TROUBLE: Hở mạch giám sát 6.8kΩ tại phao bể nước!', 'TROUBLE：水池浮球開關 6.8kΩ 監視迴路斷線！', 'TROUBLE: 6.8kΩ open-circuit fault on tank float loop!'); }
+        else if (s.tankLow) { sysState = 'SUPERVISORY'; bannerClass = 'supervisory'; bannerText = L('CẢNH BÁO CẠN BỂ NƯỚC PCCC: Phao đóng tiếp điểm về 4090-9001!', '消防水池減水警報：低水位浮球閉合回報 4090-9001！', 'LOW WATER SUPERVISORY: Tank float closed into 4090-9001!'); }
+        else { bannerText = L('Bể nước PCCC đầy · Giám sát 6.8kΩ bình thường.', '消防水池滿水正常 · 6.8kΩ 迴路監視穩定。', 'Fire water tank full · 6.8kΩ supervision normal.'); }
+        parts = [
+          { name: '4090-9001 (IM)', detail: s.tankLow ? L('Phao cạn ĐÓNG', '低水位接點閉合', 'Low Float CLOSED') : 'EOL 6.8kΩ OK', status: s.tankLow ? 'ALARM' : 'OK', cls: s.tankLow ? 'alarm' : 'ok' },
+          { name: L('Bể nước PCCC', '消防水池', 'Fire Water Tank'), detail: s.tankLow ? L('Mức nước THẤP', '水位過低', 'LOW Water Level') : L('Mức nước ĐẦY', '滿水正常', 'Tank FULL'), status: s.tankLow ? 'ALARM' : 'OK', cls: s.tankLow ? 'alarm' : 'ok' }
+        ];
+        break;
+
+      case 'sprinkler':
+        relayEnergized = !!s.buzzerRelay;
+        loadActive = !!(relayEnergized && s.power24On);
+        if (loadActive) dcMa += 15;
+        if (s.flowActive) {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = L('WATERFLOW ALARM: Công tắc áp lực PS10-1A tác động qua 4090-9118 (1-2)!', 'WATERFLOW ALARM：流水壓力開關 PS10-1A 觸發 4090-9118 (1-2)！', 'WATERFLOW ALARM: PS10-1A pressure switch tripped 4090-9118 (1-2)!');
+        } else if (s.valveTamper) {
+          sysState = 'SUPERVISORY'; bannerClass = 'supervisory';
+          bannerText = L('TAMPER: Van chặn OS&Y đang bị đóng (4090-9001)!', 'TAMPER：制水閥 OS&Y 被關閉異常 (4090-9001)！', 'TAMPER: OS&Y control valve closed (4090-9001 supervisory)!');
+        } else {
+          bannerText = L('Cụm van Sprinkler bình thường · 2 mạch 6.8kΩ ổn định.', '自動撒水流水檢知組正常 · 兩組 6.8kΩ 監視穩定。', 'Sprinkler alarm valve trim normal · Dual 6.8kΩ loops OK.');
+        }
+        parts = [
+          { name: '4090-9118 (IO)', detail: s.flowActive ? 'PS10-1A ALARM' : '6.8kΩ OK', status: s.flowActive ? 'ALARM' : 'OK', cls: s.flowActive ? 'alarm' : 'ok' },
+          { name: '4090-9001 (IM)', detail: s.valveTamper ? L('Van đóng (Tamper)', '制水閥關閉異常', 'Valve Closed (Tamper)') : L('Van mở (6.8kΩ OK)', '制水閥全開 (6.8kΩ OK)', 'Valve Open (6.8kΩ OK)'), status: s.valveTamper ? 'LIVE' : 'OK', cls: s.valveTamper ? 'live' : 'ok' },
+          { name: L('Còi MS_SR (6-7)', '現場蜂鳴器 MS_SR', 'Local Buzzer MS_SR'), detail: loadActive ? L('Đang hú tại tầng', '現場鳴響中', 'Sounding locally') : L('Tắt', '靜音', 'Silent'), status: loadActive ? 'ALARM' : 'OFF', cls: loadActive ? 'alarm' : 'off' }
+        ];
+        break;
+
+      case 'fire_pump':
+        relayEnergized = !!s.pumpStartCmd;
+        loadActive = !!s.pumpRunning;
+        if (s.lowWater || s.overload || s.powerFail) {
+          sysState = 'TROUBLE'; bannerClass = 'trouble';
+          bannerText = L('LỖI TỦ BƠM PCCC: ', '消防泵浦異常：', 'FIRE PUMP FAULT: ') +
+            [s.lowWater && L('Cạn nước', '缺水', 'Low Water'), s.overload && L('Quá tải', '過載', 'Overload'), s.powerFail && L('Mất nguồn', '電源故障', 'Power Fail')].filter(Boolean).join(', ');
+        } else if (s.pumpStartCmd || s.pumpRunning) {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = L('BƠM PCCC ĐANG CHẠY: IO#1 (6-7) kích bơm & (1-2) xác nhận dòng!', '消防泵浦運轉中：IO#1 (6-7) 啟動輸出 & (1-2) 運轉確認！', 'FIRE PUMP RUNNING: IO#1 (6-7) start active & (1-2) run confirmed!');
+        } else {
+          bannerText = L('Tủ bơm ở chế độ Auto Standby · 4 trở 6.8kΩ bình thường.', '消防泵浦自動待機中 · 4 組 6.8kΩ 監視正常。', 'Fire pump in Auto Standby · All 4 × 6.8kΩ loops normal.');
+        }
+        parts = [
+          { name: 'IO #1 (Start/Run)', detail: s.pumpRunning ? L('Đang chạy', '運轉中', 'Running') : (s.pumpStartCmd ? L('Đã xuất lệnh', '已送啟動命令', 'Start Sent') : L('Chờ', '待機', 'Standby')), status: s.pumpRunning ? 'ALARM' : 'OK', cls: s.pumpRunning ? 'alarm' : 'ok' },
+          { name: 'IO #2 (Stop/Low)', detail: s.lowWater ? L('CẠN NƯỚC', '缺水警報', 'LOW WATER') : (s.pumpStopCmd ? L('Lệnh DỪNG', '停止指令', 'STOP Sent') : 'OK'), status: s.lowWater ? 'ALARM' : 'OK', cls: s.lowWater ? 'alarm' : 'ok' },
+          { name: 'IM #1 & #2', detail: (s.overload || s.powerFail) ? L('CẢNH BÁO LỖI', '過載/電源異常', 'FAULT ACTIVE') : '6.8kΩ OK', status: (s.overload || s.powerFail) ? 'ALARM' : 'OK', cls: (s.overload || s.powerFail) ? 'alarm' : 'ok' }
+        ];
+        break;
+
+      case 'smoke_damper':
+      case 'dual_dampers':
+        relayEnergized = !!(s.relayActive || s.manualOpen);
+        loadActive = !!(s.power24On && relayEnergized);
+        if (s.power24On) dcMa += loadActive ? 180 : 35;
+        if (lesson.sceneType === 'dual_dampers' && s.eolCount === 'two') {
+          eolText = L('3.4 kΩ (LỖI!)', '3.4 kΩ (並聯錯誤!)', '3.4 kΩ (ERR!)');
+          sysState = 'TROUBLE'; bannerClass = 'trouble';
+          bannerText = L('LỖI THI CÔNG: Mắc 2 trở 6.8kΩ song song -> Tổng trở tụt còn 3.4kΩ! Cần bỏ bớt 1 trở.', '施工錯誤：兩台閘門同時並聯 6.8kΩ -> 總阻抗降為 3.4kΩ！請移除前段電阻。', 'WIRING ERROR: Two parallel 6.8kΩ EOLs drop loop resistance to 3.4kΩ! Remove one resistor.');
+        } else if (loadActive) {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = L('VAN HÚT KHÓI ĐÃ MỞ: Cấp 24V vào chân 開 (Open) · Tiếp điểm 移報 báo về 4090-9118!', '排煙閘門已開啟：24V 送入「開」端 · 移報接點回報 4090-9118！', 'SMOKE DAMPER OPEN: 24V applied to Open (開) · Blade feedback reported to 4090-9118!');
+        } else {
+          bannerText = L('Van gió đóng kín (Chân 6-5 NC cấp vào 關) · Giám sát 6.8kΩ bình thường.', '排煙閘門保持關閉 (6-5 NC 供電至「關」) · 6.8kΩ 監視正常。', 'Damper closed (Pins 6-5 NC energizing Close 關) · 6.8kΩ loop normal.');
+        }
+        parts = [
+          { name: '4090-9118 (IO)', detail: loadActive ? L('Mở chân 7 (NO) -> 開', '7 (NO) 送電 -> 開', 'Pin 7 (NO) -> Open 開') : L('Đóng chân 5 (NC) -> 關', '5 (NC) 送電 -> 關', 'Pin 5 (NC) -> Close 關'), status: loadActive ? 'ALARM' : 'OK', cls: loadActive ? 'alarm' : 'ok' },
+          { name: L('Trở cuối tuyến', '終端電阻', 'EOL Supervision'), detail: eolText, status: eolText.indexOf('3.4') >= 0 ? 'ALARM' : 'OK', cls: eolText.indexOf('3.4') >= 0 ? 'alarm' : 'ok' }
+        ];
+        break;
+
+      case 'exhaust_fan':
+        relayEnergized = !!(s.damperOpen && s.delayDone && s.fanStartCmd && !s.fanFault);
+        loadActive = relayEnergized;
+        if (s.fanFault) { sysState = 'TROUBLE'; bannerClass = 'trouble'; bannerText = L('LỖI QUẠT HÚT KHÓI: 4090-9001 (IM 3-4) báo sự cố tủ MCC!', '排煙風機故障：4090-9001 (IM 3-4) 回報風機盤過載/故障！', 'EXHAUST FAN FAULT: 4090-9001 (IM 3-4) reports MCC trip!'); }
+        else if (s.fanStartCmd && (!s.damperOpen || !s.delayDone)) {
+          sysState = 'SUPERVISORY'; bannerClass = 'supervisory';
+          bannerText = L('CHỜ KHÓA LIÊN ĐỘNG: Phải mở Van gió và đợi hết trễ 5–10 giây trước khi chạy quạt!', '連動互鎖等待中：須先開啟排煙閘門並完成 5~10 秒延時才可啟動風機！', 'INTERLOCK HOLD: Open smoke damper and complete 5–10s delay before fan start!');
+        } else if (loadActive) {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = L('QUẠT HÚT KHÓI ĐANG CHẠY: Van đã mở + Trễ 5-10s hoàn tất -> 4090-9118 (6-7) đóng!', '排煙風機運轉中：閘門已開 + 5~10秒延時完成 -> 4090-9118 (6-7) 啟動！', 'SMOKE EXHAUST FAN RUNNING: Damper open + 5–10s timer elapsed -> 4090-9118 (6-7) active!');
+        } else {
+          bannerText = L('Hệ thống hút khói ở trạng thái chờ.', '防排煙系統處於平時待機狀態。', 'Smoke extraction system in normal standby.');
+        }
+        parts = [
+          { name: L('Van hút khói + Timer', '排煙閘門 + 延時器', 'Damper + 5-10s Timer'), detail: (s.damperOpen && s.delayDone) ? L('Sẵn sàng (Đã trễ 5-10s)', '就緒 (已完成 5-10s 延時)', 'Ready (Timer elapsed)') : L('Chưa đủ ĐK', '條件未滿足', 'Waiting interlock'), status: (s.damperOpen && s.delayDone) ? 'LIVE' : 'OFF', cls: (s.damperOpen && s.delayDone) ? 'live' : 'off' },
+          { name: L('Quạt 排煙機 (IO/IM)', '排煙風機 (IO/IM)', 'Exhaust Fan (IO/IM)'), detail: s.fanFault ? 'FAULT (IM 3-4)' : (loadActive ? 'RUNNING' : 'STOPPED'), status: s.fanFault ? 'ALARM' : (loadActive ? 'ALARM' : 'OK'), cls: s.fanFault ? 'alarm' : (loadActive ? 'alarm' : 'ok') }
+        ];
+        break;
+
+      case 'fire_shutter':
+        relayEnergized = !!s.shutterDescendCmd;
+        loadActive = !!s.shutterClosedPos;
+        if (s.localDetectorAlarm || s.shutterDescendCmd) {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = s.shutterClosedPos
+            ? L('CỬA CUỐN ĐÃ ĐÓNG KÍN (定位 6.8kΩ)!', '防火鐵捲門已降至地面定位 (定位 6.8kΩ)！', 'FIRE SHUTTER CLOSED AT FLOOR LIMIT (定位 6.8kΩ)!')
+            : L('ĐANG HẠ CỬA CUỐN CHỐNG CHÁY (6-7 -> L+/L- 10kΩ)!', '防火鐵捲門下降中 (6-7 -> L+/L- 10kΩ)！', 'LOWERING FIRE SHUTTER (6-7 -> L+/L- 10kΩ)!');
+        } else {
+          bannerText = L('Cửa cuốn đang mở · 3 mạch EOL (10kΩ / 6.8kΩ / 3.3kΩ) giám sát bình thường.', '鐵捲門開啟待機 · 三組終端電阻 (10kΩ / 6.8kΩ / 3.3kΩ) 均正常。', 'Fire shutter open · All 3 EOL circuits (10kΩ / 6.8kΩ / 3.3kΩ) normal.');
+        }
+        parts = [
+          { name: '4090-9101 (MM)', detail: s.localDetectorAlarm ? 'ALARM (3.3kΩ)' : '3.3kΩ EOL OK', status: s.localDetectorAlarm ? 'ALARM' : 'OK', cls: s.localDetectorAlarm ? 'alarm' : 'ok' },
+          { name: '4090-9118 (IO)', detail: s.shutterDescendCmd ? L('Đóng 6-7 (10kΩ)', '閉合 6-7 (10kΩ)', 'Closed 6-7 (10kΩ)') : '10kΩ L+/L- OK', status: s.shutterDescendCmd ? 'ALARM' : 'OK', cls: s.shutterDescendCmd ? 'alarm' : 'ok' },
+          { name: L('Công tắc 定位', '馬達箱定位開關', 'Limit Switch 定位'), detail: s.shutterClosedPos ? L('Đã chạm sàn (Đóng kín)', '已壓合定位 (全閉)', 'Floor Limit Reached') : L('Đang mở (6.8kΩ)', '開啟中 (6.8kΩ)', 'Up / Open (6.8kΩ)'), status: s.shutterClosedPos ? 'LIVE' : 'OK', cls: s.shutterClosedPos ? 'live' : 'ok' }
+        ];
+        break;
+
+      case 'multi_shutter':
+        relayEnergized = !!(s.power24On && s.relayActive);
+        loadActive = relayEnergized;
+        if (loadActive) dcMa += 160;
+        sysState = loadActive ? 'ALARM' : 'NORMAL';
+        bannerClass = loadActive ? 'alarm' : 'normal';
+        bannerText = loadActive
+          ? L('ĐÃ ĐÓNG 4 RƠ-LE TRUNG GIAN DC24V -> Hạ đồng thời 4 cửa cuốn!', '4 顆 DC24V 中繼繼電器同步吸合 -> 同時降下 4 樘鐵捲門！', 'ALL 4 DC24V INTERPOSING RELAYS ENERGIZED -> Lowering 4 shutters!')
+          : L('4 Rơ-le trung gian đang nghỉ · Giám sát vị trí 6.8kΩ bình thường.', '4 顆中繼繼電器待機中 · 6.8kΩ 定位迴路正常。', '4 interposing relays de-energized · 6.8kΩ position loop normal.');
+        parts = [
+          { name: '4090-9118 (IO)', detail: loadActive ? L('Cấp 24V (6-7)', '6-7 輸出 24V', '24V Out (6-7)') : L('Chờ', '待機', 'Standby'), status: loadActive ? 'ALARM' : 'OK', cls: loadActive ? 'alarm' : 'ok' },
+          { name: L('4× Rơ-le DC24V', '4× DC24V 繼電器', '4× DC24V Relays'), detail: loadActive ? L('4 tiếp điểm A ĐÓNG', '4 組 A 接點閉合', '4 Form-A CLOSED') : L('4 tiếp điểm A Hở', '4 組 A 接點開路', '4 Form-A Open'), status: loadActive ? 'ALARM' : 'OK', cls: loadActive ? 'alarm' : 'ok' }
+        ];
+        break;
+
+      case 'atrium_panel':
+        relayEnergized = !!s.startTrigger;
+        loadActive = !!s.panelRunning;
+        sysState = (relayEnergized || loadActive) ? 'ALARM' : 'NORMAL';
+        bannerClass = (relayEnergized || loadActive) ? 'alarm' : 'normal';
+        bannerText = loadActive
+          ? L('TỦ XẢ NƯỚC THÔNG TẦNG ĐANG VẬN HÀNH (1-2 運轉監視)!', '放水型控制盤放射運轉中 (1-2 運轉監視回報)！', 'ATRIUM DELUGE PANEL RUNNING (1-2 feedback active)!')
+          : (relayEnergized
+            ? L('Đã gửi lệnh kích 啟動點 (6-7) sang Tủ Xả nước!', '已由 6-7 送出啟動訊號至放水控制盤「啟動點」！', 'Start command (6-7) sent to Atrium Deluge Panel!')
+            : L('Giám sát liên động bình thường (6.8kΩ).', '放水型控制盤連動監視正常 (6.8kΩ)。', 'Atrium panel interlock supervision normal (6.8kΩ).'));
+        parts = [
+          { name: '4090-9118 (IO)', detail: relayEnergized ? L('Đóng 6-7 (啟動點)', '6-7 啟動點閉合', '6-7 Start CLOSED') : L('Chờ', '待機', 'Standby'), status: relayEnergized ? 'ALARM' : 'OK', cls: relayEnergized ? 'alarm' : 'ok' },
+          { name: L('Tủ 放水型控制盤', '放水型設備控制盤', 'Atrium Deluge Panel'), detail: loadActive ? L('Đang xả (1-2 đóng)', '放水運轉中 (1-2 閉合)', 'Discharging (1-2 closed)') : 'Standby', status: loadActive ? 'ALARM' : 'OK', cls: loadActive ? 'alarm' : 'ok' }
+        ];
+        break;
+
+      case 'deluge_zone':
+        var andMet = !!(s.smokeCond && s.flameIr3);
+        loadActive = !!(andMet && !s.abortStop && s.power24On);
+        if (loadActive) dcMa += 380;
+        if (loadActive) {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = L('XẢ NƯỚC THÔNG TẦNG: Đủ Khói AND Lửa IR3 -> 4090-9005 (SRP) mở van điện từ SDR phun nước!', '放水型撒水啟動：煙霧 AND 火焰 IR3 成立 -> 4090-9005 (SRP) 開啟電磁閥放水！', 'ATRIUM DELUGE DISCHARGE: Smoke AND IR3 Flame confirmed -> 4090-9005 (SRP) energized solenoid!');
+        } else if (andMet && s.abortStop) {
+          sysState = 'SUPERVISORY'; bannerClass = 'supervisory';
+          bannerText = L('ĐÃ TẠM DỪNG (放水停止 ABORT): Van điện từ bị khóa ngắt khẩn cấp tại 現場操作盤!', '緊急中止放水 (放水停止)：現場操作盤已切斷電磁閥輸出！', 'DISCHARGE ABORTED (放水停止): Solenoid release inhibited at local station!');
+        } else if (s.smokeCond || s.flameIr3) {
+          sysState = 'SUPERVISORY'; bannerClass = 'supervisory';
+          bannerText = L('CHỜ LOGIC AND: Mới có 1 tín hiệu, cần cả Khói + Lửa IR3 để kích 4090-9005!', '等待 AND 雙重確認：僅單一感知器動作，需煙霧 + IR3 火焰同時成立才放水！', 'WAITING AND-GATE: Single detector active; requires both Smoke + IR3 Flame to release!');
+        } else {
+          bannerText = L('Hộp 放水模組箱 (TB 1~18) sẵn sàng · Giám sát coil van & công tắc áp lực 6.8kΩ.', '放水模組箱 (TB 1~18) 待機正常 · 電磁閥線圈與 6.8kΩ 壓力開關監視中。', 'Deluge Module Box (TB 1~18) ready · Solenoid coil & 6.8kΩ pressure switch supervised.');
+        }
+        parts = [
+          { name: L('Logic AND (Khói + IR3)', 'AND 邏輯 (煙霧 + IR3)', 'AND-Gate (Smoke + IR3)'), detail: andMet ? L('THỎA MÃN', '雙重條件成立', 'CONFIRMED') : L('Chưa đủ 2 ĐK', '未達雙重條件', 'Waiting 2nd input'), status: andMet ? 'ALARM' : 'OK', cls: andMet ? 'alarm' : 'ok' },
+          { name: '4090-9005 (SRP)', detail: loadActive ? L('MỞ VAN ĐIỆN TỪ (SDR)', '開啟電磁閥 (SDR)', 'SOLENOID OPEN (SDR)') : (s.abortStop ? L('ĐÃ NGẮT (ABORT)', '已中止放水', 'ABORTED') : L('Giám sát coil', '線圈監視正常', 'Coil Supervised')), status: loadActive ? 'ALARM' : 'OK', cls: loadActive ? 'alarm' : 'ok' }
+        ];
+        break;
+
+      case 'co2_system':
+        var released = !!(s.zone1Heat && s.zone2Heat);
+        if (released) { sysState = 'ALARM'; bannerClass = 'alarm'; bannerText = L('XẢ KHÍ CO2 (釋放): Đủ 2 vùng Cross-Zone -> IM #3 báo đã xả khí!', 'CO2 氣體釋放 (釋放)：雙迴路 Cross-Zone 成立 -> IM #3 回報已放氣！', 'CO2 GAS DISCHARGED (釋放): Cross-Zone confirmed -> IM #3 reports release!'); }
+        else if (s.zone1Heat || s.zone2Heat) { sysState = 'SUPERVISORY'; bannerClass = 'supervisory'; bannerText = L('BÁO ĐỘNG TRƯỚC XẢ (警報): Mới kích 1 vùng -> IM #2 báo động!', '放氣前預警 (警報)：單迴路動作 -> IM #2 回報疏散警報！', 'PRE-DISCHARGE ALARM (警報): Single zone active -> IM #2 reports pre-alarm!'); }
+        else if (s.co2Fault) { sysState = 'TROUBLE'; bannerClass = 'trouble'; bannerText = L('LỖI HỆ THỐNG CO2 (故障): IM #1 báo tụt áp chai / lỗi tủ 4004R!', 'CO2 系統故障 (故障)：IM #1 回報鋼瓶低壓或 4004R 異常！', 'CO2 SYSTEM FAULT (故障): IM #1 reports cylinder low pressure / 4004R trouble!'); }
+        else { bannerText = L('Tủ 4004R bình thường · 3 module 4090-9001 (6.8kΩ) sẵn sàng.', '4004R 滅火主機正常 · 3 顆 4090-9001 (6.8kΩ) 監視就緒。', 'Simplex 4004R normal · All 3 × 4090-9001 (6.8kΩ) modules ready.'); }
+        parts = [
+          { name: 'IM #1 (故障 Fault)', detail: s.co2Fault ? 'FAULT ACTIVE' : '6.8kΩ OK', status: s.co2Fault ? 'ALARM' : 'OK', cls: s.co2Fault ? 'alarm' : 'ok' },
+          { name: 'IM #2 (警報 Alarm)', detail: (s.zone1Heat || s.zone2Heat) ? 'PRE-ALARM' : '6.8kΩ OK', status: (s.zone1Heat || s.zone2Heat) ? 'LIVE' : 'OK', cls: (s.zone1Heat || s.zone2Heat) ? 'live' : 'ok' },
+          { name: 'IM #3 (釋放 Release)', detail: released ? 'CO2 DISCHARGED' : '6.8kΩ OK', status: released ? 'ALARM' : 'OK', cls: released ? 'alarm' : 'ok' }
+        ];
+        break;
+
+      case 'bosch_pa':
+        loadActive = !!s.faTrigger;
+        if (s.ampFault) {
+          sysState = 'SUPERVISORY'; bannerClass = 'supervisory';
+          bannerText = L('DỰ PHÒNG NÓNG 600W: Kênh Amp chính lỗi -> PRA-AD608 tự chuyển sang kênh dự phòng < 1s!', '600W 備援自動切換：主功放故障 -> PRA-AD608 於 1 秒內無縫切換內建備援功放！', '600W SPARE FAILOVER: Main amp fault -> PRA-AD608 switched to internal 600W spare < 1s!');
+        } else if (s.faTrigger) {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = L('PHÁT THANH KHẨN CẤP 100V: PLL-ZSP-TW cấp 100V lên dây Z cưỡng bức chiết áp ở mức 100%!', '100V 緊急廣播啟動：PLL-ZSP-TW 送出 100V 至 Z 線，強制跳過衰減器以 100% 音量廣播！', '100V EMERGENCY PA OVERRIDE: PLL-ZSP-TW energized Z-wire to bypass muted attenuator at 100%!');
+        } else {
+          bannerText = L('Bosch PRAESENSA chế độ BGM · Chiết áp đang ở mức: ', 'Bosch PRAESENSA 一般廣播 · 衰減器目前狀態：', 'Bosch PRAESENSA BGM mode · Wall attenuator set to: ') +
+            (s.volLevel === 'muted' ? L('Tắt (0%)', '關閉 (0%)', 'Muted (0%)') : '50%');
+        }
+        parts = [
+          { name: 'PLL-ZSP-TW (16Z)', detail: s.faTrigger ? L('Cưỡng bức Z = 100V', 'Z 線強制 100V 輸出', 'Z-Wire 100V Override') : 'BGM Normal', status: s.faTrigger ? 'ALARM' : 'OK', cls: s.faTrigger ? 'alarm' : 'ok' },
+          { name: 'PRA-AD608 (600W)', detail: s.ampFault ? L('Kênh Dự phòng 600W ON', '內建 600W 備援啟用中', '600W Spare Active') : L('Kênh Chính OK', '主功放正常', 'Main Amp OK'), status: s.ampFault ? 'LIVE' : 'OK', cls: s.ampFault ? 'live' : 'ok' }
+        ];
+        break;
+
+      case 'gas_detector':
+        if (s.power24On) dcMa += (s.lampRelay ? 65 : 25);
+        if (!s.power24On) { sysState = 'TROUBLE'; bannerClass = 'trouble'; bannerText = L('Mất nguồn 24VDC Line G!', '失去 G 線 24VDC 瓦斯檢知電源！', '24VDC G-Line power supply lost!'); }
+        else if (s.gasLeak) { sysState = 'ALARM'; bannerClass = 'alarm'; bannerText = L('RÒ RỈ KHÍ GAS: Tiếp điểm ALARM 1 đóng về 4090-9118 (1-2)!', '瓦斯漏氣警報：ALARM 1 閉合回報至 4090-9118 (1-2)！', 'GAS LEAK ALARM: ALARM 1 contact closed into 4090-9118 (1-2)!'); }
+        else { bannerText = L('Đầu báo khí Gas đang giám sát (Line G 24V + 6.8kΩ OK).', '瓦斯漏氣檢知器正常監視中 (G 線 24V + 6.8kΩ 正常)。', 'Gas detector supervising normally (G-Line 24V + 6.8kΩ OK).'); }
+        parts = [
+          { name: L('Đầu báo Gas (G)', '瓦斯漏氣檢知器', 'Gas Detector (G)'), detail: s.gasLeak ? 'ALARM 1 CLOSED' : '6.8kΩ OK', status: s.gasLeak ? 'ALARM' : 'OK', cls: s.gasLeak ? 'alarm' : 'ok' },
+          { name: L('Đèn Gas (6-7)', '瓦斯漏氣表示燈', 'Gas Flasher (6-7)'), detail: (s.lampRelay && s.power24On) ? L('Đang chớp đỏ', '閃爍警示中', 'Flashing') : L('Tắt', '熄滅', 'Off'), status: (s.lampRelay && s.power24On) ? 'ALARM' : 'OFF', cls: (s.lampRelay && s.power24On) ? 'alarm' : 'off' }
+        ];
+        break;
+
+      case 'generator':
+        if (s.genFault || s.outletFault) {
+          sysState = 'TROUBLE'; bannerClass = 'trouble';
+          bannerText = L('CẢNH BÁO SỰ CỐ: ', '緊急電源異常：', 'EMERGENCY POWER FAULT: ') +
+            [s.genFault && L('Lỗi Máy phát (IM#1)', '發電機故障 (IM#1)', 'Generator Fault (IM#1)'), s.outletFault && L('Lỗi Ổ cắm khẩn SC1 (IM#2)', '緊急插座跳脫 (IM#2)', 'Outlet Breaker Fault (IM#2)')].filter(Boolean).join(' & ');
+        } else if (s.genStart || s.genRun) {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = L('MÁY PHÁT ĐIỆN ĐANG CHẠY: IO (6-7) kích & (1-2) xác nhận chạy!', '緊急發電機運轉供電中：IO (6-7) 啟動 & (1-2) 運轉回報！', 'EMERGENCY GENERATOR RUNNING: IO (6-7) start & (1-2) run confirmed!');
+        } else {
+          bannerText = L('Máy phát & Ổ cắm khẩn cấp SC1 giám sát bình thường.', '緊急發電機與 SC1 緊急電源插座監視正常。', 'Generator & SC1 Emergency Power Outlet supervision normal.');
+        }
+        parts = [
+          { name: L('Máy phát (IO + IM#1)', '緊急發電機 (IO + IM#1)', 'Generator (IO + IM#1)'), detail: s.genFault ? 'FAULT' : (s.genRun ? 'RUNNING' : 'Standby'), status: s.genFault ? 'ALARM' : (s.genRun ? 'LIVE' : 'OK'), cls: s.genFault ? 'alarm' : (s.genRun ? 'live' : 'ok') },
+          { name: L('Ổ cắm khẩn SC1 (IM#2)', '緊急電源插座 SC1 (IM#2)', 'EM Outlet SC1 (IM#2)'), detail: s.outletFault ? 'BREAKER FAULT' : '6.8kΩ OK', status: s.outletFault ? 'ALARM' : 'OK', cls: s.outletFault ? 'alarm' : 'ok' }
+        ];
+        break;
+
+      case 'em_exit':
+        dcV = s.acMainsOn ? 220 : 24;
+        if (!s.peGroundOn) {
+          sysState = 'TROUBLE'; bannerClass = 'trouble';
+          bannerText = L('CẢNH BÁO AN TOÀN: Thiếu dây tiếp địa 2.0mm² Xanh/Vàng!', '接地缺失警告：尚未連接 2.0mm² 綠黃條紋接地線！', 'SAFETY TROUBLE: Missing 2.0mm² Green/Yellow PE ground wire!');
+        } else if (!s.acMainsOn) {
+          sysState = 'SUPERVISORY'; bannerClass = 'supervisory';
+          bannerText = L('MẤT ĐIỆN LƯỚI AC: Đèn khẩn cấp SH-52E tự bật sáng bằng ắc quy nội bộ!', 'AC 市電中斷：SH-52E 緊急照明燈已自動切換預備電池點亮！', 'AC MAINS OUTAGE: SH-52E Emergency Light switched to internal battery!');
+        } else {
+          bannerText = L('Nguồn AC 220V (EM 5.5mm²) & Tiếp địa 2.0mm² ổn định · Đèn đang nạp pin.', 'AC 220V (EM 5.5mm²) 與 2.0mm² 接地正常 · 電池浮充中。', 'AC 220V (EM 5.5mm²) & 2.0mm² PE ground normal · Battery charging.');
+        }
+        parts = [
+          { name: L('Đèn Khẩn cấp SH-52E', '緊急照明燈 SH-52E', 'Emergency Light SH-52E'), detail: s.acMainsOn ? L('Đang sạc AC', 'AC 浮充待機', 'AC Charging') : L('ĐANG SÁNG PIN DỰ PHÒNG', '預備電池點亮中', 'ON BATTERY BACKUP'), status: s.acMainsOn ? 'OK' : 'LIVE', cls: s.acMainsOn ? 'ok' : 'live' },
+          { name: L('Đèn EXIT SH-201CSH', '避難標示燈 SH-201CSH', 'EXIT Sign SH-201CSH'), detail: L('Sáng liên tục 24/7', '全時常亮指引', 'Always Lit 24/7'), status: 'OK', cls: 'ok' },
+          { name: L('Vô tuyến PCCC LS', '消防無線電設備 LS', 'LS Fire Radio Assist'), detail: s.radioActive ? L('Đang phát sóng hầm', '地下室洩波同軸運作中', 'Repeater Active') : L('Tắt', '關閉', 'Off'), status: s.radioActive ? 'OK' : 'OFF', cls: s.radioActive ? 'ok' : 'off' }
+        ];
+        break;
+    }
+
+    // Override banner if user is in Wiring Mode and circuit is incomplete or swapped
+    if (wiringCheck && !wiringCheck.allComplete) {
+      if (wiringCheck.hasNcNoSwap) {
+        sysState = 'TROUBLE'; bannerClass = 'alarm';
+        bannerText = L(
+          'LỖI ĐẤU DÂY: Đang đấu nhầm chân NC (5) và NO (7) trên module! Xem chi tiết chấm điểm bên dưới.',
+          '接線錯誤：模組端子 5 (NC) 與 7 (NO) 接錯！請查看下方檢核報告。',
+          'WIRING ERROR: Swapped Pin 5 (NC) and Pin 7 (NO) on module! Check report below.'
+        );
+      } else if (wiringCheck.matchedCount < wiringCheck.totalRequired || !wiringCheck.eolOk) {
+        sysState = 'TROUBLE'; bannerClass = 'trouble';
+        bannerText = L(
+          'CHƯA ĐẤU ĐỦ MẠCH (' + wiringCheck.matchedCount + '/' + wiringCheck.totalRequired + ' dây · Điểm ' + wiringCheck.score + '%): Hãy nối đủ chân ốc và lắp trở EOL.',
+          '手動接線未完成 (' + wiringCheck.matchedCount + '/' + wiringCheck.totalRequired + ' 條 · 得分 ' + wiringCheck.score + '%)：請完成端子連線與終端電阻。',
+          'WIRING INCOMPLETE (' + wiringCheck.matchedCount + '/' + wiringCheck.totalRequired + ' wires · Score ' + wiringCheck.score + '%): Connect remaining pins & EOL.'
+        );
+      }
+    }
+
+    // Real cable voltage drop calculation using catalogue ohm/km
+    var currentA = (dcMa / 1000) || 0.05;
+    var rLoop = 2 * lenKm * cable.ohmPerKm;
+    var dropV = rLoop * currentA;
+    var eolMa = (lesson.eolValue && dcV > 0) ? ((24 / lesson.eolValue) * 1000) : 0;
+
+    var maths = [
+      {
+        title: L('1. Sụt áp tuyến cáp (', '1. 電纜迴路壓降計算 (', '1. Cable Loop Voltage Drop (') + cable.code + ' · ' + cable.spec + ')',
+        formula: 'ΔV = 2 × ' + lenKm.toFixed(2) + ' km × ' + cable.ohmPerKm + ' Ω/km × ' + currentA.toFixed(3) + ' A = ' + dropV.toFixed(3) + ' V',
+        note: L('Điện trở vòng dây = ', '雙芯往復總電阻 = ', 'Round-trip loop resistance = ') + rLoop.toFixed(2) + ' Ω (' + cable.type + ')'
+      },
+      {
+        title: L('2. Dòng giám sát Điện trở cuối tuyến (EOL)', '2. 終端電阻 (EOL) 監視電流計算', '2. End-of-Line (EOL) Supervisory Current'),
+        formula: lesson.eolValue ? ('I_supv = 24 V / ' + lesson.eolValue + ' Ω = ' + eolMa.toFixed(2) + ' mA') : L('Mạch địa chỉ số / Tiếp điểm khô (Không dùng EOL)', '數位定址迴路 / 無電壓乾接點 (無需終端電阻)', 'Digital SLC / Dry Contact (No EOL used)'),
+        note: lesson.eolValue
+          ? L('Nếu mắc nhầm 2 trở song song (3.4kΩ), dòng tăng gấp đôi = ' + (eolMa * 2).toFixed(2) + ' mA -> Báo lỗi.', '若誤並聯兩顆電阻 (3.4kΩ)，監視電流倍增為 ' + (eolMa * 2).toFixed(2) + ' mA -> 觸發異常。', 'Two parallel resistors halve R to 3.4kΩ, doubling current to ' + (eolMa * 2).toFixed(2) + ' mA -> Trouble.')
+          : L('Giao tiếp số trên bus IDNet 24–40VDC.', '透過 24–40VDC IDNet 數位通訊輪詢。', 'Communicates digitally over 24–40VDC IDNet SLC.')
+      },
+      {
+        title: L('3. Công suất & Dòng tải nhánh 24VDC / IDNet', '3. 24VDC 負載功率與 IDNet 通道容量', '3. 24VDC Power & IDNet Channel Load'),
+        formula: 'P_dc = ' + dcV + ' V × ' + (dcMa / 1000).toFixed(3) + ' A = ' + ((dcV * dcMa) / 1000).toFixed(2) + ' W',
+        note: L(
+          'Tải IDNet nhánh này: ' + idnetMa.toFixed(2) + ' mA / 250 điểm tối đa trên card 4100-3109.',
+          '本迴路 IDNet 電流：' + idnetMa.toFixed(2) + ' mA (單張 4100-3109 卡上限 250 點)。',
+          'Branch IDNet draw: ' + idnetMa.toFixed(2) + ' mA (max 250 addressable points per 4100-3109 card).'
+        )
+      }
+    ];
+
+    return {
+      idnetV: idnetV, idnetMa: idnetMa, dcV: dcV, dcMa: dcMa,
+      eolText: eolText, sysState: sysState, bannerClass: bannerClass, bannerText: bannerText,
+      parts: parts, maths: maths, relayEnergized: relayEnergized, loadActive: loadActive,
+      cable: cable
+    };
+  }
+
+  root.FAWired.Simulator = {
+    evaluate: evaluate,
+    validateWiring: validateWiring,
+    getRequiredPairs: getRequiredPairs
+  };
+})(window);

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FA Wired — Mô Phỏng Đấu Nối Hệ Thống Báo Cháy &amp; PCCC (Taipei Twins C1/D1)</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="vendor/three.min.js" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';document.head.appendChild(s);"></script>
+</head>
+<body>
+  <!-- Sticky Top Header -->
+  <header class="hiw-header">
+    <div class="hiw-header-left">
+      <a href="?lesson=light-a-lamp" class="hiw-brand" id="brand-home">
+        <span class="hiw-brand-icon" aria-hidden="true">⚡</span>
+        <span class="hiw-brand-text">
+          <strong>FA Wired</strong>
+          <small data-i18n="brandSub">Taipei Twins C1/D1 · PCCC &amp; Báo cháy</small>
+        </span>
+      </a>
+      <nav class="hiw-nav" aria-label="Main navigation">
+        <button class="hiw-nav-btn active" data-view="workbench" id="nav-workbench">
+          <span class="nav-dot"></span>
+          <span data-i18n="navWorkbench">Mô phỏng 3D (22 Bài)</span>
+        </button>
+        <button class="hiw-nav-btn" data-view="catalogue" id="nav-catalogue">
+          <span data-i18n="navCatalogue">Catalogue Thiết bị &amp; Cáp</span>
+        </button>
+        <button class="hiw-nav-btn" data-view="riser" id="nav-riser">
+          <span data-i18n="navRiser">Sơ đồ Trục &amp; Tủ Rack</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="hiw-header-right">
+      <div class="hiw-progress-pill" id="global-progress-pill" title="Tiến độ hoàn thành mục tiêu">
+        <span class="pill-dot"></span>
+        <span id="global-progress-text">Goals 0/66</span>
+      </div>
+      <button class="hiw-icon-btn" id="btn-audio-toggle" title="Âm thanh mô phỏng (Sound)">🔊</button>
+      <select class="hiw-lang-select" id="lang-select" aria-label="Language">
+        <option value="vi">🇻🇳 Tiếng Việt</option>
+        <option value="zh">🇹🇼 繁體中文</option>
+        <option value="en">🇬🇧 English</option>
+      </select>
+      <button class="hiw-icon-btn" id="btn-theme-toggle" title="Chuyển chế độ Sáng/Tối">☀️</button>
+    </div>
+  </header>
+
+  <!-- VIEW 1: 3D/2D WORKBENCH -->
+  <main id="view-workbench" class="hiw-view active">
+    <div id="how-its-wired-workspace" class="hiw-workspace">
+      <!-- Mobile/Compact Sidebar Toggle -->
+      <button class="hiw-mobile-lessons-btn" id="btn-mobile-lessons">
+        ☰ <span data-i18n="lessonsBtn">Bài học</span> (<span id="mobile-lesson-count">0/22</span>)
+      </button>
+
+      <!-- Left Lesson Sidebar -->
+      <aside class="hiw-sidebar" id="lesson-sidebar">
+        <div class="hiw-sidebar-header">
+          <div class="hiw-sidebar-title-row">
+            <h2 data-i18n="sidebarTitle">22 Bài Mô Phỏng 3D Thực Tế</h2>
+            <span class="hiw-counter-badge" id="sidebar-done-counter">0 / 22</span>
+          </div>
+          <p class="hiw-sidebar-sub" data-i18n="sidebarSub">Chuẩn Simplex 4100ES · Bosch PA · C1/D1</p>
+          <div class="hiw-progress-track">
+            <div class="hiw-progress-fill" id="sidebar-progress-fill" style="width:0%"></div>
+          </div>
+          <input type="search" id="lesson-search" class="hiw-search-input" data-i18n-placeholder="searchPlaceholder" placeholder="Tìm bài học, mã module (4090, 4098)..." />
+        </div>
+        <div class="hiw-lesson-list" id="lesson-list"></div>
+      </aside>
+
+      <!-- Center 3D Stage -->
+      <section class="hiw-stage-col">
+        <div class="hiw-stage-card">
+          <!-- Top HUD Bar -->
+          <div class="hiw-hud-bar">
+            <div class="hiw-hud-title-wrap">
+              <span class="hiw-lesson-badge" id="hud-lesson-badge">CH1 · #1</span>
+              <h1 class="hiw-hud-title" id="hud-lesson-title">1. Đèn chỉ thị vị trí &amp; Hộp báo cháy tổng hợp P-O-L</h1>
+            </div>
+            <div class="hiw-hud-pills">
+              <span class="hiw-telemetry-pill pill-idnet" id="hud-idnet">IDNet 35V · 0.8 mA</span>
+              <span class="hiw-telemetry-pill pill-dc" id="hud-dc">24VDC · 0 mA</span>
+              <span class="hiw-telemetry-pill pill-eol" id="hud-eol">EOL 6.8 kΩ</span>
+              <span class="hiw-telemetry-pill pill-state state-normal" id="hud-state">NORMAL</span>
+              <span class="hiw-telemetry-pill pill-goals" id="hud-goals">Goals 0/3</span>
+            </div>
+          </div>
+
+          <!-- 3D WebGL Canvas + Floating Callout Layer -->
+          <div class="hiw-canvas-wrap" id="stage-canvas-wrap">
+            <canvas id="fa-stage-canvas" class="hiw-stage-canvas"></canvas>
+            <div id="stage-fallback-msg" class="hiw-fallback-msg" hidden></div>
+            <div class="hiw-callouts-layer" id="callouts-layer">
+              <svg class="hiw-callouts-svg" id="callouts-svg"></svg>
+              <div class="hiw-callouts-pills" id="callouts-pills"></div>
+            </div>
+
+            <!-- Terminal Wiring Mode Helper Banner -->
+            <div class="hiw-wiring-banner" id="wiring-mode-banner" hidden>
+              <span id="wiring-banner-text">Chế độ Tự đấu dây: Chọn loại cáp bên dưới, sau đó click lần lượt 2 chân ốc cần nối.</span>
+            </div>
+
+            <!-- Bottom Floating Camera Toolbar -->
+            <div class="hiw-camera-toolbar" role="toolbar" aria-label="Stage camera &amp; wiring controls">
+              <button class="hiw-tb-btn" id="tb-rot-left" title="Xoay trái">↺</button>
+              <button class="hiw-tb-btn" id="tb-rot-right" title="Xoay phải">↻</button>
+              <button class="hiw-tb-btn" id="tb-zoom-out" title="Thu nhỏ">−</button>
+              <button class="hiw-tb-btn" id="tb-zoom-in" title="Phóng to">+</button>
+              <button class="hiw-tb-btn" id="tb-view-reset" title="Góc nhìn chuẩn">⌖</button>
+              <span class="hiw-tb-sep"></span>
+              <button class="hiw-tb-pill active" id="tb-labels" title="Bật/tắt nhãn thiết bị">
+                🏷 <span data-i18n="tbLabels">Nhãn</span>
+              </button>
+              <button class="hiw-tb-pill" id="tb-wire-mode" title="Chế độ tự đấu dây chân ốc">
+                🔧 <span data-i18n="tbWireMode">Tự đấu dây</span>
+              </button>
+              <button class="hiw-tb-btn-text" id="tb-reset-circuit" title="Khôi phục mạch mặc định">
+                ↺ <span data-i18n="tbReset">Đặt lại</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bottom Quick-Controls Bar -->
+          <div class="hiw-quick-bar" id="quick-controls-bar"></div>
+        </div>
+      </section>
+
+      <!-- Right Inspector Panel -->
+      <aside class="hiw-inspector">
+        <div class="hiw-tabs" role="tablist">
+          <button class="hiw-tab-btn active" data-tab="circuit" role="tab" data-i18n="tabCircuit">Mạch điện</button>
+          <button class="hiw-tab-btn" data-tab="parts" role="tab" data-i18n="tabParts">Thiết bị</button>
+          <button class="hiw-tab-btn" data-tab="maths" role="tab" data-i18n="tabMaths">Tính toán</button>
+          <button class="hiw-tab-btn" data-tab="overview" role="tab" data-i18n="tabOverview">Tổng quan</button>
+        </div>
+
+        <div class="hiw-tab-body">
+          <!-- Tab: Circuit -->
+          <div class="hiw-tab-pane active" id="pane-circuit">
+            <div class="hiw-status-banner" id="circuit-status-banner"></div>
+            <div class="hiw-card" id="wiring-validation-card" hidden></div>
+            <div class="hiw-card">
+              <div class="hiw-card-head">
+                <h3 data-i18n="controlsTitle">Điều khiển &amp; Mô phỏng sự cố</h3>
+              </div>
+              <div id="inspector-controls" class="hiw-controls-list"></div>
+            </div>
+            <div class="hiw-card">
+              <div class="hiw-card-head">
+                <h3 data-i18n="schematicTitle">Sơ đồ nguyên lý 2D (Đồng bộ trực tiếp)</h3>
+                <span class="hiw-source-tag" id="schematic-source-tag">TT-2506068</span>
+              </div>
+              <div class="hiw-schematic-wrap" id="schematic-2d-wrap"></div>
+              <div class="hiw-legend-row">
+                <span class="leg"><i style="background:#f97316"></i> <span data-i18n="legIdnet">IDNet L (SLC)</span></span>
+                <span class="leg"><i style="background:#ef4444"></i> <span data-i18n="leg24v">+24VDC (P/S/R/G)</span></span>
+                <span class="leg"><i style="background:#38bdf8"></i> <span data-i18n="legCom">0V / COM</span></span>
+                <span class="leg"><i style="background:#22c55e"></i> <span data-i18n="legMon">Monitor / Dry</span></span>
+                <span class="leg"><i style="background:#a855f7"></i> <span data-i18n="legEol">EOL / 100V PA</span></span>
+              </div>
+            </div>
+            <div class="hiw-card">
+              <div class="hiw-card-head">
+                <h3 data-i18n="goalsTitle">Mục tiêu thực hành</h3>
+                <span class="hiw-goals-count" id="inspector-goals-count">0/3</span>
+              </div>
+              <ul class="hiw-goals-list" id="inspector-goals-list"></ul>
+            </div>
+          </div>
+
+          <!-- Tab: Parts -->
+          <div class="hiw-tab-pane" id="pane-parts">
+            <div class="hiw-card">
+              <div class="hiw-card-head">
+                <h3 data-i18n="livePartsTitle">Trạng thái thiết bị trực tiếp</h3>
+              </div>
+              <div id="parts-live-list" class="hiw-parts-list"></div>
+            </div>
+            <div class="hiw-card">
+              <div class="hiw-card-head">
+                <h3 data-i18n="catSpecsTitle">Thông số Catalogue 1.FA</h3>
+              </div>
+              <div id="parts-specs-list" class="hiw-specs-list"></div>
+            </div>
+          </div>
+
+          <!-- Tab: Maths -->
+          <div class="hiw-tab-pane" id="pane-maths">
+            <div class="hiw-card">
+              <div class="hiw-card-head">
+                <h3 data-i18n="cableSliderTitle">Tính sụt áp theo chiều dài tuyến cáp</h3>
+                <strong id="maths-length-val">120 m</strong>
+              </div>
+              <input type="range" id="maths-length-slider" min="10" max="500" step="10" value="120" class="hiw-slider" />
+              <div class="hiw-slider-marks"><span>10 m</span><span>150 m</span><span>300 m</span><span>500 m</span></div>
+            </div>
+            <div id="maths-formulas-list" class="hiw-maths-list"></div>
+          </div>
+
+          <!-- Tab: Overview -->
+          <div class="hiw-tab-pane" id="pane-overview">
+            <div class="hiw-card">
+              <div class="hiw-card-head"><h3 data-i18n="tryIn3d">Thử ngay trên mô hình 3D</h3></div>
+              <p id="overview-summary" class="hiw-overview-text"></p>
+            </div>
+            <div class="hiw-card">
+              <div class="hiw-card-head"><h3 data-i18n="sequenceTitle">Trình tự nguyên lý hoạt động</h3></div>
+              <ol id="overview-sequence" class="hiw-seq-list"></ol>
+            </div>
+            <div class="hiw-card">
+              <div class="hiw-card-head"><h3 data-i18n="fieldNotesTitle">Lưu ý thi công thực tế (Taipei Twins)</h3></div>
+              <ul id="overview-notes" class="hiw-notes-list"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sticky Footer -->
+        <div class="hiw-inspector-footer">
+          <button class="hiw-foot-btn" id="btn-prev-lesson">← <span data-i18n="prev">Trước</span></button>
+          <span class="hiw-foot-counter" id="footer-lesson-counter">Bài 1 / 22</span>
+          <button class="hiw-foot-btn primary" id="btn-next-lesson"><span data-i18n="next">Tiếp</span> →</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- VIEW 2: EQUIPMENT & CABLE CATALOGUE -->
+  <section id="view-catalogue" class="hiw-view">
+    <div id="catalogue-container" class="hiw-subpage"></div>
+  </section>
+
+  <!-- VIEW 3: SYSTEM RISERS & PA RACKS -->
+  <section id="view-riser" class="hiw-view">
+    <div id="riser-container" class="hiw-subpage"></div>
+  </section>
+
+  <!-- Device Detail Modal -->
+  <div class="hiw-modal-backdrop" id="device-modal" hidden>
+    <div class="hiw-modal" role="dialog" aria-modal="true">
+      <div class="hiw-modal-head">
+        <h2 id="modal-device-title">Device</h2>
+        <button class="hiw-icon-btn" id="modal-close-btn">✕</button>
+      </div>
+      <div class="hiw-modal-body" id="modal-device-body"></div>
+    </div>
+  </div>
+
+  <!-- Ordered Classic Scripts (file:// zero-CORS compatible) -->
+  <script defer src="js/i18n.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/data/catalogue-devices.js"></script>
+  <script defer src="js/data/catalogue-cables.js"></script>
+  <script defer src="js/data/system-risers.js"></script>
+  <script defer src="js/data/lessons-ch1-3.js"></script>
+  <script defer src="js/data/lessons-ch4-6.js"></script>
+  <script defer src="js/data/lessons-i18n.js"></script>
+  <script defer src="js/engine/simulator.js"></script>
+  <script defer src="js/engine/stage3d-models.js"></script>
+  <script defer src="js/engine/stage3d-core.js"></script>
+  <script defer src="js/engine/schematic2d.js"></script>
+  <script defer src="js/views/catalogue-view.js"></script>
+  <script defer src="js/views/riser-view.js"></script>
+  <script defer src="js/views/app.js"></script>
+</body>
+</html>
