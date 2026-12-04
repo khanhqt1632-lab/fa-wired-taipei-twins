@@ -24,6 +24,7 @@
   var dragPointer = null, movedPx = 0, lastX = 0, lastY = 0;
   var raycaster, mouse;
   var onInteractCb = null;
+  var onInspectCb = null;
   var onWireEventCb = null;
 
   var CABLE_COLORS = {
@@ -51,6 +52,7 @@
     canvas = canvasEl;
     wrapEl = wrap;
     onInteractCb = callbacks && callbacks.onInteract;
+    onInspectCb = callbacks && callbacks.onInspect;
     onWireEventCb = callbacks && callbacks.onWireConnect;
 
     if (!window.THREE) {
@@ -325,6 +327,7 @@
     var detail = detailTargets[id];
     if (!detail) return;
     detailId = id;
+    if (onInspectCb) onInspectCb(id);
     camYaw = 0.80;
     camPitch = 0.31;
     camDist = Math.max(3.0, detail.span / Math.min(0.53, 0.54 * camera.aspect));
@@ -549,15 +552,14 @@
         var pin = screwMap[ep.key], entry = cableEntries[ep.key];
         var points = [pin, new THREE.Vector3(pin.x, pin.y - 0.09, pin.z + 0.065),
           new THREE.Vector3(entry.x - 0.13, entry.y, pin.z + 0.065), entry];
-        addCable3D(pin, entry, i < 2 ? 0xf97316 : 0xeab308, false, i, { points: points, radius: 0.012 });
+        addCable3D(pin, entry, Number('0x' + lesson.terminalPairs[i].color.slice(1)), false, i, { points: points, radius: 0.012 });
       });
     }
     field.internalWires.forEach(function (wire, i) {
       var points = wire.points.map(function (point) {
         return point.space.localToWorld(new THREE.Vector3().fromArray(point.at));
       });
-      var colors = [0xf97316, 0xfbbf24, 0xef4444, 0x38bdf8];
-      var color = wire.pole ? (wire.circuit < 2 ? 0xa16207 : 0x94a3b8) : colors[wire.circuit];
+      var color = Number('0x' + wire.circuit.color.slice(1));
       var mesh = addCable3D(points[0], points[points.length - 1], color, false, i, { points: points, radius: 0.011 });
       detailCables.push({ mesh: mesh, part: wire.part, color: color });
     });
@@ -579,14 +581,14 @@
       allGuided.forEach(function (p, idx) {
         var k1 = M.parseEndpoint(p.from).key;
         var k2 = M.parseEndpoint(p.to).key;
-        var col = CABLE_COLORS[p.code] || 0x38bdf8;
+        var col = isPbl ? Number('0x' + p.color.slice(1)) : CABLE_COLORS[p.code] || 0x38bdf8;
         if (lesson.sceneType === 'pbl' && p.code === 'L' && !state.idnetOn) col = 0x64748b;
         if (p.code === 'F' && 'lampWireOn' in state) {
           var branchOn = isPbl && p.id === 'fb' ? state.phonePlugged : state.lampWireOn;
           if (!branchOn) col = 0x64748b;
         }
         if (p.code === 'B' && 'auxCoPowerOn' in state && !state.auxCoPowerOn) col = 0x64748b;
-        var direction = isPbl && p.code === 'L' ? (p.id === 'la' ? -1 : 1) : 0;
+        var direction = isPbl ? p.direction : 0;
         addCable3D(cableEntries[k1] || screwMap[k1], cableEntries[k2] || screwMap[k2], col, energized && col !== 0x64748b, idx, { direction: direction });
       });
     } else {
@@ -600,10 +602,14 @@
         var col = (r && !r.valid) ? 0xef4444 : (r && r.wrongCable ? 0xeab308 : (CABLE_COLORS[w.code] || 0xf59e0b));
         var flow = !!(r && r.valid && sim.sysState !== 'TROUBLE');
         var direction = 0;
-        if (isPbl && r && r.valid && !r.wrongCable && w.code === 'L') {
+        if (isPbl && r && r.valid && !r.wrongCable) {
           var sourceFirst = w.from.indexOf('FACP:') === 0;
           var source = sourceFirst ? w.from : w.to;
-          direction = (sourceFirst ? 1 : -1) * (source.indexOf('LA') >= 0 ? -1 : 1);
+          var route = lesson.terminalPairs.find(function (pair) { return pair.from === source; });
+          if (route) {
+            direction = (sourceFirst ? 1 : -1) * (route.direction || 0);
+            col = Number('0x' + route.color.slice(1));
+          }
         }
         addCable3D(cableEntries[w.from] || screwMap[w.from], cableEntries[w.to] || screwMap[w.to], col, flow, idx, { direction: direction });
       });
@@ -721,6 +727,7 @@
   function resetView() {
     if (!camera) return;
     detailId = null;
+    if (onInspectCb) onInspectCb(null);
     camYaw = 0.36; camPitch = 0.44; camDist = 7.8;
     panOffset.set(0, 0, 0);
     updateDetailCables();

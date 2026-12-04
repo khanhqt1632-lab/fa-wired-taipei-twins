@@ -15,6 +15,14 @@
 
   var NONE_EOL = { vi: 'Không dùng', zh: '無需使用', en: 'None' };
 
+  var domino = {
+    model: 'GD40-25A-12P', poles: 12, pitch: 12, length: 164, width: 30, height: 16.6, mounting: 152,
+    rating: '25 A / 300 VAC'
+  };
+  root.FAWired.PBL_DOMINO = domino;
+  var dominoDimensions = '164 × 30 × 16,6 mm';
+  var dominoDimensionsEn = '164 × 30 × 16.6 mm';
+
   root.FAWired.CATALOGUE_DEVICES = [
     {
       id: '4100es', model: 'Simplex 4100ES', brand: 'Simplex', category: 'panel',
@@ -285,13 +293,26 @@
       id: 'combo-box', model: 'PBL · 4099-9004 · CM-FL1', brand: 'Simplex / Chung Mei', category: 'field',
       name: { vi: 'Hộp báo cháy tổng hợp PBL', zh: 'PBL 火警綜合盤', en: 'PBL Fire Alarm Combination Box' },
       specs: {
-        vi: 'Hộp âm thép tấm 1,6 mm · tấm đế · domino 12 chân · tay kéo Simplex 4099-9004 · ổ điện thoại · đèn CM-FL1 24 VDC / 12 mA',
-        zh: '1.6 mm 鋼板埋入式箱體 · 底板 · 12 位端子排 · Simplex 4099-9004 · 消防電話插孔 · CM-FL1 24 VDC / 12 mA',
-        en: 'Recessed 1.6 mm steel housing · mounting plate · 12-position terminal strip · Simplex 4099-9004 · phone jack · CM-FL1 24 VDC / 12 mA'
+        vi: 'Hộp âm thép tấm 1,6 mm · tấm đế · domino GD40-25A-12P · tay kéo Simplex 4099-9004 · ổ điện thoại · đèn CM-FL1 24 VDC / 12 mA',
+        zh: '1.6 mm 鋼板埋入式箱體 · 底板 · GD40-25A-12P 端子排 · Simplex 4099-9004 · 消防電話插孔 · CM-FL1 24 VDC / 12 mA',
+        en: 'Recessed 1.6 mm steel housing · mounting plate · GD40-25A-12P terminal block · Simplex 4099-9004 · phone jack · CM-FL1 24 VDC / 12 mA'
       },
       pinout: { vi: 'Domino: cặp IDNet LA/LB và hai cặp nguồn F+/F−', zh: '端子排：IDNet LA/LB 及兩對 F+/F−', en: 'Terminal strip: IDNet LA/LB and two F+/F− supply pairs' },
       eol: { vi: 'Tay kéo địa chỉ dùng IDNet', zh: '手動發信機直接使用 IDNet', en: 'Addressable pull station on IDNet' },
       source: '1. EQIUP PBL (3-56–3-64) · 1. so do dau day PBL.dwg',
+      lessonSlug: 'light-a-lamp'
+    },
+    {
+      id: 'pbl-domino', model: domino.model, brand: 'Great Dragon Electrical', category: 'field',
+      name: { vi: 'Domino PBL 12 cực, nắp trong suốt', zh: 'PBL 12 極端子台（透明蓋）', en: 'PBL 12-pole terminal block with clear cover' },
+      specs: {
+        vi: domino.rating + ' · bước 12 mm · ' + dominoDimensions + ' · tâm lỗ 152 mm · dây bện AWG 12–22 · vít M4',
+        zh: domino.rating + ' · 間距 12 mm · ' + dominoDimensionsEn + ' · 孔距 152 mm · AWG 12–22 絞線 · M4 螺絲',
+        en: domino.rating + ' · 12 mm pitch · ' + dominoDimensionsEn + ' · 152 mm mounting centers · AWG 12–22 stranded · M4 screws'
+      },
+      pinout: { vi: '12 cực độc lập · 2 đầu vít nối thông trên mỗi cực', zh: '12 個獨立極，每極兩個相通螺絲端', en: '12 independent poles, each with two connected screw terminals' },
+      eol: NONE_EOL,
+      source: '3. DOMINO.pdf (3-37)',
       lessonSlug: 'light-a-lamp'
     },
     {

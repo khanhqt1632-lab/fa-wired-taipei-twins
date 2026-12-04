@@ -360,50 +360,83 @@
           part(g, 2.2, 0.018, 0.48, shell, 0, centerY + side * 0.49, 0);
         });
         part(g, 1.8, 0.68, 0.026, 0xd2d9df, 0, centerY, -0.13);
-        [-0.63, -0.25, 0.13].forEach(function (x) {
-          part(g, 0.26, 0.32, 0.13, 0x27323f, x, centerY, -0.05);
-          part(g, 0.21, 0.08, 0.032, 0x53697e, x, centerY - 0.12, 0.027);
+        var domino = root.FAWired.PBL_DOMINO;
+        var routes = lesson.terminalPairs;
+        var mm = 1 / 250;
+        var dominoX = 0.55;
+        var block = new THREE.Group();
+        block.name = domino.model;
+        block.position.set(dominoX, centerY, -0.082);
+        g.add(block);
+        var blockWidth = domino.width * mm;
+        var blockLength = domino.length * mm;
+        var step = domino.pitch * mm;
+        part(block, blockWidth, blockLength, domino.height * mm, 0x181f29, 0x0b1016, 0, 0, 0);
+        [-1, 1].forEach(function (side) {
+          var mount = cyl(0.010, 0.010, 0.009, 16, 0x111827);
+          mount.rotation.x = Math.PI / 2;
+          mount.position.set(0, side * domino.mounting * mm / 2, 0.036);
+          block.add(mount);
+          part(block, 0.012, blockLength, 0.027, 0x2c3642, false, side * blockWidth / 2, 0, 0.025);
         });
-        part(g, 0.46, 0.45, 0.1, 0x24292f, 0.61, centerY, -0.06);
-        var pins = ['LA±', 'LB±', 'F± (1)', 'F± (2)'];
+        var clearGuard = mountedBox(block, [blockWidth + 0.018, blockLength - 0.038, 0.011],
+          [0, 0, 0.073], 0xcde9fa, false, { opacity: 0.16 });
+        clearGuard.material.depthWrite = false;
+        clearGuard.raycast = function () {};
+
         var dominoContacts = [];
-        for (var row = 0; row < 6; row++) {
-          var py = centerY + 0.172 - row * 0.069;
-          var key = row < pins.length ? 'DOMINO:' + pins[row] : null;
+        var poles = [];
+        for (var row = 0; row < domino.poles; row++) {
+          var py = ((domino.poles - 1) / 2 - row) * step;
+          var route = routes[Math.floor(row / 2)];
+          var terminalKey = route ? route.to : null;
+          part(block, blockWidth - 0.018, 0.009, 0.033, 0x33404c, false, 0, py - step / 2, 0.038);
+          part(block, blockWidth - 0.021, 0.025, 0.010, 0xb49448, false, 0, py, 0.038);
           var contacts = [];
-          for (var pole = 0; pole < 2; pole++) {
-            var terminal = screw(key, !!key);
-            terminal.scale.setScalar(0.49);
-            terminal.position.set(0.52 + pole * 0.17, py, 0.025);
-            g.add(terminal);
+          [-1, 1].forEach(function (side) {
+            var terminal = screw(terminalKey, true);
+            terminal.name = 'domino-screw';
+            terminal.scale.setScalar(0.21);
+            terminal.position.set(side * 0.031, py, 0.051);
+            block.add(terminal);
             contacts.push(terminal);
-            if (key && pole === 0) screws.push({ key: key, mesh: terminal });
+          });
+          poles.push(contacts);
+          if (s.coverOpen && route) {
+            var pinTag = label(route.contacts[row % 2], { h: 0.032, fontSize: 23 });
+            pinTag.position.set(0.13, py, 0.066);
+            block.add(pinTag);
           }
-          if (!key) continue;
-          dominoContacts.push(contacts);
+        }
+        routes.forEach(function (route, index) {
+          var pair = poles.slice(index * 2, index * 2 + 2);
+          dominoContacts.push(pair.map(function (pole) { return pole[1]; }));
+          screws.push({ key: route.to, mesh: pair[0][0] });
+          var py = centerY + (4.4 - index * 2) * step;
           var collar = cyl(0.030, 0.030, 0.04, 16, 0x263544);
           collar.rotation.z = Math.PI / 2;
           collar.position.set(-1.10, py, 0.045);
           g.add(collar);
-          cableEntries.push({ key: key, mesh: collar });
-          if (s.coverOpen) internalWires.push({
-            circuit: row,
-            points: [
-              { space: collar, at: [0, 0, 0] },
-              { space: g, at: [-0.93, py, -0.075] },
-              { space: g, at: [0.40, py, -0.075] },
-              { space: contacts[0], at: [0, 0, 0.032] }
-            ]
+          cableEntries.push({ key: route.to, mesh: collar });
+          if (s.coverOpen) pair.forEach(function (pole, indexInPair) {
+            var incoming = pole[0];
+            var channelY = centerY + incoming.position.y;
+            internalWires.push({
+              circuit: route, pole: indexInPair,
+              points: [
+                { space: collar, at: [0, 0, 0] },
+                { space: g, at: [-0.96, channelY, -0.028] },
+                { space: g, at: [dominoX - 0.14, channelY, -0.028] },
+                { space: incoming, at: [0, 0, 0.011] }
+              ]
+            });
           });
-          if (s.coverOpen) {
-            var tag = label(pins[row], { h: 0.053, fontSize: 24 });
-            tag.position.set(0.85, py, 0.079);
-            g.add(tag);
-          }
+        });
+        if (s.coverOpen) {
+          var internal = label(domino.model + ' · 12P', { h: 0.063 });
+          internal.position.set(dominoX, centerY + 0.39, 0.099);
+          g.add(internal);
         }
-        var internal = label(L('Tấm đế · 3 vị trí module · Domino 12 chân', '底板 · 3 個模組位置 · 12 位端子排', 'Mounting plate · 3 module positions · 12-position strip'), { h: 0.07 });
-        internal.position.set(0, centerY + 0.37, 0.17);
-        if (s.coverOpen) g.add(internal);
 
         var hinge = new THREE.Group();
         hinge.position.set(-1.16, centerY, 0.24);
@@ -457,9 +490,9 @@
         station.add(handle);
         if (s.coverOpen) {
           var parts = [
-            { id: 'mcp', name: '4099-9004', x: 1.71, rows: [0, 1], pins: ['LA+', 'LA−', 'LB+', 'LB−'], body: 0xb91524 },
-            { id: 'lamp', name: 'CM-FL1', x: 0.69, rows: [2], pins: ['+', '−'], body: 0x782222 },
-            { id: 'phone', name: L('Ổ điện thoại', '消防電話插孔', 'Phone jack'), x: 1.18, rows: [3], pins: ['A', 'B'], body: 0x465461 }
+            { id: 'mcp', name: '4099-9004', x: 1.71, body: 0xb91524 },
+            { id: 'lamp', name: 'CM-FL1', x: 0.69, body: 0x782222 },
+            { id: 'phone', name: L('Ổ điện thoại', '消防電話插孔', 'Phone jack'), x: 1.18, body: 0x465461 }
           ];
           parts.forEach(function (info) {
             var rear = new THREE.Group();
@@ -471,22 +504,24 @@
             var tag = label(info.name, { h: 0.075 });
             tag.position.set(0, 0.20, -0.079);
             rear.add(tag);
-            info.rows.forEach(function (route, i) {
-              dominoContacts[route].forEach(function (from, j) {
-                var x = info.rows.length === 2 ? (2 * i + j - 1.5) * 0.086 : (j ? 0.065 : -0.065);
+            var partRoutes = routes.filter(function (route) { return route.part === info.id; });
+            partRoutes.forEach(function (route, i) {
+              var routeIndex = routes.indexOf(route);
+              dominoContacts[routeIndex].forEach(function (from, j) {
+                var x = partRoutes.length === 2 ? (2 * i + j - 1.5) * 0.086 : (j ? 0.065 : -0.065);
                 var pin = screw(null, true);
                 pin.scale.setScalar(0.55);
                 pin.position.set(x, -0.071, -0.053);
                 rear.add(pin);
-                var pinTag = label(info.pins[2 * i + j], { h: 0.048, fontSize: 24 });
+                var pinTag = label(route.devicePins[j], { h: 0.048, fontSize: 24 });
                 pinTag.position.set(x, 0.017, -0.085);
                 rear.add(pinTag);
-                var channel = -0.22 - route * 0.034 - j * 0.014;
+                var channel = -0.22 - routeIndex * 0.034 - j * 0.014;
                 internalWires.push({
                   part: info.id, circuit: route, pole: j,
                   points: [
                     { space: from, at: [0, 0, 0.03] },
-                    { space: g, at: [from.position.x, centerY + channel, 0.10] },
+                    { space: g, at: [from.position.x, centerY + channel, 0.075] },
                     { space: g, at: [-0.95, centerY + channel, 0.17] },
                     { space: hinge, at: [0.12, channel, -0.14] },
                     { space: hinge, at: [info.x + x, channel, -0.14] },
@@ -495,7 +530,7 @@
                 });
               });
             });
-            details[info.id] = { part: rear, anchor: dominoContacts[info.rows[0]][0], name: info.name };
+            details[info.id] = { part: rear, anchor: dominoContacts[routes.indexOf(partRoutes[0])][0], name: info.name };
           });
         }
         if (!s.coverOpen) {

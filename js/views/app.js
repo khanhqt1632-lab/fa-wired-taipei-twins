@@ -298,7 +298,7 @@
     bindControls(inspCtrl);
 
     document.getElementById('schematic-source-tag').textContent = currentLesson.sourceRef;
-    Schematic.render(document.getElementById('schematic-2d-wrap'), currentLesson, effectiveState, sim);
+    Schematic.render(document.getElementById('schematic-2d-wrap'), currentLesson, effectiveState, sim, wiringCheck);
 
     document.getElementById('inspector-goals-count').textContent = goalsDone + '/3';
     var gObj = completedGoals[currentLesson.slug] || {};
@@ -386,6 +386,11 @@
 
   function init() {
     Stage3D.init(document.getElementById('fa-stage-canvas'), document.getElementById('stage-canvas-wrap'), {
+      onInspect: function (id) {
+        var diagram = document.getElementById('schematic-2d-wrap');
+        if (id) diagram.dataset.inspected = id;
+        else delete diagram.dataset.inspected;
+      },
       onInteract: function (action) {
         if (action && action.indexOf('toggle:') === 0) {
           var key = action.split(':')[1];

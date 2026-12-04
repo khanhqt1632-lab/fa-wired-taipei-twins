@@ -12,12 +12,12 @@
       id: 1, slug: 'light-a-lamp', chapter: 1, chapterTitle: CH1,
       title: { vi: '1. Hộp báo cháy tổng hợp PBL', zh: '1. PBL 火警綜合盤', en: '1. PBL Fire Alarm Combination Box' },
       modules: ['PBL', '4100ES', '4099-9004', 'CM-FL1'],
-      sourceRef: '1. EQIUP 4100ES FACP · 1. EQIUP PBL · 1. so do dau day PBL.dwg',
+      sourceRef: '1. EQIUP 4100ES FACP · 1. EQIUP PBL · 3. DOMINO (3-37) · 1. so do dau day PBL.dwg',
       cableCode: 'F', sceneType: 'pbl',
       summary: {
-        vi: 'Đấu cặp tín hiệu IDNet và cặp nguồn đèn qua domino 12 chân. Mở mặt hộp để xem tấm đế và module bên trong.',
-        zh: '透過 12 位端子排連接 IDNet 與標示燈電源。打開面板查看底板與內部模組。',
-        en: 'Connect the IDNet and lamp supply pairs through the 12-position terminal strip. Open the cover to inspect the mounting plate and modules.'
+        vi: 'Đấu cặp tín hiệu IDNet và cặp nguồn đèn qua domino GD40-25A-12P. Mở mặt hộp để xem cầu đấu và các đường dây bên trong.',
+        zh: '透過 GD40-25A-12P 端子排連接 IDNet 與標示燈電源。打開面板查看端子與內部配線。',
+        en: 'Connect the IDNet and lamp supply pairs through the GD40-25A-12P terminal block. Open the cover to inspect the terminals and internal wiring.'
       },
       defaults: { idnetOn: true, power24On: true, lampWireOn: false, mcpTriggered: false, phonePlugged: false, coverOpen: false, facpOpen: false },
       controls: [
@@ -29,15 +29,15 @@
         { key: 'phonePlugged', type: 'toggle', label: { vi: 'Cắm điện thoại PCCC', zh: '插入消防電話', en: 'Plug in firefighter phone' } }
       ],
       terminalPairs: [
-        { id: 'la', from: 'FACP:IDNet LA±', to: 'DOMINO:LA±', code: 'L', label: 'LA+/LA− → domino' },
-        { id: 'lb', from: 'FACP:IDNet LB±', to: 'DOMINO:LB±', code: 'L', label: 'LB+/LB− → domino' },
-        { id: 'fa', from: 'FACP:F± (1)', to: 'DOMINO:F± (1)', code: 'F', label: 'F+/F− (1) → domino' },
-        { id: 'fb', from: 'FACP:F± (2)', to: 'DOMINO:F± (2)', code: 'F', label: 'F+/F− (2) → domino' }
+        { id: 'la', from: 'FACP:IDNet LA±', to: 'DOMINO:LA±', code: 'L', label: 'LA+/LA− → domino', part: 'mcp', sourcePins: ['LA+', 'LA−'], contacts: ['L+', 'L−'], devicePins: ['LA+', 'LA−'], color: '#f97316', direction: -1 },
+        { id: 'lb', from: 'FACP:IDNet LB±', to: 'DOMINO:LB±', code: 'L', label: 'LB+/LB− → domino', part: 'mcp', sourcePins: ['LB+', 'LB−'], contacts: ['L+', 'L−'], devicePins: ['LB+', 'LB−'], color: '#fbbf24', direction: 1 },
+        { id: 'fa', from: 'FACP:F± (1)', to: 'DOMINO:F± (1)', code: 'F', label: 'F+/F− (1) → domino', part: 'lamp', sourcePins: ['F+', 'F−'], contacts: ['F+', 'F−'], devicePins: ['+', '−'], color: '#ef4444' },
+        { id: 'fb', from: 'FACP:F± (2)', to: 'DOMINO:F± (2)', code: 'F', label: 'F+/F− (2) → domino', part: 'phone', sourcePins: ['F+', 'F−'], contacts: ['F+', 'F−'], devicePins: ['A', 'B'], color: '#38bdf8' }
       ],
       specs: [
         'FACP Simplex 4100ES · tủ ba khoang, CPU/ES-PS ở trên, khung card PDI và ngăn ắc quy dưới · IDNet 2 tối đa 250 địa chỉ/SLC.',
         'Hộp âm tường bằng thép tấm 1,6 mm · thân 550 × 250 × 120 mm · mặt 580 × 280 mm.',
-        'Tấm đế 450 × 170 mm · ba vị trí module theo hình cấu tạo · domino 12 chân.',
+        'Tấm đế 450 × 170 mm · domino GD40-25A-12P có nắp trong suốt, 12 cực, 2 vít mỗi cực · 25 A / 300 VAC · bước 12 mm.',
         'Tay kéo một tác động Simplex 4099-9004 dùng IDNet · đèn Chung Mei CM-FL1 24 VDC / 12 mA · ổ cắm điện thoại PCCC.'
       ],
       sequence: [
@@ -46,8 +46,8 @@
         'Ngắt IDNet để quan sát trạng thái Trouble.'
       ],
       notes: [
-        'Mỗi nét mô phỏng đại diện cho một cặp hai lõi. Các đầu LA, LB và hai cặp F được giữ riêng theo DWG.',
-        'Ổ cắm điện thoại được mô phỏng như một thao tác riêng. Hình cấu tạo thể hiện vị trí module, chưa định danh từng module trên tấm đế.'
+        'Mỗi nhánh LA, LB hoặc F dùng hai cực riêng trên domino. Sơ đồ 2D có thể hiển thị từng lõi hoặc gộp theo cặp.',
+        'Dùng 8 trong 12 cực cho bốn cặp dây của bài này. Vị trí cực trong mô phỏng minh họa thứ tự đấu vì DWG không ghi số cọc.'
       ],
       goals: [
         { id: 'pbl-lamp', text: { vi: 'Cấp nguồn để đèn CM-FL1 sáng', zh: '接通 CM-FL1 標示燈電源', en: 'Power the CM-FL1 lamp' }, check: function (s, sim) { return sim.loadActive; } },

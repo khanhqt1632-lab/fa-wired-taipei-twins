@@ -5,16 +5,16 @@
   root.FAWired.LESSON_I18N = {
     'light-a-lamp': {
       specs: {
-        zh: ['Simplex 4100ES 三機架：上部 CPU/ES-PS、PDI 擴充及底部電池隔間。IDNet 2 每 SLC 可達 250 點。', '1.6 mm 鋼板埋入式箱體：550 × 250 × 120 mm，面板：580 × 280 mm。', '450 × 170 mm 底板、三個模組位置及 12 位端子排。', 'Simplex 4099-9004 單動手動發信機、CM-FL1 24 VDC / 12 mA 標示燈及消防電話插孔。'],
-        en: ['Three-bay Simplex 4100ES with upper CPU/ES-PS, PDI expansion and a bottom battery compartment. IDNet 2 supports up to 250 points/SLC.', 'Recessed 1.6 mm steel enclosure: 550 × 250 × 120 mm body and 580 × 280 mm faceplate.', '450 × 170 mm mounting plate, three module positions and a 12-position terminal strip.', 'Simplex 4099-9004 single-action pull station, CM-FL1 24 VDC / 12 mA lamp and firefighter phone jack.']
+        zh: ['Simplex 4100ES 三機架：上部 CPU/ES-PS、PDI 擴充及底部電池隔間。IDNet 2 每 SLC 可達 250 點。', '1.6 mm 鋼板埋入式箱體：550 × 250 × 120 mm，面板：580 × 280 mm。', '450 × 170 mm 底板及 GD40-25A-12P 透明蓋端子台：12 極、每極兩螺絲、25 A / 300 VAC、間距 12 mm。', 'Simplex 4099-9004 單動手動發信機、CM-FL1 24 VDC / 12 mA 標示燈及消防電話插孔。'],
+        en: ['Three-bay Simplex 4100ES with upper CPU/ES-PS, PDI expansion and a bottom battery compartment. IDNet 2 supports up to 250 points/SLC.', 'Recessed 1.6 mm steel enclosure: 550 × 250 × 120 mm body and 580 × 280 mm faceplate.', '450 × 170 mm mounting plate and GD40-25A-12P clear-cover block: 12 poles, two screws per pole, 25 A / 300 VAC, 12 mm pitch.', 'Simplex 4099-9004 single-action pull station, CM-FL1 24 VDC / 12 mA lamp and firefighter phone jack.']
       },
       sequence: {
         zh: ['L 線示意方向：LB 由總機至 PBL，LA 由 PBL 返回總機；保持極性。', 'F+/F− 供電給 CM-FL1。拉下 4099-9004 後，火警經 IDNet 回報。', '斷開 IDNet 以觀察故障狀態。'],
         en: ['Illustrated Line L direction: LB from FACP to PBL, LA from PBL back to FACP. Preserve pair polarity.', 'F+/F− supplies the CM-FL1 lamp. Pull the 4099-9004 to report an alarm over IDNet.', 'Disconnect IDNet to observe trouble.']
       },
       notes: {
-        zh: ['每條線代表一對芯線。LA、LB 與兩對 F 依 DWG 分開顯示。', '電話插孔獨立操作。型錄僅顯示底板模組位置。'],
-        en: ['Each line represents a two-core pair. LA, LB and both F pairs appear separately as in the DWG.', 'The phone jack is operated separately. The catalogue shows module positions on the mounting plate.']
+        zh: ['LA、LB 及兩對 F 各用兩個極。2D 可逐芯或成對顯示。', '四對線使用 8 個極。DWG 未編端子號碼，模型位置為示意。'],
+        en: ['LA, LB and both F pairs each use two poles. View them by conductor or by pair in 2D.', 'Four pairs use eight poles. Positions illustrate the wiring order because the DWG leaves terminals unnumbered.']
       }
     },
 

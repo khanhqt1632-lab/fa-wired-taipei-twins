@@ -6,13 +6,17 @@
 
   var pblPaired = false;
 
-  function renderPbl(container, state, sim) {
-    var routes = [
-      { y: 95, from: 'LA', terminal: 'L', to: 'LA', direction: -1, color: state.idnetOn ? '#fb923c' : '#8492a6' },
-      { y: 145, from: 'LB', terminal: 'L', to: 'LB', direction: 1, color: state.idnetOn ? '#fb923c' : '#8492a6' },
-      { y: 220, from: 'F', terminal: 'F', to: '', color: sim.loadActive ? '#facc15' : '#8492a6' },
-      { y: 295, from: 'F', terminal: 'F', to: '', color: state.phonePlugged ? '#38bdf8' : '#8492a6' }
-    ];
+  function renderPbl(container, lesson, state, sim, wiringCheck) {
+    var domino = root.FAWired.PBL_DOMINO;
+    var routes = lesson.terminalPairs;
+    var yByRoute = [101, 150, 220, 295];
+    function connected(route) {
+      if (!wiringCheck) return true;
+      return wiringCheck.wireResults.some(function (wire) {
+        return wire.valid && !wire.wrongCable && ((wire.from === route.from && wire.to === route.to) ||
+          (wire.to === route.from && wire.from === route.to));
+      });
+    }
 
     function text(x, y, value, options) {
       return '<text x="' + x + '" y="' + y + '" ' + (options || '') + '>' + value + '</text>';
@@ -24,31 +28,43 @@
     }
 
     var wires = routes.map(function (route, index) {
-      var signs = pblPaired ? ['+/−'] : ['+', '−'];
-      return signs.map(function (sign, pin) {
-        var y = route.y + (pblPaired ? 0 : pin === 0 ? -8 : 8);
+      var complete = connected(route);
+      var active = route.direction ? state.idnetOn : route.part === 'lamp' ? sim.loadActive : state.phonePlugged;
+      var count = pblPaired ? 1 : 2;
+      return Array.from({ length: count }, function (_, pin) {
+        var y = yByRoute[index] + (pblPaired ? 0 : pin === 0 ? -8 : 8);
         var color = route.color;
-        var componentPin = index === 3 ? (pblPaired ? 'A/B' : pin === 0 ? 'A' : 'B') : route.to + sign;
-        var arrow = route.direction && state.idnetOn && (pblPaired || pin === 0)
+        function name(pins) {
+          return pblPaired ? pins.join('/') : pins[pin];
+        }
+        var arrow = route.direction && active && complete && (pblPaired || pin === 0)
           ? '<path d="M ' + (route.direction > 0 ? 100 : 108) + ' ' + (y - 4) +
             ' L ' + (route.direction > 0 ? 108 : 100) + ' ' + y +
             ' L ' + (route.direction > 0 ? 100 : 108) + ' ' + (y + 4) + ' Z" fill="' + color + '"/>'
           : '';
-        return '<g class="pbl-conductor" data-circuit="' + ['LA', 'LB', 'F1', 'F2'][index] + '">' +
-          '<path d="M 81 ' + y + ' H 126 M 218 ' + y + ' H 268" fill="none" stroke="' + color + '" stroke-width="2"/>' + arrow +
-          '<path d="M 169 ' + y + ' H 218" fill="none" stroke="' + color + '" stroke-width="1" opacity=".55"/>' +
-          terminal(81, y, route.from + sign, 'end', color) +
-          terminal(126, y, route.terminal + sign, 'start', color) +
-          terminal(268, y, componentPin, 'start', color) + '</g>';
+        return '<g class="pbl-conductor" data-component="' + route.part + '" data-circuit="' +
+          ['LA', 'LB', 'F1', 'F2'][index] + '" data-connected="' + complete + '">' +
+          (complete ? '<path d="M 81 ' + y + ' H 137" fill="none" stroke="' + color + '" stroke-width="2" opacity="' + (active ? 1 : 0.58) + '"/>' : '') +
+          arrow +
+          '<path d="M 137 ' + y + ' H 268" fill="none" stroke="' + color + '" stroke-width="2"/>' +
+          terminal(81, y, name(route.sourcePins), 'end', color) +
+          '<circle cx="137" cy="' + y + '" r="3" fill="#0f172a" stroke="' + color + '"/>' +
+          text(146, y - 3, name(route.contacts), 'font-size="9"') +
+          '<circle cx="218" cy="' + y + '" r="3" fill="#0f172a" stroke="' + color + '"/>' +
+          terminal(268, y, name(route.devicePins), 'start', color) + '</g>';
       }).join('');
     }).join('');
 
     var trackDivider = [119, 184, 257, 331].map(function (y) {
       return '<path d="M 127 ' + y + ' H 217" stroke="#475569" stroke-width="1"/>';
     }).join('');
-    var spareContacts = [141, 162, 183, 204].map(function (x) {
-      return '<circle cx="' + x + '" cy="366" r="4" fill="#0f172a" stroke="#8492a6" stroke-width="1.5"/>';
+    var spareContacts = Array.from({ length: domino.poles - routes.length * 2 }, function (_, index) {
+      var y = 354 + index * 8;
+      return '<path data-spare-pole="' + index + '" d="M 155 ' + y + ' H 190" stroke="#8492a6"/>' +
+        '<circle cx="155" cy="' + y + '" r="2" fill="#0f172a" stroke="#8492a6"/>' +
+        '<circle cx="190" cy="' + y + '" r="2" fill="#0f172a" stroke="#8492a6"/>';
     }).join('');
+
 
     container.innerHTML = [
       '<div class="hiw-pbl-schematic-toolbar"><button type="button" class="hiw-pbl-schematic-toggle" aria-pressed="' + pblPaired + '">' +
@@ -60,12 +76,13 @@
       '<rect x="113" y="8" width="287" height="396" rx="8" fill="#0f172a" stroke="#64748b" stroke-dasharray="5 3"/>',
       '<rect x="126" y="50" width="92" height="336" rx="5" fill="#1e293b" stroke="#64748b"/>',
       '<rect x="268" y="60" width="122" height="108" rx="5" fill="#16223a" stroke="#fb923c"/>',
-      '<rect x="268" y="191" width="122" height="57" rx="5" fill="#16223a" stroke="' + routes[2].color + '"/>',
-      '<rect x="268" y="265" width="122" height="61" rx="5" fill="#16223a" stroke="' + routes[3].color + '"/>',
+      '<rect x="268" y="191" width="122" height="57" rx="5" fill="#16223a" stroke="#64748b"/>',
+      '<rect x="268" y="265" width="122" height="61" rx="5" fill="#16223a" stroke="#64748b"/>',
       text(44, 36, 'FACP', 'text-anchor="middle" font-weight="700"'),
       text(44, 70, '4100ES', 'text-anchor="middle" font-weight="700"'),
       text(388, 32, 'PBL', 'text-anchor="end" font-weight="700" font-size="16"'),
-      text(172, 70, 'DOMINO · 12', 'text-anchor="middle" font-weight="700"'),
+      text(172, 66, domino.model, 'text-anchor="middle" font-weight="700" font-size="10"') +
+      text(172, 79, '12P · 25 A / 300 VAC', 'text-anchor="middle" fill="#cbd5e1" font-size="8"'),
       text(377, 82, '4099-9004', 'text-anchor="end" font-weight="700"'),
       text(377, 121, 'IDNet · ' + sim.sysState, 'text-anchor="end" fill="#fdba74" font-size="10"'),
       text(377, 213, 'CM-FL1', 'text-anchor="end" font-weight="700"'),
@@ -74,7 +91,7 @@
       text(377, 307, L('Hai đầu dây', '兩條引線', 'Two leads'), 'text-anchor="end" fill="#cbd5e1" font-size="10"'),
       trackDivider,
       spareContacts,
-      text(172, 350, L('4 chân chưa ghi', '4 個未標記端子', '4 unmarked terminals'), 'text-anchor="middle" font-size="9" fill="#cbd5e1"'),
+      text(172, 345, L('4 cực chưa đấu', '4 個未接線極', '4 unused poles'), 'text-anchor="middle" font-size="9" fill="#cbd5e1"'),
       wires,
       text(203, 421, L('A/B tại ổ điện thoại: ký hiệu minh họa hai đầu dây.', '電話插孔 A/B：兩條引線的示意標記。', 'Phone jack A/B: diagram labels for the two leads.'), 'text-anchor="middle" font-size="10" fill="#94a3b8"'),
       text(203, 436, L('Domino: giữ nhãn cực theo DWG. Không có số cọc trong vùng PBL.', '端子排沿用 DWG 極性，PBL 區域未標端子編號。', 'Domino polarities follow the DWG. PBL terminal numbers are unspecified.'), 'text-anchor="middle" font-size="9" fill="#94a3b8"'),
@@ -82,14 +99,14 @@
     ].join('');
     container.querySelector('.hiw-pbl-schematic-toggle').onclick = function () {
       pblPaired = !pblPaired;
-      renderPbl(container, state, sim);
+      renderPbl(container, lesson, state, sim, wiringCheck);
       container.querySelector('.hiw-pbl-schematic-toggle').focus();
     };
   }
 
-  function render(container, lesson, state, sim) {
+  function render(container, lesson, state, sim, wiringCheck) {
     if (!container) return;
-    if (lesson.sceneType === 'pbl') return renderPbl(container, state, sim);
+    if (lesson.sceneType === 'pbl') return renderPbl(container, lesson, state, sim, wiringCheck);
     var active = sim.loadActive || sim.relayEnergized || sim.sysState === 'ALARM';
     var flowCls = active ? 'hiw-wire-flow' : '';
     var idnetColor = state.idnetOn !== false ? '#f97316' : '#475569';
