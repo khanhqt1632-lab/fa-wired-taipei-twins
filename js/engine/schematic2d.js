@@ -8,8 +8,8 @@
 
   function renderPbl(container, state, sim) {
     var routes = [
-      { y: 95, from: 'LA', terminal: 'L', to: 'LA', color: state.idnetOn ? '#fb923c' : '#8492a6' },
-      { y: 145, from: 'LB', terminal: 'L', to: 'LB', color: state.idnetOn ? '#fb923c' : '#8492a6' },
+      { y: 95, from: 'LA', terminal: 'L', to: 'LA', direction: -1, color: state.idnetOn ? '#fb923c' : '#8492a6' },
+      { y: 145, from: 'LB', terminal: 'L', to: 'LB', direction: 1, color: state.idnetOn ? '#fb923c' : '#8492a6' },
       { y: 220, from: 'F', terminal: 'F', to: '', color: sim.loadActive ? '#facc15' : '#8492a6' },
       { y: 295, from: 'F', terminal: 'F', to: '', color: state.phonePlugged ? '#38bdf8' : '#8492a6' }
     ];
@@ -29,8 +29,13 @@
         var y = route.y + (pblPaired ? 0 : pin === 0 ? -8 : 8);
         var color = route.color;
         var componentPin = index === 3 ? (pblPaired ? 'A/B' : pin === 0 ? 'A' : 'B') : route.to + sign;
+        var arrow = route.direction && state.idnetOn && (pblPaired || pin === 0)
+          ? '<path d="M ' + (route.direction > 0 ? 100 : 108) + ' ' + (y - 4) +
+            ' L ' + (route.direction > 0 ? 108 : 100) + ' ' + y +
+            ' L ' + (route.direction > 0 ? 100 : 108) + ' ' + (y + 4) + ' Z" fill="' + color + '"/>'
+          : '';
         return '<g class="pbl-conductor" data-circuit="' + ['LA', 'LB', 'F1', 'F2'][index] + '">' +
-          '<path d="M 81 ' + y + ' H 126 M 218 ' + y + ' H 268" fill="none" stroke="' + color + '" stroke-width="2"/>' +
+          '<path d="M 81 ' + y + ' H 126 M 218 ' + y + ' H 268" fill="none" stroke="' + color + '" stroke-width="2"/>' + arrow +
           '<path d="M 169 ' + y + ' H 218" fill="none" stroke="' + color + '" stroke-width="1" opacity=".55"/>' +
           terminal(81, y, route.from + sign, 'end', color) +
           terminal(126, y, route.terminal + sign, 'start', color) +

@@ -18,11 +18,11 @@
   root.FAWired.CATALOGUE_DEVICES = [
     {
       id: '4100es', model: 'Simplex 4100ES', brand: 'Simplex', category: 'panel',
-      name: { vi: 'Tủ trung tâm báo cháy địa chỉ 4100ES (4100-9706 Touch)', zh: 'Simplex 4100ES 智慧型火警受信總機', en: '4100ES Addressable Fire Alarm Control Panel' },
+      name: { vi: 'Tủ trung tâm báo cháy địa chỉ Simplex 4100ES', zh: 'Simplex 4100ES 智慧型火警受信總機', en: '4100ES Addressable Fire Alarm Control Panel' },
       specs: {
-        vi: '120–240 VAC · 24 VDC ES-PS (9.5–12.7A) · IDNet 2 / 2+2 (250 điểm/card, 0.8mA/dev) · 610×1016×296mm (2-Bay)',
-        zh: '120–240 VAC · 24 VDC ES-PS (9.5–12.7A) · IDNet 2 / 2+2 (每卡 250 點, 0.8mA/顆) · 610×1016×296mm (2-Bay)',
-        en: '120–240 VAC · 24 VDC ES-PS (9.5–12.7A) · IDNet 2 / 2+2 (250 pts/card, 0.8mA/dev) · 610×1016×296mm (2-Bay)'
+        vi: '120–240 VAC · ES-PS 4100-5401 · IDNet 2 (250 điểm/SLC) · tủ 3 khoang với khung card PDI và ngăn ắc quy dự phòng',
+        zh: '120–240 VAC · ES-PS 4100-5401 · IDNet 2 (每 SLC 250 點) · 三機架、PDI 與底部電池隔間',
+        en: '120–240 VAC · ES-PS 4100-5401 · IDNet 2 (250 points/SLC) · three-bay cabinet with PDI and a bottom battery compartment'
       },
       pinout: {
         vi: 'IDNet+ / IDNet- (18–12 AWG UTP, tối đa 1219m), NAC/IDNAC 29VDC, RUI+, RUI-, Aux 24V (2A)',
@@ -30,7 +30,7 @@
         en: 'IDNet+ / IDNet- (18–12 AWG UTP, max 1219m), NAC/IDNAC 29VDC, RUI+, RUI-, Aux 24V (2A)'
       },
       eol: { vi: '3.3 kΩ (trên card Zone 4100-5013)', zh: '3.3 kΩ (4100-5013 傳統迴路卡)', en: '3.3 kΩ (on 4100-5013 IDC card)' },
-      source: '1. Tủ báo cháy / S4100-1031.pdf',
+      source: '1. EQIUP 4100ES FACP.pdf (3-1–3-10)',
       lessonSlug: 'light-a-lamp'
     },
     {

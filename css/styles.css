@@ -452,6 +452,13 @@ html:not(.dark) .hiw-callout-pill {
   pointer-events: none;
 }
 
+.hiw-pbl-detail-tools {
+  position: absolute; top: 48px; right: 12px; z-index: 16;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px;
+  max-width: calc(100% - 24px);
+}
+.hiw-pbl-detail-tools[hidden] { display: none; }
+
 /* Floating Camera Toolbar */
 .hiw-camera-toolbar {
   position: absolute;

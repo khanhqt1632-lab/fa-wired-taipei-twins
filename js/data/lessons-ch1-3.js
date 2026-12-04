@@ -11,16 +11,17 @@
     {
       id: 1, slug: 'light-a-lamp', chapter: 1, chapterTitle: CH1,
       title: { vi: '1. Hộp báo cháy tổng hợp PBL', zh: '1. PBL 火警綜合盤', en: '1. PBL Fire Alarm Combination Box' },
-      modules: ['PBL', '4099-9004', 'CM-FL1'],
-      sourceRef: '1. EQIUP PBL (3-56–3-64) · 1. so do dau day PBL.dwg',
+      modules: ['PBL', '4100ES', '4099-9004', 'CM-FL1'],
+      sourceRef: '1. EQIUP 4100ES FACP · 1. EQIUP PBL · 1. so do dau day PBL.dwg',
       cableCode: 'F', sceneType: 'pbl',
       summary: {
         vi: 'Đấu cặp tín hiệu IDNet và cặp nguồn đèn qua domino 12 chân. Mở mặt hộp để xem tấm đế và module bên trong.',
         zh: '透過 12 位端子排連接 IDNet 與標示燈電源。打開面板查看底板與內部模組。',
         en: 'Connect the IDNet and lamp supply pairs through the 12-position terminal strip. Open the cover to inspect the mounting plate and modules.'
       },
-      defaults: { idnetOn: true, power24On: true, lampWireOn: false, mcpTriggered: false, phonePlugged: false, coverOpen: false },
+      defaults: { idnetOn: true, power24On: true, lampWireOn: false, mcpTriggered: false, phonePlugged: false, coverOpen: false, facpOpen: false },
       controls: [
+        { key: 'facpOpen', type: 'toggle', label: { vi: 'Mở tủ FACP 4100ES', zh: '打開 4100ES 火警總機', en: 'Open the 4100ES FACP' } },
         { key: 'coverOpen', type: 'toggle', label: { vi: 'Mở mặt hộp PBL', zh: '打開 PBL 面板', en: 'Open PBL cover' } },
         { key: 'idnetOn', type: 'toggle', label: { vi: 'Đường truyền IDNet (cặp L+/L−)', zh: 'IDNet 通訊線 (L+/L−)', en: 'IDNet bus (L+/L− pair)' } },
         { key: 'lampWireOn', type: 'toggle', label: { vi: 'Nguồn đèn 24 VDC (cặp F+/F−)', zh: '24VDC 標示燈 (F+/F−)', en: '24 VDC lamp supply (F+/F− pair)' } },
@@ -34,12 +35,13 @@
         { id: 'fb', from: 'FACP:F± (2)', to: 'DOMINO:F± (2)', code: 'F', label: 'F+/F− (2) → domino' }
       ],
       specs: [
+        'FACP Simplex 4100ES · tủ ba khoang, CPU/ES-PS ở trên, khung card PDI và ngăn ắc quy dưới · IDNet 2 tối đa 250 địa chỉ/SLC.',
         'Hộp âm tường bằng thép tấm 1,6 mm · thân 550 × 250 × 120 mm · mặt 580 × 280 mm.',
         'Tấm đế 450 × 170 mm · ba vị trí module theo hình cấu tạo · domino 12 chân.',
         'Tay kéo một tác động Simplex 4099-9004 dùng IDNet · đèn Chung Mei CM-FL1 24 VDC / 12 mA · ổ cắm điện thoại PCCC.'
       ],
       sequence: [
-        'Cặp LA và LB đi qua domino, giữ cực +/− của từng cặp trên bản vẽ.',
+        'Line L theo hướng minh họa: LB từ FACP đến PBL, LA từ PBL về FACP. Giữ đúng cực +/−.',
         'Nguồn F+/F− cấp cho đèn vị trí CM-FL1. Kéo tay 4099-9004 để gửi báo cháy qua IDNet.',
         'Ngắt IDNet để quan sát trạng thái Trouble.'
       ],

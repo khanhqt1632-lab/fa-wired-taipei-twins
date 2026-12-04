@@ -190,27 +190,105 @@
   /* ------------------------------------------------------------------
    * Source-side hardware
    * ------------------------------------------------------------------ */
-  function build4100ES(sim) {
-    var g = new THREE.Group();
-    var cab = box(1.5, 2.0, 0.6, 0xc81e1e, 0x450a0a);
-    cab.position.y = 1.0;
-    g.add(cab);
-    var bezel = box(1.2, 0.9, 0.06, 0x1e293b);
-    bezel.position.set(0, 1.4, 0.32);
-    g.add(bezel);
-    var fg = sim.sysState === 'ALARM' ? '#ef4444' : (sim.sysState === 'TROUBLE' ? '#eab308' : (sim.sysState === 'SUPERVISORY' ? '#f59e0b' : '#22c55e'));
-    var scr = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 0.55),
-      new THREE.MeshBasicMaterial({ map: screenTex('SIMPLEX 4100ES', 'STATUS: ' + sim.sysState, 'IDNet ' + sim.idnetV + 'V / ' + sim.idnetMa.toFixed(1) + 'mA', fg) }));
-    scr.position.set(0, 1.45, 0.36);
-    g.add(scr);
-    var leds = [0xef4444, 0xf59e0b, 0xeab308, 0x22c55e];
-    var on = [sim.sysState === 'ALARM', sim.sysState === 'SUPERVISORY', sim.sysState === 'TROUBLE', true];
-    leds.forEach(function (c, i) {
-      var l = sphere(0.035, on[i] ? c : 0x334155, on[i]);
-      l.position.set(-0.36 + i * 0.24, 0.88, 0.33);
-      g.add(l);
+  function mountedBox(parent, size, position, color, edge, finish) {
+    var mesh = box(size[0], size[1], size[2], color, edge, finish);
+    mesh.position.set(position[0], position[1], position[2]);
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function build4100ES(sim, open, endpoints) {
+    var group = new THREE.Group();
+    var screws = [], cableEntries = [];
+    var m = mountedBox;
+    var dark = 0x282e36, edge = 0x0f1720;
+    m(group, [1.18, 2.76, 0.035], [0, 1.38, -0.27], dark, edge);
+    [-1, 1].forEach(function (side) {
+      m(group, [0.04, 2.76, 0.55], [side * 0.57, 1.38, 0], dark, edge);
+      m(group, [1.18, 0.045, 0.55], [0, side < 0 ? 0.022 : 2.738, 0], dark, edge);
     });
-    return g;
+    [0.39, 1.09, 1.78].forEach(function (y) {
+      m(group, [1.09, 0.06, 0.46], [0, y, 0], dark, edge);
+    });
+
+    for (var bay = 0; bay < 3; bay++) {
+      var base = 0.41 + bay * 0.695;
+      for (var slot = 0; slot < 5; slot++) {
+        var x = -0.42 + slot * 0.17;
+        m(group, [0.142, 0.47, 0.11], [x, base + 0.31, -0.12], slot % 2 ? 0x46515c : 0x33404a, edge);
+        m(group, [0.018, 0.3, 0.024], [x - 0.045, base + 0.31, -0.053], 0x9ba8b4, false);
+      }
+    }
+    [-0.25, 0.25].forEach(function (x) {
+      m(group, [0.42, 0.24, 0.37], [x, 0.17, -0.02], 0x252d36, edge);
+      m(group, [0.08, 0.03, 0.09], [x, 0.3, 0.09], 0xb99350, false);
+    });
+
+    var door = new THREE.Group();
+    door.position.set(-0.59, 0, 0.275);
+    door.rotation.y = open ? -1.95 : 0;
+    group.add(door);
+    var toggle = open == null ? null : 'toggle:facpOpen';
+    door.userData.clickAction = toggle;
+    [0.07, 0.43, 2.69].forEach(function (y) {
+      m(door, [1.19, y === 0.07 ? 0.14 : 0.12, 0.055], [0.59, y, 0], dark, edge);
+    });
+    [0.06, 1.12].forEach(function (x) {
+      m(door, [0.12, 2.73, 0.06], [x, 1.37, 0], dark, edge);
+    });
+    m(door, [0.97, 2.14, 0.018], [0.59, 1.58, 0.012], 0x101922, false, { opacity: 0.38 });
+    m(door, [0.11, 0.19, 0.035], [1.10, 1.3, 0.043], 0x48545f, edge);
+    var lock = cyl(0.028, 0.028, 0.029, 16, 0xa7b0be, { metal: 0.7 });
+    lock.rotation.x = Math.PI / 2;
+    lock.position.set(1.1, 1.31, 0.07);
+    door.add(lock);
+
+    m(group, [0.94, 0.48, 0.09], [0, 2.38, 0.13], 0x101820, edge);
+    var fg = sim.sysState === 'ALARM' ? '#ef4444' : sim.sysState === 'NORMAL' ? '#6ee7b7' : '#facc15';
+    var screen = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.3),
+      new THREE.MeshBasicMaterial({ map: screenTex('SIMPLEX 4100ES', sim.sysState, 'IDNet ' + sim.idnetV + 'V', fg) }));
+    screen.position.set(-0.10, 2.39, 0.18);
+    group.add(screen);
+    [0xef4444, 0xf59e0b, 0xeab308, 0x22c55e].forEach(function (color, i) {
+      var led = sphere(0.018, i === 3 || (i === 0 && sim.sysState === 'ALARM') ? color : 0x475569);
+      led.position.set(0.25, 2.50 - i * 0.073, 0.185);
+      group.add(led);
+      m(group, [0.092, 0.031, 0.012], [0.35, 2.50 - i * 0.073, 0.182], 0xa7b0bd, false);
+    });
+
+    (endpoints || []).forEach(function (ep, index) {
+      var isSignal = ep.key.indexOf('IDNet') >= 0;
+      var x = isSignal ? 0.03 : 0.35;
+      var y = 2.00 - (index % 2) * 0.20;
+      m(group, [0.25, 0.16, 0.10], [x, y, 0.064], isSignal ? 0x17604d : 0x374454, edge);
+      var pin = screw(ep.key, true);
+      pin.position.set(x - 0.045, y - 0.025, 0.125);
+      pin.scale.setScalar(0.72);
+      group.add(pin);
+      screws.push({ key: ep.key, mesh: pin });
+      var second = screw(ep.key, true);
+      second.position.set(x + 0.045, y - 0.025, 0.125);
+      second.scale.setScalar(0.72);
+      group.add(second);
+      if (open) {
+        var tag = label(ep.key.split(':')[1], { h: 0.071, fontSize: 28 });
+        tag.position.set(x, y + 0.060, 0.19);
+        group.add(tag);
+      }
+      var gland = cyl(0.043, 0.043, 0.025, 20, 0x18222d);
+      gland.rotation.z = Math.PI / 2;
+      gland.position.set(0.59, 1.49 - index * 0.19, -0.04);
+      group.add(gland);
+      cableEntries.push({ key: ep.key, mesh: gland });
+    });
+    if (open) {
+      ['CPU / ES-PS', 'PDI', 'PDI', L('Ắc quy dự phòng', '備用電池', 'Standby batteries')].forEach(function (name, i) {
+        var tag = label(name, { h: 0.065 });
+        tag.position.set(-0.29, [2.055, 1.31, 0.61, 0.19][i], 0.23);
+        group.add(tag);
+      });
+    }
+    return { group: group, screws: screws, cableEntries: cableEntries };
   }
 
   function buildEPS(dcV) {
@@ -253,7 +331,7 @@
    * ------------------------------------------------------------------ */
   function buildFieldDevice(lesson, state, sim) {
     var g = new THREE.Group();
-    var screws = [], cableEntries = [];
+    var screws = [], cableEntries = [], internalWires = [], details = {};
     var anim = { spinners: [], blinkers: [], lerps: [], pulses: [] };
     var active = !!(sim.loadActive || sim.sysState === 'ALARM');
     var s = state;
@@ -288,26 +366,39 @@
         });
         part(g, 0.46, 0.45, 0.1, 0x24292f, 0.61, centerY, -0.06);
         var pins = ['LA±', 'LB±', 'F± (1)', 'F± (2)'];
-        for (var n = 0; n < 12; n++) {
-          var px = 0.465 + n % 3 * 0.145;
-          var py = centerY + 0.165 - Math.floor(n / 3) * 0.11;
-          var key = n % 3 === 1 ? 'DOMINO:' + pins[Math.floor(n / 3)] : null;
-          var terminal = screw(key, true);
-          terminal.scale.setScalar(key ? 0.83 : 0.60);
-          terminal.position.set(px, py, 0.025);
-          g.add(terminal);
-          if (key) {
-            screws.push({ key: key, mesh: terminal });
-            var collar = cyl(0.037, 0.037, 0.04, 16, 0x263544);
-            collar.rotation.z = Math.PI / 2;
-            collar.position.set(-1.10, py, 0.045);
-            g.add(collar);
-            cableEntries.push({ key: key, mesh: collar });
-            if (s.coverOpen) {
-              var tag = label(pins[Math.floor(n / 3)], { h: 0.054, fontSize: 24 });
-              tag.position.set(0.89, py, 0.077);
-              g.add(tag);
-            }
+        var dominoContacts = [];
+        for (var row = 0; row < 6; row++) {
+          var py = centerY + 0.172 - row * 0.069;
+          var key = row < pins.length ? 'DOMINO:' + pins[row] : null;
+          var contacts = [];
+          for (var pole = 0; pole < 2; pole++) {
+            var terminal = screw(key, !!key);
+            terminal.scale.setScalar(0.49);
+            terminal.position.set(0.52 + pole * 0.17, py, 0.025);
+            g.add(terminal);
+            contacts.push(terminal);
+            if (key && pole === 0) screws.push({ key: key, mesh: terminal });
+          }
+          if (!key) continue;
+          dominoContacts.push(contacts);
+          var collar = cyl(0.030, 0.030, 0.04, 16, 0x263544);
+          collar.rotation.z = Math.PI / 2;
+          collar.position.set(-1.10, py, 0.045);
+          g.add(collar);
+          cableEntries.push({ key: key, mesh: collar });
+          if (s.coverOpen) internalWires.push({
+            circuit: row,
+            points: [
+              { space: collar, at: [0, 0, 0] },
+              { space: g, at: [-0.93, py, -0.075] },
+              { space: g, at: [0.40, py, -0.075] },
+              { space: contacts[0], at: [0, 0, 0.032] }
+            ]
+          });
+          if (s.coverOpen) {
+            var tag = label(pins[row], { h: 0.053, fontSize: 24 });
+            tag.position.set(0.85, py, 0.079);
+            g.add(tag);
           }
         }
         var internal = label(L('Tấm đế · 3 vị trí module · Domino 12 chân', '底板 · 3 個模組位置 · 12 位端子排', 'Mounting plate · 3 module positions · 12-position strip'), { h: 0.07 });
@@ -364,6 +455,49 @@
         part(handle, 0.265, 0.061, 0.029, 0xfff7eb, 0, 0, 0);
         part(handle, 0.052, 0.14, 0.028, 0xfff7eb, 0, -0.066, 0);
         station.add(handle);
+        if (s.coverOpen) {
+          var parts = [
+            { id: 'mcp', name: '4099-9004', x: 1.71, rows: [0, 1], pins: ['LA+', 'LA−', 'LB+', 'LB−'], body: 0xb91524 },
+            { id: 'lamp', name: 'CM-FL1', x: 0.69, rows: [2], pins: ['+', '−'], body: 0x782222 },
+            { id: 'phone', name: L('Ổ điện thoại', '消防電話插孔', 'Phone jack'), x: 1.18, rows: [3], pins: ['A', 'B'], body: 0x465461 }
+          ];
+          parts.forEach(function (info) {
+            var rear = new THREE.Group();
+            rear.position.set(info.x, 0.015, -0.079);
+            rear.userData.inspect = info.id;
+            hinge.add(rear);
+            var bodyWidth = info.id === 'mcp' ? 0.38 : 0.25;
+            part(rear, bodyWidth, 0.28, 0.085, info.body, 0, 0, 0);
+            var tag = label(info.name, { h: 0.075 });
+            tag.position.set(0, 0.20, -0.079);
+            rear.add(tag);
+            info.rows.forEach(function (route, i) {
+              dominoContacts[route].forEach(function (from, j) {
+                var x = info.rows.length === 2 ? (2 * i + j - 1.5) * 0.086 : (j ? 0.065 : -0.065);
+                var pin = screw(null, true);
+                pin.scale.setScalar(0.55);
+                pin.position.set(x, -0.071, -0.053);
+                rear.add(pin);
+                var pinTag = label(info.pins[2 * i + j], { h: 0.048, fontSize: 24 });
+                pinTag.position.set(x, 0.017, -0.085);
+                rear.add(pinTag);
+                var channel = -0.22 - route * 0.034 - j * 0.014;
+                internalWires.push({
+                  part: info.id, circuit: route, pole: j,
+                  points: [
+                    { space: from, at: [0, 0, 0.03] },
+                    { space: g, at: [from.position.x, centerY + channel, 0.10] },
+                    { space: g, at: [-0.95, centerY + channel, 0.17] },
+                    { space: hinge, at: [0.12, channel, -0.14] },
+                    { space: hinge, at: [info.x + x, channel, -0.14] },
+                    { space: pin, at: [0, 0, -0.027] }
+                  ]
+                });
+              });
+            });
+            details[info.id] = { part: rear, anchor: dominoContacts[info.rows[0]][0], name: info.name };
+          });
+        }
         if (!s.coverOpen) {
           [
             ['CM-FL1', 0.69, -0.24],
@@ -795,7 +929,7 @@
         var ind = glowLamp(0xef4444, active, 0.1); ind.position.set(0, 1.1, 0.32); g.add(ind);
       }
     }
-    return { group: g, anim: anim, screws: screws, cableEntries: cableEntries };
+    return { group: g, anim: anim, screws: screws, cableEntries: cableEntries, internalWires: internalWires, details: details };
   }
 
   root.FAWired.StageModels = {

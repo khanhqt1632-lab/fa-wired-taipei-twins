@@ -435,6 +435,10 @@
     });
     document.getElementById('tb-wire-mode').addEventListener('click', function () {
       wireMode = !wireMode;
+      if (wireMode && currentLesson.sceneType === 'pbl') {
+        state.facpOpen = true;
+        state.coverOpen = true;
+      }
       this.classList.toggle('active', wireMode);
       selectedCableCode = currentLesson.cableCode || 'L';
       Stage3D.setCableCode(selectedCableCode);
