@@ -10,52 +10,47 @@
   var L1_10 = [
     {
       id: 1, slug: 'light-a-lamp', chapter: 1, chapterTitle: CH1,
-      title: { vi: '1. Đèn chỉ thị vị trí & Hộp báo cháy tổng hợp P-O-L', zh: '1. 火警綜合盤 (標示燈 L / 手動 P / 電話 O)', en: '1. Light a Position Lamp & P-O-L Fire Combo Box' },
-      modules: ['4100ES', '4090-9001 IM', 'P-O-L'],
-      sourceRef: 'TT-2506068 #2 (p.4) · 4090-0001.pdf',
-      cableCode: 'F', eolValue: 6800, sceneType: 'combo_box',
+      title: { vi: '1. Hộp báo cháy tổng hợp PBL', zh: '1. PBL 火警綜合盤', en: '1. PBL Fire Alarm Combination Box' },
+      modules: ['PBL', '4099-9004', 'CM-FL1'],
+      sourceRef: '1. EQIUP PBL (3-56–3-64) · 1. so do dau day PBL.dwg',
+      cableCode: 'F', sceneType: 'pbl',
       summary: {
-        vi: 'Tương tự bài "Light a lamp", bạn sẽ cấp nguồn 24VDC cho đèn chỉ thị vị trí CM-FL1 (L), kết nối đường truyền IDNet (L) vào module giám sát 4090-9001 (IM) và nhấn nút khẩn cấp (P) có điện trở cuối tuyến 6.8kΩ.',
-        zh: '本課模擬台北雙星火警綜合盤：連接 24VDC 標示燈電源 (L)、4090-9001 監視模組 (IM) 與 6.8kΩ 終端電阻，並測試手動發信機 (P) 與電話插孔 (O)。',
-        en: 'Wire the 24VDC position indicator lamp (L), connect IDNet SLC to 4090-9001 (IM) with 6.8kΩ EOL, and trigger the Manual Call Point (P) inside the P-O-L fire box.'
+        vi: 'Đấu cặp tín hiệu IDNet và cặp nguồn đèn qua domino 12 chân. Mở mặt hộp để xem tấm đế và module bên trong.',
+        zh: '透過 12 位端子排連接 IDNet 與標示燈電源。打開面板查看底板與內部模組。',
+        en: 'Connect the IDNet and lamp supply pairs through the 12-position terminal strip. Open the cover to inspect the mounting plate and modules.'
       },
-      defaults: { idnetOn: true, power24On: true, lampWireOn: false, mcpTriggered: false, phonePlugged: false, eolFault: 'normal' },
+      defaults: { idnetOn: true, power24On: true, lampWireOn: false, mcpTriggered: false, phonePlugged: false, coverOpen: false },
       controls: [
-        { key: 'idnetOn', type: 'toggle', label: { vi: 'Đường truyền IDNet+ / IDNet- (Line L)', zh: 'IDNet 訊號線 (L)', en: 'IDNet SLC (Line L)' } },
-        { key: 'lampWireOn', type: 'toggle', label: { vi: 'Dây đèn chỉ thị vị trí 24V (Line F)', zh: '標示燈電源線 24V (L)', en: 'Position Lamp 24V Wire (L)' } },
-        { key: 'mcpTriggered', type: 'toggle', label: { vi: 'Nhấn nút báo cháy khẩn cấp (P)', zh: '按下手動發信機 (P)', en: 'Press Manual Call Point (P)' }, isAlarm: true },
-        { key: 'phonePlugged', type: 'toggle', label: { vi: 'Cắm điện thoại chữa cháy (O: T/TC)', zh: '插入消防電話 (O: T/TC)', en: 'Plug Fire Phone (O: T/TC)' } },
-        { key: 'eolFault', type: 'select', label: { vi: 'Trạng thái trở EOL 6.8kΩ', zh: '終端電阻 6.8kΩ 狀態', en: '6.8kΩ EOL State' }, options: [
-          { value: 'normal', label: 'Chuẩn (6.8 kΩ)' },
-          { value: 'open', label: 'Đứt dây (Hở mạch)' },
-          { value: 'short', label: 'Chập dây (Ngắn mạch)' }
-        ]}
+        { key: 'coverOpen', type: 'toggle', label: { vi: 'Mở mặt hộp PBL', zh: '打開 PBL 面板', en: 'Open PBL cover' } },
+        { key: 'idnetOn', type: 'toggle', label: { vi: 'Đường truyền IDNet (cặp L+/L−)', zh: 'IDNet 通訊線 (L+/L−)', en: 'IDNet bus (L+/L− pair)' } },
+        { key: 'lampWireOn', type: 'toggle', label: { vi: 'Nguồn đèn 24 VDC (cặp F+/F−)', zh: '24VDC 標示燈 (F+/F−)', en: '24 VDC lamp supply (F+/F− pair)' } },
+        { key: 'mcpTriggered', type: 'toggle', label: { vi: 'Kéo tay báo cháy 4099-9004', zh: '拉下 4099-9004 手動發信機', en: 'Pull 4099-9004 alarm station' }, isAlarm: true },
+        { key: 'phonePlugged', type: 'toggle', label: { vi: 'Cắm điện thoại PCCC', zh: '插入消防電話', en: 'Plug in firefighter phone' } }
       ],
       terminalPairs: [
-        { id: 'w1', from: 'FACP:IDNet+', to: 'IM:1(+IDNET)', code: 'L', label: 'IDNet+ -> Chân 1' },
-        { id: 'w2', from: 'FACP:IDNet-', to: 'IM:2(-IDNET)', code: 'L', label: 'IDNet- -> Chân 2' },
-        { id: 'w3', from: 'IM:4(IN+)', to: 'MCP:NO', code: 'L', label: 'Chân 4 -> Nút khẩn P (+)' },
-        { id: 'w4', from: 'IM:3(IN-)', to: 'MCP:COM', code: 'L', label: 'Chân 3 -> Nút khẩn P (-)' },
-        { id: 'w5', from: 'FACP:24V+', to: 'LAMP:L+', code: 'F', label: '24V+ -> Đèn vị trí L+' }
+        { id: 'la', from: 'FACP:IDNet LA±', to: 'DOMINO:LA±', code: 'L', label: 'LA+/LA− → domino' },
+        { id: 'lb', from: 'FACP:IDNet LB±', to: 'DOMINO:LB±', code: 'L', label: 'LB+/LB− → domino' },
+        { id: 'fa', from: 'FACP:F± (1)', to: 'DOMINO:F± (1)', code: 'F', label: 'F+/F− (1) → domino' },
+        { id: 'fb', from: 'FACP:F± (2)', to: 'DOMINO:F± (2)', code: 'F', label: 'F+/F− (2) → domino' }
       ],
       specs: [
-        'Module: Simplex 4090-9001 (IM) · 1 địa chỉ IDNet · 0.8 mA standby',
-        'Chân đấu: 1 (+IDNET), 2 (-IDNET), 3 (IN-), 4 (IN+) · EOL 6.8 kΩ 1/2W',
-        'Hộp P-O-L: Đèn CM-FL1 (1.6mm×2C HR), Điện thoại T/TC (1.2mm×2C HR)'
+        'Hộp âm tường bằng thép tấm 1,6 mm · thân 550 × 250 × 120 mm · mặt 580 × 280 mm.',
+        'Tấm đế 450 × 170 mm · ba vị trí module theo hình cấu tạo · domino 12 chân.',
+        'Tay kéo một tác động Simplex 4099-9004 dùng IDNet · đèn Chung Mei CM-FL1 24 VDC / 12 mA · ổ cắm điện thoại PCCC.'
       ],
       sequence: [
-        'Cấp nguồn 24VDC (Line F) giúp đèn chỉ thị vị trí CM-FL1 sáng đỏ liên tục để nhận diện hộp chữa cháy.',
-        'Ở trạng thái bình thường, 4090-9001 đo dòng giám sát qua trở 6.8kΩ (≈3.5 mA @ 24V).',
-        'Khi nhấn nút P (tiếp điểm NO đóng), dòng tăng vọt (ngắn mạch có chủ đích tại nút) -> Tủ 4100ES báo FIRE ALARM.'
+        'Cặp LA và LB đi qua domino, giữ cực +/− của từng cặp trên bản vẽ.',
+        'Nguồn F+/F− cấp cho đèn vị trí CM-FL1. Kéo tay 4099-9004 để gửi báo cháy qua IDNet.',
+        'Ngắt IDNet để quan sát trạng thái Trouble.'
       ],
       notes: [
-        'Bắt buộc đặt điện trở 6.8kΩ ngay bên trong hộp P-O-L (cuối tuyến), không đặt trong tủ trung tâm.',
-        'Đèn vị trí L và đường thoại O đi cáp riêng trực tiếp về tủ trung tâm 4100ES.'
+        'Mỗi nét mô phỏng đại diện cho một cặp hai lõi. Các đầu LA, LB và hai cặp F được giữ riêng theo DWG.',
+        'Ổ cắm điện thoại được mô phỏng như một thao tác riêng. Hình cấu tạo thể hiện vị trí module, chưa định danh từng module trên tấm đế.'
       ],
       goals: [
-        { id: 'g1', text: { vi: 'Bật dây đèn chỉ thị vị trí 24V (L) để đèn hộp cháy sáng', zh: '接通標示燈 24V 電源使燈亮起', en: 'Connect 24V wire to light the position lamp' }, check: function (s) { return s.power24On && s.lampWireOn; } },
-        { id: 'g2', text: { vi: 'Nhấn nút khẩn cấp (P) kích hoạt báo cháy qua 4090-9001', zh: '按下手動發信機 (P) 觸發火警警報', en: 'Trigger Manual Call Point (P) alarm via 4090-9001' }, check: function (s) { return s.idnetOn && s.mcpTriggered && s.eolFault === 'normal'; } },
-        { id: 'g3', text: { vi: 'Thử nghiệm lỗi đứt dây (Hở mạch EOL 6.8kΩ) để xem cảnh báo Trouble', zh: '模擬 6.8kΩ 斷線故障查看 Trouble 訊息', en: 'Simulate EOL open-circuit fault to observe Trouble' }, check: function (s) { return s.idnetOn && s.eolFault === 'open'; } }
+        { id: 'pbl-lamp', text: { vi: 'Cấp nguồn để đèn CM-FL1 sáng', zh: '接通 CM-FL1 標示燈電源', en: 'Power the CM-FL1 lamp' }, check: function (s, sim) { return sim.loadActive; } },
+        { id: 'pbl-alarm', text: { vi: 'Kéo tay báo cháy để tủ nhận báo động', zh: '操作手動發信機以觸發火警', en: 'Pull the station to report an alarm' }, check: function (s, sim) { return sim.sysState === 'ALARM'; } },
+        { id: 'pbl-idnet', text: { vi: 'Ngắt IDNet để mô phỏng lỗi đường truyền', zh: '斷開 IDNet 以模擬通訊故障', en: 'Disconnect IDNet to simulate trouble' }, check: function (s, sim) { return sim.sysState === 'TROUBLE'; } }
       ]
     },
     {

@@ -282,20 +282,16 @@
       lessonSlug: 'dual-smoke-dampers'
     },
     {
-      id: 'combo-box', model: 'A-2065AT + CM-FL1 + PRI-1U', brand: '承安 / 中美', category: 'field',
-      name: { vi: 'Hộp báo cháy tổng hợp P-O-L (Nút ấn, Điện thoại, Đèn vị trí)', zh: '火警綜合盤 (手動發信機 P / 電話 O / 標示燈 L)', en: 'Combined Fire Alarm Box (MCP / Phone / Lamp)' },
+      id: 'combo-box', model: 'PBL · 4099-9004 · CM-FL1', brand: 'Simplex / Chung Mei', category: 'field',
+      name: { vi: 'Hộp báo cháy tổng hợp PBL', zh: 'PBL 火警綜合盤', en: 'PBL Fire Alarm Combination Box' },
       specs: {
-        vi: 'Thép sơn tĩnh điện 1.6t (Mã màu A-2065AT) · Đèn LED CM-FL1 · Chuông CM-FB6 · Nút khẩn PRI-1U',
-        zh: '1.6t 鋼板烤漆 (色號 A-2065AT) · LED 標示燈 CM-FL1 · 6吋警鈴 CM-FB6 · 手動發信機 PRI-1U',
-        en: '1.6t baked-enamel steel (color A-2065AT) · CM-FL1 LED Lamp · CM-FB6 6" Bell · PRI-1U MCP'
+        vi: 'Hộp âm thép tấm 1,6 mm · tấm đế · domino 12 chân · tay kéo Simplex 4099-9004 · ổ điện thoại · đèn CM-FL1 24 VDC / 12 mA',
+        zh: '1.6 mm 鋼板埋入式箱體 · 底板 · 12 位端子排 · Simplex 4099-9004 · 消防電話插孔 · CM-FL1 24 VDC / 12 mA',
+        en: 'Recessed 1.6 mm steel housing · mounting plate · 12-position terminal strip · Simplex 4099-9004 · phone jack · CM-FL1 24 VDC / 12 mA'
       },
-      pinout: {
-        vi: 'P: 4090-9001 (3,4 + 6.8kΩ) | O: T, TC về tổng đài | L: Đèn 24V về tủ trung tâm',
-        zh: 'P：4090-9001 (3,4 + 6.8kΩ) | O：T, TC 回火警總機 | L：24V 標示燈回總機',
-        en: 'P: 4090-9001 (3,4 + 6.8kΩ) | O: T, TC to FACP | L: 24V Position Lamp to FACP'
-      },
-      eol: { vi: '6.8 kΩ tại nút khẩn P', zh: '6.8 kΩ (手動發信機 P)', en: '6.8 kΩ across MCP P' },
-      source: '4. SO DO DAU DAY / TT-2506068 p.4 & DS-26002',
+      pinout: { vi: 'Domino: cặp IDNet LA/LB và hai cặp nguồn F+/F−', zh: '端子排：IDNet LA/LB 及兩對 F+/F−', en: 'Terminal strip: IDNet LA/LB and two F+/F− supply pairs' },
+      eol: { vi: 'Tay kéo địa chỉ dùng IDNet', zh: '手動發信機直接使用 IDNet', en: 'Addressable pull station on IDNet' },
+      source: '1. EQIUP PBL (3-56–3-64) · 1. so do dau day PBL.dwg',
       lessonSlug: 'light-a-lamp'
     },
     {

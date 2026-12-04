@@ -403,11 +403,13 @@ html:not(.dark) .state-trouble { color: #b45309; }
   cursor: grab;
 }
 .hiw-canvas-wrap:active { cursor: grabbing; }
-.hiw-stage-canvas { width: 100%; height: 100%; display: block; }
+.hiw-stage-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 .hiw-fallback-msg {
   position: absolute; inset: 0; display: grid; place-items: center;
   padding: 24px; text-align: center; color: var(--text-secondary);
 }
+
+.hiw-fallback-msg[hidden] { display: none; }
 
 .hiw-callouts-layer {
   position: absolute;

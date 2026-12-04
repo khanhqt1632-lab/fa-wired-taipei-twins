@@ -9,6 +9,7 @@
   var lerpState = {};
   var screwMap = {};
   var screwMeshes = {};
+  var cableEntries = {};
   var labelsVisible = true;
   var wireMode = false;
   var activeCableCode = 'L';
@@ -17,7 +18,7 @@
   var currentLessonSlug = '';
 
   var camYaw = 0.36, camPitch = 0.44, camDist = 7.8;
-  var dragging = false, movedPx = 0, lastX = 0, lastY = 0;
+  var dragPointer = null, movedPx = 0, lastX = 0, lastY = 0;
   var raycaster, mouse;
   var onInteractCb = null;
   var onWireEventCb = null;
@@ -110,36 +111,44 @@
 
   function updateCamera() {
     if (!camera) return;
-    var x = camDist * Math.sin(camYaw) * Math.cos(camPitch);
-    var y = camDist * Math.sin(camPitch) + 0.85;
-    var z = camDist * Math.cos(camYaw) * Math.cos(camPitch);
-    camera.position.set(x, y, z);
-    camera.lookAt(0, 0.95, 0);
+    var isPbl = currentLessonSlug === 'light-a-lamp';
+    var overview = Math.max(0, Math.min(1, (camDist - 3.5) / 4.3));
+    var distance = isPbl ? camDist * (1 + overview * Math.max(0.18, 1.23 / camera.aspect - 1)) : camDist;
+    var x = distance * Math.sin(camYaw) * Math.cos(camPitch);
+    var y = distance * Math.sin(camPitch) + 0.95;
+    var z = distance * Math.cos(camYaw) * Math.cos(camPitch);
+    var focusX = isPbl ? 1.86 * (1 - overview) : 0;
+    camera.position.set(x + focusX, y, z);
+    camera.lookAt(focusX, 0.95, 0);
   }
 
   function bindEvents() {
     canvas.addEventListener('pointerdown', function (e) {
-      dragging = true;
+      if (dragPointer !== null || e.button !== 0) return;
+      dragPointer = e.pointerId;
+      canvas.setPointerCapture(e.pointerId);
       movedPx = 0;
       lastX = e.clientX;
       lastY = e.clientY;
     });
-    window.addEventListener('pointermove', function (e) {
-      if (!dragging) return;
+    canvas.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== dragPointer) return;
       var dx = e.clientX - lastX;
       var dy = e.clientY - lastY;
       movedPx += Math.abs(dx) + Math.abs(dy);
       lastX = e.clientX;
       lastY = e.clientY;
       camYaw -= dx * 0.0075;
-      camPitch = Math.max(0.16, Math.min(1.25, camPitch + dy * 0.0065));
+      camPitch = Math.max(-1.48, Math.min(1.48, camPitch + dy * 0.0065));
       updateCamera();
     });
-    window.addEventListener('pointerup', function () { dragging = false; });
+    canvas.addEventListener('lostpointercapture', function (e) {
+      if (e.pointerId === dragPointer) dragPointer = null;
+    });
 
     canvas.addEventListener('wheel', function (e) {
       e.preventDefault();
-      camDist = Math.max(4.0, Math.min(13.0, camDist + (e.deltaY > 0 ? 0.45 : -0.45)));
+      camDist = Math.max(1.2, Math.min(16, camDist * Math.exp(Math.max(-0.5, Math.min(0.5, e.deltaY * (e.deltaMode === 1 ? 0.027 : 0.0015))))));
       updateCamera();
     }, { passive: false });
 
@@ -221,6 +230,7 @@
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    updateCamera();
   }
 
   function disposeGroup(grp) {
@@ -333,6 +343,7 @@
     if (currentLessonSlug !== lesson.slug) {
       lerpState = {};
       currentLessonSlug = lesson.slug;
+      updateCamera();
     }
 
     disposeGroup(benchGroup);
@@ -341,6 +352,7 @@
     calloutAnchors = [];
     screwMap = {};
     screwMeshes = {};
+    cableEntries = {};
 
     var M = root.FAWired.StageModels;
     var I18n = root.FAWired.I18n;
@@ -392,7 +404,7 @@
     });
 
     // 4. Field Terminal Strip + 3D EOL Resistor
-    if (topo.fields.length > 0) {
+    if (topo.fields.length > 0 && lesson.sceneType !== 'pbl') {
       var fStrip = M.buildStrip(topo.fields, 1, I18n ? I18n.t('stripField') : 'FIELD');
       fStrip.group.position.set(1.18, 0.05, 0.35);
       benchGroup.add(fStrip.group);
@@ -408,7 +420,8 @@
 
     // 5. Right Dedicated Field Hardware Model
     var field = M.buildFieldDevice(lesson, state, sim);
-    field.group.position.set(2.55, 0, -0.08);
+    field.group.position.set(lesson.sceneType === 'pbl' ? 1.86 : 2.55, 0, -0.08);
+    rawScrews = rawScrews.concat(field.screws);
     benchGroup.add(field.group);
     animRefs = field.anim || { spinners: [], blinkers: [], lerps: [], pulses: [] };
 
@@ -426,6 +439,9 @@
       wp.setFromMatrixPosition(item.mesh.matrixWorld);
       screwMap[item.key] = wp;
       screwMeshes[item.key] = item.mesh;
+    });
+    (field.cableEntries || []).forEach(function (entry) {
+      cableEntries[entry.key] = entry.mesh.getWorldPosition(new THREE.Vector3());
     });
     highlightSelectedScrew();
 
@@ -446,10 +462,10 @@
         var k1 = M.parseEndpoint(p.from).key;
         var k2 = M.parseEndpoint(p.to).key;
         var col = CABLE_COLORS[p.code] || 0x38bdf8;
-        var wireOn = state.idnetOn !== false;
+        if (lesson.sceneType === 'pbl' && p.code === 'L' && !state.idnetOn) col = 0x64748b;
         if (p.code === 'F' && 'lampWireOn' in state && !state.lampWireOn) col = 0x64748b;
         if (p.code === 'B' && 'auxCoPowerOn' in state && !state.auxCoPowerOn) col = 0x64748b;
-        addCable3D(screwMap[k1], screwMap[k2], col, energized && col !== 0x64748b, idx);
+        addCable3D(cableEntries[k1] || screwMap[k1], cableEntries[k2] || screwMap[k2], col, energized && col !== 0x64748b, idx);
       });
     } else {
       // Interactive Terminal-to-Terminal Wiring Mode: draw ONLY user customWires
@@ -461,7 +477,7 @@
         var r = resById[w.id];
         var col = (r && !r.valid) ? 0xef4444 : (r && r.wrongCable ? 0xeab308 : (CABLE_COLORS[w.code] || 0xf59e0b));
         var flow = !!(r && r.valid && sim.sysState !== 'TROUBLE');
-        addCable3D(screwMap[w.from], screwMap[w.to], col, flow, idx);
+        addCable3D(cableEntries[w.from] || screwMap[w.from], cableEntries[w.to] || screwMap[w.to], col, flow, idx);
       });
     }
 
@@ -470,6 +486,9 @@
       { label: (lesson.modules && lesson.modules[0]) || 'Terminal Block', pos: new THREE.Vector3(-0.12, 2.05, 0.2) },
       { label: lesson.cableCode ? ('Line ' + lesson.cableCode + (lesson.eolValue ? ' · EOL ' + (lesson.eolValue >= 1000 ? (lesson.eolValue / 1000) + 'kΩ' : lesson.eolValue + 'Ω') : '')) : 'Field Device', pos: new THREE.Vector3(2.55, 2.25, -0.08) }
     ];
+    if (lesson.sceneType === 'pbl') {
+      calloutAnchors.splice(1, 2, { label: 'PBL', pos: new THREE.Vector3(1.86, 1.62, -0.08) });
+    }
   }
 
   function autoWireLesson(lesson) {
@@ -576,8 +595,8 @@
     renderScene: renderScene,
     rotateLeft: function () { camYaw -= 0.35; updateCamera(); },
     rotateRight: function () { camYaw += 0.35; updateCamera(); },
-    zoomIn: function () { camDist = Math.max(4.0, camDist - 0.7); updateCamera(); },
-    zoomOut: function () { camDist = Math.min(13.0, camDist + 0.7); updateCamera(); },
+    zoomIn: function () { camDist = Math.max(1.2, camDist / 1.18); updateCamera(); },
+    zoomOut: function () { camDist = Math.min(16, camDist * 1.18); updateCamera(); },
     resetView: function () { camYaw = 0.36; camPitch = 0.44; camDist = 7.8; updateCamera(); },
     toggleLabels: function () { labelsVisible = !labelsVisible; return labelsVisible; },
     setWireMode: function (v) { wireMode = !!v; selectedTerminal = null; highlightSelectedScrew(); },

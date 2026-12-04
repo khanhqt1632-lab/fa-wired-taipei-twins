@@ -88,9 +88,9 @@
       }
 
       if (matchedIdx >= 0) {
-        matchedReq[matchedIdx] = w;
         var expectedCode = reqs[matchedIdx].code || lesson.cableCode || 'L';
         var wrongCable = w.code !== expectedCode;
+        matchedReq[matchedIdx] = { wrongCable: wrongCable };
         earnedPoints += wrongCable ? 0.85 : 1.0;
         wireResults.push({ id: w.id, from: w.from, to: w.to, code: w.code, valid: true, wrongCable: wrongCable, expectedCode: expectedCode });
         if (wrongCable) {
@@ -162,9 +162,9 @@
     reqs.forEach(function (r, idx) {
       var isMatched = !!matchedReq[idx];
       var pairStr = r.from + ' ' + r.to;
-      if (pairStr.indexOf('IDNet') >= 0 && !isMatched) idnetMissing = true;
+      if (pairStr.indexOf('IDNet') >= 0 && (!isMatched || (lesson.sceneType === 'pbl' && matchedReq[idx].wrongCable))) idnetMissing = true;
       if ((pairStr.indexOf('EPS:') >= 0 || pairStr.indexOf('DB:AC_') >= 0) && !isMatched) powerMissing = true;
-      if (pairStr.indexOf('LAMP:L+') >= 0 && isMatched) lampConnected = true;
+      if (isMatched && (pairStr.indexOf('LAMP:L+') >= 0 || (lesson.sceneType === 'pbl' && r.id === 'fa' && !matchedReq[idx].wrongCable))) lampConnected = true;
       if (pairStr.indexOf('CO:') >= 0 && isMatched) coPowerConnected = true;
       if (pairStr.indexOf('HORN:+') >= 0 && isMatched) hornNoConnected = true;
       if (pairStr.indexOf('EM:PE') >= 0 && isMatched) peConnected = true;
@@ -225,15 +225,17 @@
     var matchedCount = Object.keys(matchedReq).length;
     var rawScore = totalChecks > 0 ? ((earnedPoints - wrongCount * 0.25) / totalChecks) * 100 : 100;
     var score = Math.max(0, Math.min(100, Math.round(rawScore)));
-    var allPerfect = matchedCount === reqs.length && wrongCount === 0 && eolOk && (lesson.eolValue > 0 || eolNum === 0);
+    var allComplete = matchedCount === reqs.length && wrongCount === 0 && eolOk;
+    if (lesson.sceneType === 'pbl') allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
+    var allPerfect = allComplete && (lesson.eolValue > 0 || eolNum === 0);
 
     if (allPerfect) {
       diagnostics.unshift({
         cls: 'ok',
         text: L(
-          '✅ Đấu nối chính xác 100% theo bản vẽ chuẩn TT-2506068! Hãy thử tác động các nút điều khiển để kiểm tra liên động.',
-          '✅ 100% 符合 TT-2506068 標準圖說！現在可操作控制開關測試實際連動。',
-          '✅ 100% verified against TT-2506068! Toggle lesson controls to test live operation.'
+          '✅ Đấu nối chính xác 100% theo bản vẽ tham chiếu! Hãy thử tác động các nút điều khiển để kiểm tra liên động.',
+          '✅ 100% 符合 參考圖說！現在可操作控制開關測試實際連動。',
+          '✅ 100% verified against the reference drawing! Toggle lesson controls to test live operation.'
         )
       });
     }
@@ -259,7 +261,7 @@
       wireEol: eolNum,
       eolOk: eolOk,
       hasNcNoSwap: hasNcNoSwap,
-      allComplete: matchedCount === reqs.length && wrongCount === 0 && eolOk,
+      allComplete: allComplete,
       wireResults: wireResults,
       diagnostics: diagnostics,
       overrides: overrides
@@ -295,32 +297,26 @@
     var loadActive = false;
 
     switch (lesson.sceneType) {
-      case 'combo_box':
-        if (s.lampWireOn && s.power24On) { dcMa += 18; loadActive = true; }
+      case 'pbl': {
+        loadActive = !!(s.lampWireOn && s.power24On);
+        dcMa = loadActive ? 12 : 0;
+        idnetMa = s.idnetOn ? 2 : 0;
         if (!s.idnetOn) {
           sysState = 'TROUBLE'; bannerClass = 'trouble';
-          bannerText = L('Mất truyền thông IDNet (Line L) về 4090-9001!', '4090-9001 失去 IDNet (L線) 通訊訊號！', 'IDNet (Line L) communication lost to 4090-9001!');
-        } else if (s.eolFault === 'open') {
-          sysState = 'TROUBLE'; bannerClass = 'trouble';
-          bannerText = L('TROUBLE: Hở mạch điện trở 6.8kΩ (đứt dây từ 4090-9001 ra nút P)!', 'TROUBLE：6.8kΩ 終端電阻開路 (4090-9001 至手動發信機 P 斷線)！', 'TROUBLE: 6.8kΩ EOL open circuit (wire break between 4090-9001 and MCP P)!');
-        } else if (s.eolFault === 'short' || s.mcpTriggered) {
-          sysState = 'ALARM'; bannerClass = 'alarm'; idnetMa += 2.2;
-          bannerText = s.mcpTriggered
-            ? L('FIRE ALARM: Nút ấn khẩn cấp (P) đã nhấn -> 4090-9001 báo cháy!', 'FIRE ALARM：手動發信機 (P) 已按下 -> 4090-9001 觸發火警！', 'FIRE ALARM: Manual Call Point (P) pressed -> 4090-9001 reports fire!')
-            : L('Cảnh báo ngắn mạch / tác động trên ngõ vào 3-4!', '輸入端子 3-4 短路觸發警報！', 'Short-circuit activation across supervised input 3-4!');
+          bannerText = L('Mất đường truyền IDNet tới PBL.', 'PBL 的 IDNet 通訊中斷。', 'IDNet communication to the PBL is lost.');
+        } else if (s.mcpTriggered) {
+          sysState = 'ALARM'; bannerClass = 'alarm';
+          bannerText = L('4099-9004 gửi tín hiệu báo cháy qua IDNet.', '4099-9004 經 IDNet 回報火警。', '4099-9004 reports fire over IDNet.');
         } else {
-          bannerText = (s.lampWireOn
-            ? L('Đèn vị trí CM-FL1 đang sáng (24VDC) · ', 'CM-FL1 標示燈常亮中 (24VDC) · ', 'CM-FL1 position lamp lit (24VDC) · ')
-            : L('Đèn vị trí chưa cấp dây (L) · ', '標示燈尚未接通 24V (L) · ', 'Position lamp unpowered (L) · ')
-          ) + L('Giám sát 6.8kΩ bình thường (≈3.5 mA).', '6.8kΩ 監視電流正常 (≈3.5 mA)。', '6.8kΩ supervision normal (~3.5 mA).');
+          bannerText = L('Đường truyền IDNet tới PBL bình thường.', 'PBL 的 IDNet 通訊正常。', 'IDNet communication to the PBL is normal.');
         }
         parts = [
-          { name: '4100ES Host Panel', detail: s.idnetOn ? 'Polling IDNet 35V' : L('Mất bus L', '失去 L 線訊號', 'IDNet L lost'), status: s.idnetOn ? 'LIVE' : 'OFF', cls: s.idnetOn ? 'live' : 'off' },
-          { name: '4090-9001 (IM)', detail: s.eolFault === 'open' ? 'OPEN FAULT' : (s.mcpTriggered ? 'ALARM (IN+)' : 'EOL 6.8kΩ OK'), status: s.mcpTriggered ? 'ALARM' : (s.eolFault === 'open' ? 'TROUBLE' : 'OK'), cls: s.mcpTriggered ? 'alarm' : (s.eolFault === 'open' ? 'live' : 'ok') },
-          { name: L('Đèn vị trí CM-FL1 (L)', '標示燈 CM-FL1 (L)', 'Position Lamp CM-FL1 (L)'), detail: (s.lampWireOn && s.power24On) ? L('Sáng đỏ (24VDC · 18mA)', '紅燈常亮 (24VDC · 18mA)', 'Glowing red (24VDC · 18mA)') : L('Tắt', '未點亮', 'Off'), status: (s.lampWireOn && s.power24On) ? 'LIVE' : 'OFF', cls: (s.lampWireOn && s.power24On) ? 'live' : 'off' },
-          { name: L('Điện thoại PCCC (O)', '消防電話插孔 (O)', 'Fire Phone Jack (O)'), detail: s.phonePlugged ? L('Đang đàm thoại T/TC', 'T/TC 通話連線中', 'Handset active T/TC') : L('Chờ', '待機中', 'Standby'), status: s.phonePlugged ? 'LIVE' : 'OK', cls: s.phonePlugged ? 'live' : 'ok' }
+          { name: '4099-9004', detail: 'IDNet', status: sysState, cls: bannerClass },
+          { name: 'CM-FL1', detail: '24 VDC · 12 mA', status: loadActive ? 'LIVE' : 'OFF', cls: loadActive ? 'live' : 'off' },
+          { name: L('Ổ điện thoại PCCC', '消防電話插孔', 'Firefighter phone jack'), detail: s.phonePlugged ? L('Đã cắm', '已插入', 'Connected') : L('Chờ', '待機', 'Standby'), status: s.phonePlugged ? 'LIVE' : 'OK', cls: s.phonePlugged ? 'live' : 'ok' }
         ];
         break;
+      }
 
       case 'smoke_co':
         if (s.auxCoPowerOn && s.power24On && s.headFitted) dcMa += 12;

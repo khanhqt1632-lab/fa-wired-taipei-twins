@@ -4,8 +4,44 @@
 
   function L(vi, zh, en) { var lang = (root.FAWired.I18n && root.FAWired.I18n.lang) || 'vi'; return lang === 'zh' ? zh : (lang === 'en' ? en : vi); }
 
+  function renderPbl(container, lesson, state, sim) {
+    var ys = [54, 80, 120, 146];
+    var routes = lesson.terminalPairs.map(function (pair, index) {
+      var y = ys[index];
+      var isSignal = pair.code === 'L';
+      var live = isSignal ? state.idnetOn : sim.loadActive;
+      var color = live ? (isSignal ? '#fb923c' : '#facc15') : '#64748b';
+      var label = ['LA+/LA−', 'LB+/LB−', 'F+/F− (1)', 'F+/F− (2)'][index];
+      var end = index === 3 ? 305 : 326;
+      return '<text x="138" y="' + (y - 4) + '" text-anchor="end" fill="#cbd5e1" font-size="9">' + label + '</text>' +
+        '<path d="M 84 ' + y + ' H 157 M 231 ' + y + ' H ' + end + '" fill="none" stroke="' + color + '" stroke-width="2.4"/>' +
+        '<circle cx="157" cy="' + y + '" r="3" fill="' + color + '"/><circle cx="231" cy="' + y + '" r="3" fill="' + color + '"/>';
+    }).join('');
+    container.innerHTML = [
+      '<svg class="hiw-schematic" viewBox="0 0 460 233" role="img" aria-label="PBL / IDNet / 24 VDC" xmlns="http://www.w3.org/2000/svg">',
+      '<rect x="7" y="18" width="77" height="154" rx="7" fill="#16223a" stroke="#64748b"/>',
+      '<text x="45" y="38" fill="#f1f5f9" font-size="11" text-anchor="middle">4100ES</text>',
+      '<text x="45" y="101" fill="#94a3b8" font-size="10" text-anchor="middle">FACP</text>',
+      '<rect x="148" y="7" width="305" height="188" rx="8" fill="#0f172a" stroke="#64748b"/>',
+      '<text x="432" y="28" fill="#f8fafc" font-size="12" text-anchor="end">PBL</text>',
+      '<rect x="157" y="22" width="74" height="148" rx="5" fill="#1e293b" stroke="#475569"/>',
+      '<text x="194" y="39" fill="#f8fafc" font-size="9" text-anchor="middle">DOMINO · 12</text>',
+      routes,
+      '<rect x="326" y="41" width="113" height="52" rx="5" fill="#16223a" stroke="#fb923c"/>',
+      '<text x="382" y="62" fill="#f8fafc" font-size="11" text-anchor="middle">4099-9004</text>',
+      '<text x="382" y="78" fill="#fdba74" font-size="9" text-anchor="middle">' + sim.sysState + ' · IDNet</text>',
+      '<rect x="326" y="105" width="113" height="30" rx="5" fill="#16223a" stroke="' + (sim.loadActive ? '#facc15' : '#475569') + '"/>',
+      '<text x="382" y="124" fill="#f8fafc" font-size="10" text-anchor="middle">CM-FL1 · 24 VDC</text>',
+      '<text x="313" y="149" fill="#cbd5e1" font-size="9">F+/F− (2)</text>',
+      '<text x="432" y="178" fill="#cbd5e1" font-size="10" text-anchor="end">' + L('Ổ điện thoại PCCC', '消防電話插孔', 'Firefighter phone jack') + '</text>',
+      '<text x="230" y="220" text-anchor="middle" fill="#94a3b8" font-size="10">' + L('Mỗi nét biểu diễn một cặp hai lõi (+/−)', '每條線代表一對芯線 (+/−)', 'Each line represents one two-core pair (+/−)') + '</text>',
+      '</svg>'
+    ].join('');
+  }
+
   function render(container, lesson, state, sim) {
     if (!container) return;
+    if (lesson.sceneType === 'pbl') return renderPbl(container, lesson, state, sim);
     var active = sim.loadActive || sim.relayEnergized || sim.sysState === 'ALARM';
     var flowCls = active ? 'hiw-wire-flow' : '';
     var idnetColor = state.idnetOn !== false ? '#f97316' : '#475569';

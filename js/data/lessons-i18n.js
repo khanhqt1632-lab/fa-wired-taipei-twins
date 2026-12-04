@@ -5,45 +5,16 @@
   root.FAWired.LESSON_I18N = {
     'light-a-lamp': {
       specs: {
-        zh: [
-          '模組：Simplex 4090-9001 (IM) · 1 個 IDNet 位址 · 0.8 mA 待機電流',
-          '端子腳位：1 (+IDNET)、2 (-IDNET)、3 (IN-)、4 (IN+) · 終端電阻 6.8 kΩ 1/2W',
-          '綜合盤 P-O-L：標示燈 CM-FL1 (1.6mm×2C HR)、消防電話 T/TC (1.2mm×2C HR)'
-        ],
-        en: [
-          'Module: Simplex 4090-9001 (IM) · 1 IDNet address · 0.8 mA standby',
-          'Terminals: 1 (+IDNET), 2 (-IDNET), 3 (IN-), 4 (IN+) · 6.8 kΩ 1/2W EOL',
-          'P-O-L Box: CM-FL1 Position Lamp (1.6mm×2C HR), Fire Phone T/TC (1.2mm×2C HR)'
-        ]
+        zh: ['1.6 mm 鋼板埋入式箱體：550 × 250 × 120 mm，面板：580 × 280 mm。', '450 × 170 mm 底板、三個模組位置及 12 位端子排。', 'Simplex 4099-9004 單動手動發信機、CM-FL1 24 VDC / 12 mA 標示燈及消防電話插孔。'],
+        en: ['Recessed 1.6 mm steel enclosure: 550 × 250 × 120 mm body and 580 × 280 mm faceplate.', '450 × 170 mm mounting plate, three module positions and a 12-position terminal strip.', 'Simplex 4099-9004 single-action pull station, CM-FL1 24 VDC / 12 mA lamp and firefighter phone jack.']
       },
       sequence: {
-        zh: [
-          '接通 24VDC 電源 (F線) 使 CM-FL1 位置標示燈常亮紅光，便於辨識消防箱位置。',
-          '平時正常狀態下，4090-9001 透過 6.8kΩ 終端電阻偵測監視電流 (約 3.5 mA @ 24V)。',
-          '按下手動發信機 P (NO 接點閉合) 時迴路導通，電流急升，4100ES 主機立即發出火警警報 (FIRE ALARM)。'
-        ],
-        en: [
-          'Applying 24VDC (Line F) keeps the CM-FL1 position lamp lit continuously to mark the fire box.',
-          'In normal standby, 4090-9001 monitors ~3.5 mA supervisory current through the 6.8kΩ EOL resistor.',
-          'Pressing Manual Call Point P closes its NO contact, shorting the supervised loop so 4100ES triggers FIRE ALARM.'
-        ]
+        zh: ['LA 與 LB 經端子排轉接，依圖保留各線對極性。', 'F+/F− 供電給 CM-FL1。拉下 4099-9004 後，火警經 IDNet 回報。', '斷開 IDNet 以觀察故障狀態。'],
+        en: ['Route LA and LB through the terminal strip, retaining each pair’s polarity.', 'F+/F− supplies the CM-FL1 lamp. Pull the 4099-9004 to report an alarm over IDNet.', 'Disconnect IDNet to observe trouble.']
       },
       notes: {
-        zh: [
-          '6.8kΩ 終端電阻必須安裝於現場 P-O-L 綜合盤末端接點，嚴禁直接裝在火警總機或模組箱內。',
-          '標示燈 L 與電話線 O 均由獨立耐熱線直接拉回 4100ES 總機。'
-        ],
-        en: [
-          'Install the 6.8kΩ EOL resistor physically inside the P-O-L box at the end of the line, never at the panel.',
-          'Position lamp L and firefighter phone jack O run on dedicated HR pairs directly back to 4100ES.'
-        ]
-      },
-      options: {
-        eolFault: {
-          normal: { zh: '正常 (6.8 kΩ)', en: 'Normal (6.8 kΩ)' },
-          open: { zh: '斷線 (開路故障)', en: 'Open Circuit (Broken Wire)' },
-          short: { zh: '短路 (線路誤觸)', en: 'Short Circuit' }
-        }
+        zh: ['每條線代表一對芯線。LA、LB 與兩對 F 依 DWG 分開顯示。', '電話插孔獨立操作。型錄僅顯示底板模組位置。'],
+        en: ['Each line represents a two-core pair. LA, LB and both F pairs appear separately as in the DWG.', 'The phone jack is operated separately. The catalogue shows module positions on the mounting plate.']
       }
     },
 

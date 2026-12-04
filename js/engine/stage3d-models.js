@@ -253,6 +253,7 @@
    * ------------------------------------------------------------------ */
   function buildFieldDevice(lesson, state, sim) {
     var g = new THREE.Group();
+    var screws = [], cableEntries = [];
     var anim = { spinners: [], blinkers: [], lerps: [], pulses: [] };
     var active = !!(sim.loadActive || sim.sysState === 'ALARM');
     var s = state;
@@ -264,34 +265,116 @@
     }
 
     switch (lesson.sceneType) {
-      case 'combo_box': {
-        var bx = box(1.2, 1.7, 0.4, 0xb91c1c, 0x450a0a);
-        bx.position.y = 0.85; g.add(bx);
-        var lampOn = !!(s.lampWireOn && s.power24On);
-        var dome = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 14, 0, Math.PI * 2, 0, Math.PI / 2),
-          std(lampOn ? 0xff4500 : 0x7f1d1d, { emissive: lampOn ? 0xff3300 : 0, ei: lampOn ? 1.6 : 0 }));
-        dome.rotation.x = Math.PI / 2;
-        dome.position.set(0, 1.42, 0.2);
-        dome.userData = { clickAction: 'toggle:lampWireOn' };
-        g.add(dome);
-        if (lampOn) { var pl = new THREE.PointLight(0xff4500, 1.4, 3.5); pl.position.set(0, 1.45, 0.6); g.add(pl); }
-        var mcpFrame = box(0.46, 0.46, 0.06, 0xf8fafc); mcpFrame.position.set(-0.25, 0.85, 0.22); g.add(mcpFrame);
-        var mcp = cyl(0.12, 0.12, 0.08, 18, s.mcpTriggered ? 0xf59e0b : 0xdc2626);
-        mcp.rotation.x = Math.PI / 2;
-        mcp.position.set(-0.25, 0.85, s.mcpTriggered ? 0.24 : 0.28);
-        mcp.userData = { clickAction: 'toggle:mcpTriggered' };
-        g.add(mcp);
-        var jack = cyl(0.07, 0.07, 0.12, 14, s.phonePlugged ? 0x22c55e : 0x94a3b8, { metal: 0.7 });
-        jack.rotation.x = Math.PI / 2; jack.position.set(0.3, 0.85, 0.24);
-        jack.userData = { clickAction: 'toggle:phonePlugged' };
-        g.add(jack);
-        var bell = cyl(0.2, 0.2, 0.08, 22, 0xdc2626, { metal: 0.5 });
-        bell.rotation.x = Math.PI / 2; bell.position.set(0, 0.35, 0.22); g.add(bell);
-        ['P', 'O', 'L'].forEach(function (t, i) {
-          var lb = label(t, { h: 0.1 });
-          lb.position.set([-0.25, 0.3, 0.32][i], [1.15, 1.08, 1.68][i], 0.3);
-          g.add(lb);
+      case 'pbl': {
+        // Catalogue p. 3-56, 1 scene unit = 250 mm.
+        var centerY = 0.88;
+        var shell = 0xb0b7bf;
+        var edge = 0x475569;
+        function part(parent, w, h, d, color, x, y, z) {
+          var mesh = box(w, h, d, color, edge, { metal: 0.35 });
+          mesh.position.set(x, y, z);
+          parent.add(mesh);
+          return mesh;
+        }
+        part(g, 2.2, 1, 0.018, shell, 0, centerY, -0.24);
+        [-1, 1].forEach(function (side) {
+          part(g, 0.018, 1, 0.48, shell, side * 1.09, centerY, 0);
+          part(g, 2.2, 0.018, 0.48, shell, 0, centerY + side * 0.49, 0);
         });
+        part(g, 1.8, 0.68, 0.026, 0xd2d9df, 0, centerY, -0.13);
+        [-0.63, -0.25, 0.13].forEach(function (x) {
+          part(g, 0.26, 0.32, 0.13, 0x27323f, x, centerY, -0.05);
+          part(g, 0.21, 0.08, 0.032, 0x53697e, x, centerY - 0.12, 0.027);
+        });
+        part(g, 0.46, 0.45, 0.1, 0x24292f, 0.61, centerY, -0.06);
+        var pins = ['LA±', 'LB±', 'F± (1)', 'F± (2)'];
+        for (var n = 0; n < 12; n++) {
+          var px = 0.465 + n % 3 * 0.145;
+          var py = centerY + 0.165 - Math.floor(n / 3) * 0.11;
+          var key = n % 3 === 1 ? 'DOMINO:' + pins[Math.floor(n / 3)] : null;
+          var terminal = screw(key, true);
+          terminal.scale.setScalar(key ? 0.83 : 0.60);
+          terminal.position.set(px, py, 0.025);
+          g.add(terminal);
+          if (key) {
+            screws.push({ key: key, mesh: terminal });
+            var collar = cyl(0.037, 0.037, 0.04, 16, 0x263544);
+            collar.rotation.z = Math.PI / 2;
+            collar.position.set(-1.10, py, 0.045);
+            g.add(collar);
+            cableEntries.push({ key: key, mesh: collar });
+            if (s.coverOpen) {
+              var tag = label(pins[Math.floor(n / 3)], { h: 0.054, fontSize: 24 });
+              tag.position.set(0.89, py, 0.077);
+              g.add(tag);
+            }
+          }
+        }
+        var internal = label(L('Tấm đế · 3 vị trí module · Domino 12 chân', '底板 · 3 個模組位置 · 12 位端子排', 'Mounting plate · 3 module positions · 12-position strip'), { h: 0.07 });
+        internal.position.set(0, centerY + 0.37, 0.17);
+        if (s.coverOpen) g.add(internal);
+
+        var hinge = new THREE.Group();
+        hinge.position.set(-1.16, centerY, 0.24);
+        hinge.rotation.y = s.coverOpen ? -1.92 : 0;
+        g.add(hinge);
+        var cover = part(hinge, 2.32, 1.12, 0.035, 0xd1d6da, 1.16, 0, 0);
+        cover.userData.clickAction = 'toggle:coverOpen';
+        part(hinge, 1.96, 0.77, 0.021, 0xbfc6cd, 1.16, 0, 0.022);
+        var latch = part(hinge, 0.075, 0.31, 0.035, 0x364353, 0.29, 0, 0.062);
+        latch.userData.clickAction = 'toggle:coverOpen';
+        part(hinge, 0.035, 0.22, 0.032, 0xcbd5e1, 0.29, 0, 0.084).userData.clickAction = 'toggle:coverOpen';
+
+        var lampBase = cyl(0.184, 0.184, 0.065, 32, 0x7f1d1d);
+        lampBase.rotation.x = Math.PI / 2;
+        lampBase.position.set(0.69, 0.035, 0.07);
+        hinge.add(lampBase);
+        var lens = new THREE.Mesh(new THREE.SphereGeometry(0.166, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+          std(sim.loadActive ? 0xff3824 : 0x9c1818, { emissive: sim.loadActive ? 0xff260a : 0, ei: sim.loadActive ? 1.5 : 0 }));
+        lens.rotation.x = Math.PI / 2;
+        lens.position.set(0.69, 0.035, 0.096);
+        lens.userData.clickAction = 'toggle:lampWireOn';
+        hinge.add(lens);
+
+        var jack = cyl(0.06, 0.06, 0.05, 24, 0x9ca3af, { metal: 0.75 });
+        jack.rotation.x = Math.PI / 2;
+        jack.position.set(1.18, 0.035, 0.065);
+        jack.userData.clickAction = 'toggle:phonePlugged';
+        hinge.add(jack);
+        var socket = cyl(0.033, 0.033, s.phonePlugged ? 0.13 : 0.018, 20, s.phonePlugged ? 0x256056 : 0x111827);
+        socket.rotation.x = Math.PI / 2;
+        socket.position.set(1.18, 0.035, s.phonePlugged ? 0.12 : 0.087);
+        socket.userData.clickAction = 'toggle:phonePlugged';
+        hinge.add(socket);
+
+        var station = new THREE.Group();
+        station.position.set(1.71, 0.025, 0.042);
+        station.userData.clickAction = 'toggle:mcpTriggered';
+        hinge.add(station);
+        part(station, 0.38, 0.508, 0.10, 0xb91524, 0, 0, 0.04);
+        part(station, 0.30, 0.28, 0.025, 0x631824, 0, -0.016, 0.10);
+        var keyway = cyl(0.037, 0.037, 0.019, 16, 0xbfc6cd, { metal: 0.65 });
+        keyway.rotation.x = Math.PI / 2;
+        keyway.position.set(0, 0.177, 0.103);
+        station.add(keyway);
+        part(station, 0.014, 0.038, 0.014, 0x202631, 0, 0.177, 0.117);
+        var handle = new THREE.Group();
+        handle.position.set(0, s.mcpTriggered ? -0.092 : 0.03, s.mcpTriggered ? 0.154 : 0.122);
+        handle.rotation.x = s.mcpTriggered ? -0.55 : 0;
+        part(handle, 0.265, 0.061, 0.029, 0xfff7eb, 0, 0, 0);
+        part(handle, 0.052, 0.14, 0.028, 0xfff7eb, 0, -0.066, 0);
+        station.add(handle);
+        if (!s.coverOpen) {
+          [
+            ['CM-FL1', 0.69, -0.24],
+            [L('Điện thoại', '消防電話', 'Phone jack'), 1.18, -0.24],
+            ['4099-9004', 1.71, -0.32]
+          ].forEach(function (entry) {
+            var tag = label(entry[0], { h: 0.058 });
+            tag.position.set(entry[1], entry[2], 0.08);
+            hinge.add(tag);
+          });
+        }
         break;
       }
 
@@ -712,7 +795,7 @@
         var ind = glowLamp(0xef4444, active, 0.1); ind.position.set(0, 1.1, 0.32); g.add(ind);
       }
     }
-    return { group: g, anim: anim };
+    return { group: g, anim: anim, screws: screws, cableEntries: cableEntries };
   }
 
   root.FAWired.StageModels = {
