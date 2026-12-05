@@ -104,6 +104,29 @@
     };
   }
 
+  root.FAWired.isDetectorWireVisible = function (state, wire) {
+    if (state.traceWire) return state.traceWire === wire.id;
+    var group = state.detectorTrace;
+    return !group || group === 'all' || group === wire.branch || group === 'mm' && wire.branch === 'p';
+  };
+
+  root.FAWired.formatDetectorTerminal = function (lesson, endpoint) {
+    var parts = endpoint.split(':');
+    var device = parts[0], pin = parts[1].replace('IDNet ', '');
+    var config = lesson.detector;
+    var names = {
+      FACP: 'FACP', DOM: 'DOMINO', MM: 'MM', EOL: 'EOL',
+      ADDR1: config.head, ADDR2: config.heat ? 'COA' : '4098-9794',
+      DET1: config.conventional + ' ①', DET2: config.conventional + ' ②'
+    };
+    if (device === 'ADDR1' || device === 'ADDR2' && !config.heat) {
+      pin = pin.replace('IDNet', 'COMM').replace(/^Z([+-])$/, '$1V');
+    }
+    if (device === 'ADDR2' && config.heat) pin = pin.replace('IDNet', 'L');
+    if (device === 'EOL') pin = pin === 'A' ? 'L2' : 'C2';
+    return names[device] + ' ' + pin;
+  };
+
   function renderDetector(container, lesson, state, sim, wiringCheck) {
     var d = lesson.detector;
     var active = sim.detectorState.branches;
@@ -155,8 +178,10 @@
       var end = isReturn ? to.slice(2) : to.slice(0, 2);
       var route = 'M ' + start.join(' ') + points(wire, start, end) + ' L ' + end.join(' ');
       var insulation = root.FAWired.getCableInsulation(wire);
+      var selected = root.FAWired.isDetectorWireVisible(state, wire);
+      var opacity = !selected ? 0.15 : state.traceWire ? 1 : active[wire.branch] ? 1 : 0.45;
       return '<path data-branch="' + wire.branch + '" d="' + route + '" stroke="' + insulation.color +
-        '" opacity="' + (active[wire.branch] ? 1 : 0.45) + '" stroke-width="2" fill="none"><title>' + wire.from + ' → ' + wire.to + '</title></path>';
+        '" opacity="' + opacity + '" stroke-width="' + (state.traceWire && selected ? 3.8 : 2) + '" fill="none"><title>' + root.FAWired.formatDetectorTerminal(lesson, wire.from) + ' → ' + root.FAWired.formatDetectorTerminal(lesson, wire.to) + '</title></path>';
     }
     function text(x, y, value, size, center) {
       return '<text x="' + x + '" y="' + y + '" font-size="' + (size || 12) + '"' + (center ? ' text-anchor="middle"' : '') + '>' + value + '</text>';

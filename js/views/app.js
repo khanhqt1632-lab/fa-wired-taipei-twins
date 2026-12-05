@@ -34,7 +34,7 @@
 
   function selectLesson(slug, pushUrl) {
     currentLesson = getLessonBySlug(slug);
-    state = Object.assign({ facpOpen: false }, currentLesson.defaults);
+    state = Object.assign({ facpOpen: false, detectorTrace: 'bus', traceWire: '' }, currentLesson.defaults);
     wireMode = false;
     wireEol = 0;
     selectedCableCode = currentLesson.cableCode || 'L';
@@ -263,9 +263,60 @@
     bindControls(bar);
   }
 
+  function renderDetectorTrace() {
+    var panel = document.getElementById('detector-trace');
+    panel.hidden = !currentLesson.detector || wireMode;
+    if (panel.hidden) return;
+    var groups = [
+      { id: 'bus', label: { vi: 'L · Vòng địa chỉ', zh: 'L · 定址迴路', en: 'L · Addressable loop' }, path: 'FACP LA → DOMINO → ' + currentLesson.detector.head + ' → ' + (currentLesson.detector.heat ? 'COA' : '4098-9794') + ' → DOMINO → FACP LB' },
+      { id: 'mm', label: { vi: 'P/L · Vào MM', zh: 'P/L · 至 MM', en: 'P/L · MM inputs' }, path: 'FACP P+/P− → DOMINO → MM 1/2 · DOMINO LB+/LB− → MM 3/4' },
+      { id: 'z', label: { vi: 'Z · Nguồn phụ', zh: 'Z · 輔助電源', en: 'Z · Auxiliary supply' }, path: 'FACP Z+/Z− → DOMINO → ' + (currentLesson.detector.heat ? 'COA' : '4098-9794 (+V/−V)') },
+      { id: 'zone', label: { vi: 'L1 · Đầu thường', zh: 'L1 · 傳統探測器', en: 'L1 · Conventional detectors' }, path: 'MM 7/8 → ' + currentLesson.detector.conventional + ' ① → ' + currentLesson.detector.conventional + ' ② → EOL 3.3 kΩ' },
+      { id: 'all', label: { vi: 'Tất cả', zh: '全部', en: 'All wires' }, path: '' }
+    ];
+    var group = groups.find(function (item) { return item.id === state.detectorTrace; });
+    var visible = currentLesson.terminalPairs.filter(function (wire) {
+      return group.id === wire.branch || group.id === 'mm' && wire.branch === 'p' || group.id === 'all';
+    });
+    var chips = groups.map(function (item) {
+      return '<button type="button" data-route="' + item.id + '" aria-pressed="' + (item === group) + '">' + I18n.pick(item.label) + '</button>';
+    }).join('');
+    var all = I18n.pick({ vi: 'Các dây của tuyến', zh: '顯示選定迴路', en: 'All leads in this view' });
+    var choose = I18n.pick({ vi: 'Xem một dây', zh: '查看單一芯線', en: 'Trace one conductor' });
+    panel.innerHTML = '<div class="hiw-trace-groups" role="group" aria-label="' + choose + '">' + chips + '</div>' +
+      (group.path ? '<div class="hiw-trace-path">' + group.path + '</div>' : '') +
+      '<label class="hiw-trace-lead">' + choose + '<select id="detector-trace-wire" class="hiw-select-sm"><option value="">' + all + '</option></select></label>';
+    var selector = panel.querySelector('select');
+    visible.forEach(function (wire) {
+      var option = new Option(root.FAWired.formatDetectorTerminal(currentLesson, wire.from) + ' → ' +
+        root.FAWired.formatDetectorTerminal(currentLesson, wire.to), wire.id);
+      selector.add(option);
+    });
+    selector.value = state.traceWire;
+    selector.onchange = function () {
+      state.traceWire = selector.value;
+      renderAll();
+      panel.querySelector('select').focus();
+    };
+    panel.querySelectorAll('button[data-route]').forEach(function (button) {
+      button.onclick = function () {
+        var id = button.dataset.route;
+        state.detectorTrace = id;
+        state.traceWire = '';
+        renderAll();
+        panel.querySelector('[data-route="' + id + '"]').focus();
+      };
+    });
+  }
+
   function renderAll() {
     var wiringCheck = wireMode ? Sim.validateWiring(currentLesson, Stage3D.getCustomWires(), wireEol) : null;
     var effectiveState = Object.assign({ showDetectorTerminals: wireMode }, state);
+    if (wireMode) {
+      effectiveState.detectorTrace = 'all';
+      effectiveState.traceWire = '';
+    }
+    renderDetectorTrace();
     if (wiringCheck && wiringCheck.overrides) {
       Object.assign(effectiveState, wiringCheck.overrides);
     }

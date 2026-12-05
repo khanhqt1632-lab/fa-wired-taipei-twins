@@ -1003,3 +1003,35 @@ html:not(.dark) .hiw-schematic-wrap { background: #f8fafc; }
 html:not(.dark) .hiw-diag-item.err { color: #dc2626; }
 
 .hiw-cable-note { display: block; margin-top: 3px; color: var(--text-secondary); }
+
+.hiw-detector-trace {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 16;
+  display: grid;
+  gap: 5px;
+  max-width: calc(100% - 20px);
+  padding: 8px;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+}
+.hiw-detector-trace[hidden] { display: none; }
+.hiw-detector-trace:not([hidden]) + .hiw-pbl-detail-tools { top: auto; bottom: 63px; }
+.hiw-trace-groups { display: flex; flex-wrap: wrap; gap: 4px; }
+.hiw-trace-groups button {
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 5px;
+  padding: 4px 7px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+}
+.hiw-trace-groups button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.hiw-trace-path { font-size: 10px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.hiw-trace-lead { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 11px; }
+.hiw-trace-lead select { min-width: 0; max-width: 100%; }

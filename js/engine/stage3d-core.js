@@ -393,7 +393,7 @@
       if (paired && settings.points) settings.points = settings.points.map(function (point) { return point.clone().add(shift); });
       var mesh = addCable3D(start.clone().add(shift), end.clone().add(shift), Number('0x' + style.color.slice(1)),
         flow && pole === 0, index, settings);
-      if (mesh && connection.branch) mesh.userData.branch = connection.branch;
+      if (mesh && connection.branch && !options.internal) mesh.userData.branch = connection.branch;
     }
   }
 
@@ -651,7 +651,9 @@
         var points = [pin, new THREE.Vector3(pin.x, pin.y - 0.09, pin.z + 0.065),
           new THREE.Vector3(entry.x - 0.13, entry.y, pin.z + 0.065), entry];
         var pair = lesson.terminalPairs.find(function (wire) { return wire.from === ep.key || wire.to === ep.key; });
-        if (pair) drawInsulatedCable(pin, entry, pair, false, i, { points: points, radius: 0.012 });
+        if (pair && (!lesson.detector || root.FAWired.isDetectorWireVisible(state, pair))) {
+          drawInsulatedCable(pin, entry, pair, false, i, { points: points, radius: 0.012, internal: true });
+        }
       });
     }
     field.internalWires.forEach(function (wire, i) {
@@ -683,6 +685,7 @@
         });
       }
       allGuided.forEach(function (p, idx) {
+        if (lesson.detector && !root.FAWired.isDetectorWireVisible(state, p)) return;
         var k1 = M.parseEndpoint(p.from).key;
         var k2 = M.parseEndpoint(p.to).key;
         var direction = isPbl ? p.direction : 0;
@@ -692,7 +695,7 @@
         if (p.code === 'B' && 'auxCoPowerOn' in state) flow = flow && state.auxCoPowerOn;
         var start = endpoint(k1, k2), end = endpoint(k2, k1);
         var points = lesson.detector ? detectorRoute(start, end, p, idx) : null;
-        drawInsulatedCable(start, end, p, flow, idx, { direction: direction, radius: lesson.detector ? 0.0105 : isPbl ? 0.016 : 0.03,
+        drawInsulatedCable(start, end, p, flow, idx, { direction: direction, radius: lesson.detector ? (state.traceWire ? 0.021 : 0.013) : isPbl ? 0.016 : 0.03,
           compact: !!lesson.detector, points: points, orthogonal: !!points });
       });
     } else {
@@ -731,7 +734,18 @@
       { label: (lesson.modules && lesson.modules[0]) || 'Terminal Block', pos: new THREE.Vector3(-0.12, 2.05, 0.2) },
       { label: lesson.cableCode ? ('Line ' + lesson.cableCode + (lesson.eolValue ? ' · EOL ' + (lesson.eolValue >= 1000 ? (lesson.eolValue / 1000) + 'kΩ' : lesson.eolValue + 'Ω') : '')) : 'Field Device', pos: new THREE.Vector3(2.55, 2.25, -0.08) }
     ];
-    if (lesson.detector) calloutAnchors.splice(1, 2);
+    if (lesson.detector) {
+      calloutAnchors.splice(1, 2);
+      var trace = lesson.terminalPairs.find(function (pair) { return pair.id === state.traceWire; });
+      if (trace) {
+        var from = endpoint(trace.from, trace.to), to = endpoint(trace.to, trace.from);
+        calloutAnchors = [];
+        if (from && to) {
+          calloutAnchors.push({ label: '① ' + root.FAWired.formatDetectorTerminal(lesson, trace.from), pos: from });
+          calloutAnchors.push({ label: '② ' + root.FAWired.formatDetectorTerminal(lesson, trace.to), pos: to, offset: 47 });
+        }
+      }
+    }
     if (isPbl) {
       calloutAnchors.splice(1, 2, { label: 'PBL', pos: new THREE.Vector3(1.86, 1.62, -0.08) });
     }
@@ -781,7 +795,7 @@
       if (v.z > 1) continue;
       var sx = (v.x * 0.5 + 0.5) * w;
       var sy = (-v.y * 0.5 + 0.5) * h;
-      var ly = Math.max(30, sy - 30);
+      var ly = Math.max(30, Math.min(h - 35, sy + (a.offset || -30)));
       svgHtml += '<line x1="' + sx + '" y1="' + sy + '" x2="' + sx + '" y2="' + ly + '" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3 3"/>';
       svgHtml += '<circle cx="' + sx + '" cy="' + sy + '" r="4" fill="#f59e0b"/>';
       pillsHtml += '<div class="hiw-callout-pill" style="left:' + sx + 'px;top:' + ly + 'px">' + a.label + '</div>';
