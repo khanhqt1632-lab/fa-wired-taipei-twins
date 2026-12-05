@@ -332,11 +332,11 @@
         var primaryReady = s.idnetOn && s.headFitted;
         var zoneReady = s.idnetOn && s.mmConnected && s.power24On && s.eolFault === 'normal';
         var primaryAlarm = primaryReady && s.detectorTest === 'address';
-        var accessoryAlarm = s.idnetOn && (!lesson.detector.heat || s.zOn) && s.detectorTest === 'accessory';
-        var zoneAlarm = zoneReady && s.detectorTest === 'zone';
+        var accessoryAlarm = s.idnetOn && s.detectorExploded !== 'ADDR2' && (!lesson.detector.heat || s.zOn) && s.detectorTest === 'accessory';
+        var zoneAlarm = zoneReady && !/^DET/.test(s.detectorExploded || '') && s.detectorTest === 'zone';
         var alarm = primaryAlarm || accessoryAlarm || zoneAlarm;
         var sounder = !lesson.detector.heat && s.idnetOn && s.zOn && alarm;
-        var normal = primaryReady && zoneReady && s.zOn;
+        var normal = primaryReady && zoneReady && s.zOn && s.detectorExploded !== 'ADDR2';
         detectorState = { primaryAlarm: primaryAlarm, accessoryAlarm: accessoryAlarm, zoneAlarm: zoneAlarm, sounder: sounder,
           branches: { bus: s.idnetOn, mm: s.idnetOn && s.mmConnected, p: s.power24On, z: s.zOn, zone: zoneReady } };
         idnetMa = s.idnetOn ? (s.headFitted ? 0.8 : 0.4) : 0;

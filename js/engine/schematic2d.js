@@ -171,6 +171,8 @@
     var terminals = Object.keys(positions).map(function (key) {
       var xy = positions[key];
       var pin = key.split(':')[1].replace(/^IDNet /, '').replace('IDNet', 'L');
+      if (key.indexOf('ADDR1:IDNet') === 0 || (!d.heat && key.indexOf('ADDR2:IDNet') === 0)) pin = key.endsWith('+') ? 'COMM+' : 'COMM−';
+      if (!d.heat && key.indexOf('ADDR2:Z') === 0) pin = key.endsWith('+') ? '+V' : '−V';
       var side = xy[0] === 86 ? -12 : xy[0] >= 398 ? 5 : 6;
       if (key.indexOf('EOL:') === 0) return dot(xy[0], xy[1]);
       return dot(xy[0], xy[1]) + (xy.length === 4 ? dot(xy[2], xy[3]) : '') +
@@ -187,7 +189,7 @@
       '<rect width="565" height="595" rx="8" fill="#0f172a"/>',
       '<g font-family="system-ui,sans-serif" fill="#e2e8f0">',
       node(7, 120, 79, 211, '4100ES', 'FACP'),
-      node(126, 120, 74, 211, 'DOMINO', 'L · Z · P'),
+      node(126, 120, 74, 211, 'DOMINO', 'GD40-25A-12P'),
       node(257, 21, 85, 96, d.head, d.heat ? '4098-9792E' : '4098-9792', sim.detectorState.primaryAlarm),
       node(398, 21, 122, 109, d.heat ? 'COA' : '4098-9794', d.heat ? 'L + Z' : '4098-9714', sim.detectorState.accessoryAlarm || sim.detectorState.sounder),
       node(253, 252, 76, 140, '4090-9101', 'MM', sim.detectorState.zoneAlarm),

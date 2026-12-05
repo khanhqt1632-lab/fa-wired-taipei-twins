@@ -113,13 +113,13 @@
       id: '4090-9101', model: '4090-9101 (MM)', brand: 'Simplex', category: 'module',
       name: { vi: 'Module chuyển đổi vùng đầu báo thường (Monitor ZAM)', zh: '傳統模組 / 訊號轉換模組 4090-9101 (MM)', en: 'Class B Monitor Zone Adapter Module (ZAM)' },
       specs: {
-        vi: 'Cần nguồn ngoài 24VDC (P-Line, 16mA supv / 72mA alarm) + IDNet · Quản lý tối đa 20 đầu báo thường',
-        zh: '需外接 24VDC (P線, 待機 16mA / 警報 72mA) + IDNet · 每迴路最多接 20 顆傳統探測器',
-        en: 'Requires external 24VDC (P-Line, 16mA supv / 72mA alarm) + IDNet · Up to 20 two-wire detectors'
+        vi: 'Class B · 105 × 105 × 35 mm · vỏ nhựa đen, tấm gá thép mạ kẽm · 18,9–32 VDC · 16 mA giám sát / 72 mA báo động tối đa @ 24 VDC · một địa chỉ IDNet/MAPNET II',
+        zh: 'Class B · 105 × 105 × 35 mm · 黑色塑殼與鍍鋅鋼板 · 18.9–32 VDC · 24 VDC 時監視 16 mA / 警報 72 mA 最大 · 1 個 IDNet/MAPNET II 位址',
+        en: 'Class B · 105 × 105 × 35 mm · black thermoplastic and galvanized mounting plate · 18.9–32 VDC · 16 mA supervisory / 72 mA alarm max at 24 VDC · one IDNet/MAPNET II address'
       },
       pinout: '1: +24V | 2: 0V | 3: +IDNET | 4: -IDNET | 5,6: Zone Pwr | 7: IDC+ (L1) | 8: IDC- (C1/C2)',
       eol: { vi: '3.3 kΩ 1W (4081-9002) tại đầu báo cuối tuyến', zh: '3.3 kΩ 1W (4081-9002) 裝於末端探測器', en: '3.3 kΩ 1W (4081-9002) at last detector' },
-      source: '5. SIMPLEX-Datasheet / 4090-0003.pdf',
+      source: '5. SIMPLEX-Datasheet / 4090-9106.pdf · S4090-0003-4 (4090-9101 Class B / 4090-9106 Class A)',
       lessonSlug: 'zam-conventional'
     },
     {
@@ -234,7 +234,7 @@
         en: 'IDNet 24–40VDC (400µA typ) · 7 sensitivity levels (0.2%–3.7%/ft) · Ø124×54 mm · Frost White'
       },
       pinout: {
-        vi: 'Đế 4098-9792: +COM (IDNet+), -COM (IDNet-) · Không cần nguồn phụ 24V',
+        vi: 'Đế 4098-9792: +COMM (IDNet+), −COMM (IDNet−) · Không cần nguồn phụ 24V',
         zh: '底座 4098-9792：+COM (IDNet+)、-COM (IDNet-) · 無需外接 24V 電源',
         en: '4098-9792 Base: +COM (IDNet+), -COM (IDNet-) · No external 24V needed'
       },

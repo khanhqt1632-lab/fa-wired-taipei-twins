@@ -120,6 +120,7 @@
   /* Addressable module with every screw position 1..8 per datasheet */
   function buildModule(dev, type, sim) {
     var def = PIN_DEFS[type] || PIN_DEFS.IO;
+    if (type === 'MM') return buildZoneModule(dev, def, sim);
     var g = new THREE.Group();
     var screws = [];
     var small = def.count === 4;
@@ -159,6 +160,45 @@
   }
 
   /* Vertical terminal strip with labelled screws (source side / field side) */
+  function buildZoneModule(dev, definition, sim) {
+    var group = new THREE.Group();
+    group.name = '4090-9101 MM';
+    var screws = [];
+    mountedBox(group, [0.86, 0.86, 0.036], [0, 0, 0], 0xa9b2bb, 0x556171, { metal: 0.65 });
+    [-1, 1].forEach(function (side) {
+      mountedBox(group, [0.82, 0.125, 0.032], [0, side * 0.37, 0.022], 0xb2bdc6, 0x64748b, { metal: 0.65 });
+      [-1, 1].forEach(function (end) {
+        var slot = cyl(0.037, 0.037, 0.006, 18, 0x475569);
+        slot.rotation.x = Math.PI / 2;
+        slot.position.set(end * 0.31, side * 0.37, 0.044);
+        group.add(slot);
+      });
+    });
+    mountedBox(group, [0.57, 0.60, 0.25], [0, 0, 0.14], 0x15191f, 0x384251);
+    mountedBox(group, [0.22, 0.255, 0.012], [0, -0.082, 0.271], 0xbfc8cd, 0x2c3640);
+    var statusLed = sphere(0.021, sim.sysState === 'ALARM' ? 0xff3232 : 0x8a2525, sim.sysState === 'ALARM');
+    statusLed.position.set(0, 0.178, 0.277);
+    group.add(statusLed);
+    for (var pin = 1; pin <= 8; pin++) {
+      var x = pin <= 4 ? -0.235 : 0.235;
+      var y = 0.208 - ((pin - 1) % 4) * 0.136;
+      mountedBox(group, [0.114, 0.111, 0.049], [x, y, 0.269], 0x323946, 0x111820);
+      var key = dev + ':' + pin;
+      var terminal = screw(key, true);
+      terminal.scale.setScalar(0.64);
+      terminal.position.set(x, y, 0.302);
+      group.add(terminal);
+      screws.push({ key: key, mesh: terminal });
+      var pinLabel = label(pin + ' ' + definition.pins[pin], { h: 0.045, fontSize: 24 });
+      pinLabel.position.set(x + (x < 0 ? -0.11 : 0.11), y, 0.333);
+      group.add(pinLabel);
+    }
+    var title = label('4090-9101 · MM Class B', { h: 0.058 });
+    title.position.set(0, -0.40, 0.29);
+    group.add(title);
+    return { group: group, screws: screws, height: 0.86 };
+  }
+
   function buildStrip(endpoints, side, titleText) {
     var g = new THREE.Group();
     var screws = [];
@@ -195,6 +235,106 @@
     mesh.position.set(position[0], position[1], position[2]);
     parent.add(mesh);
     return mesh;
+  }
+
+  function buildDomino(poleDefs, lifted) {
+    var domino = root.FAWired.PBL_DOMINO;
+    var mm = 1 / 250;
+    var block = new THREE.Group();
+    block.name = domino.model;
+    function part(parent, w, h, d, color, x, y, z) {
+      return mountedBox(parent, [w, h, d], [x, y, z], color, 0x475569);
+    }
+    var blockWidth = domino.width * mm;
+    var blockLength = domino.length * mm;
+    var step = domino.pitch * mm;
+    // GD40-25A-12P, catalogue 3-37: open-sided bays on both sides of the center web.
+    var resin = 0x181d22;
+    var baseThickness = 4 * mm;
+    var bodyHeight = domino.height * mm;
+    var mountingHole = 5 * mm;
+    var bayLength = domino.poles * step;
+    var endLength = (blockLength - bayLength) / 2;
+    var centerWidth = 4 * mm;
+    var floor = -bodyHeight / 2;
+    var top = bodyHeight / 2;
+    var clampHeight = floor + baseThickness + 0.012;
+    var screwTop = clampHeight + 0.016;
+
+    part(block, blockWidth, bayLength, baseThickness, resin, 0, 0, floor + baseThickness / 2);
+    part(block, centerWidth, bayLength, bodyHeight - baseThickness, resin, 0, 0, baseThickness / 2);
+    [-1, 1].forEach(function (end) {
+      var endY = end * (bayLength + endLength) / 2;
+      var holeY = end * domino.mounting * mm / 2;
+      var endShape = new THREE.Shape();
+      endShape.moveTo(-blockWidth / 2, endY - endLength / 2);
+      endShape.lineTo(blockWidth / 2, endY - endLength / 2);
+      endShape.lineTo(blockWidth / 2, endY + endLength / 2);
+      endShape.lineTo(-blockWidth / 2, endY + endLength / 2);
+      endShape.closePath();
+      var hole = new THREE.Path();
+      hole.absarc(0, holeY, mountingHole / 2, 0, Math.PI * 2, true);
+      endShape.holes.push(hole);
+      var boss = new THREE.Mesh(new THREE.ExtrudeGeometry(endShape, {
+        depth: bodyHeight, bevelEnabled: false, curveSegments: 14
+      }), std(resin));
+      boss.position.z = floor;
+      block.add(boss);
+      [-1, 1].forEach(function (side) {
+        part(block, 0.024, 0.012, 0.003, 0x0b0e12, side * 0.037, endY, top + 0.0015);
+      });
+    });
+    for (var divider = 1; divider < domino.poles; divider++) {
+      var dividerY = bayLength / 2 - divider * step;
+      part(block, blockWidth - 0.004, 2 * mm, bodyHeight - baseThickness, resin, 0, dividerY, baseThickness / 2);
+    }
+
+    var clearGuard = new THREE.Group();
+    clearGuard.name = 'domino-clear-cover';
+    clearGuard.position.set(lifted ? 0.23 : 0, 0, top + 0.003);
+    block.add(clearGuard);
+    var clearWidth = blockWidth + 0.005;
+    var clearLength = blockLength - 0.004;
+    function coverPanel(size, offset, opacity) {
+      var panel = mountedBox(clearGuard, size, offset, 0xe0f2ff, false, { opacity: opacity, rough: 0.18 });
+      panel.material.depthWrite = false;
+      panel.raycast = function () {};
+    }
+    coverPanel([clearWidth, clearLength, 0.006], [0, 0, 0.006], 0.12);
+    [-1, 1].forEach(function (side) {
+      coverPanel([0.005, clearLength, 0.015], [side * clearWidth / 2, 0, 0], 0.42);
+      coverPanel([clearWidth, 0.005, 0.015], [0, side * clearLength / 2, 0], 0.42);
+      coverPanel([0.029, 0.022, 0.011], [0, side * 0.302, 0.003], 0.38);
+    });
+
+    var poles = [];
+    for (var row = 0; row < domino.poles; row++) {
+      var py = ((domino.poles - 1) / 2 - row) * step;
+      var pin = poleDefs[row];
+      var terminalKey = pin ? pin.key : null;
+      var contacts = [];
+      [-1, 1].forEach(function (side) {
+        var terminalX = side * 0.035;
+        part(block, blockWidth / 2 - centerWidth / 2 - 0.002, 0.031, 0.009,
+          0xb8954f, terminalX, py, clampHeight - 0.007);
+        var terminal = cyl(0.016, 0.016, 0.010, 20, 0xc7a45a, { metal: 0.65, rough: 0.35 });
+        terminal.rotation.x = Math.PI / 2;
+        terminal.name = 'domino-screw';
+        terminal.userData.terminalKey = terminalKey;
+        terminal.position.set(terminalX, py, screwTop - 0.005);
+        block.add(terminal);
+        part(block, 0.020, 0.003, 0.001, 0x4b4030, terminalX, py, screwTop);
+        part(block, 0.003, 0.020, 0.001, 0x4b4030, terminalX, py, screwTop + 0.0003);
+        contacts.push(terminal);
+      });
+      poles.push(contacts);
+      if (pin && pin.label) {
+        var pinTag = label(pin.label, { h: 0.032, fontSize: 23 });
+        pinTag.position.set(0.11, py, top + 0.008);
+        block.add(pinTag);
+      }
+    }
+    return { group: block, poles: poles, width: blockWidth, pitch: step, top: top, clampHeight: clampHeight, cover: clearGuard };
   }
 
   function build4100ES(sim, open, endpoints) {
@@ -257,27 +397,28 @@
     });
 
     (endpoints || []).forEach(function (ep, index) {
-      var isSignal = ep.key.indexOf('IDNet') >= 0;
-      var x = isSignal ? 0.03 : 0.35;
-      var y = 2.00 - (index % 2) * 0.20;
-      m(group, [0.25, 0.16, 0.10], [x, y, 0.064], isSignal ? 0x17604d : 0x374454, edge);
-      var pin = screw(ep.key, true);
-      pin.position.set(x - 0.045, y - 0.025, 0.125);
-      pin.scale.setScalar(0.72);
-      group.add(pin);
-      screws.push({ key: ep.key, mesh: pin });
-      var second = screw(ep.key, true);
-      second.position.set(x + 0.045, y - 0.025, 0.125);
-      second.scale.setScalar(0.72);
-      group.add(second);
+      var isSignal = /IDNet/i.test(ep.key);
+      var columns = endpoints.length > 6 ? 3 : 2;
+      var x = columns === 3 ? -0.32 + (index % 3) * 0.32 : -0.02 + (index % 2) * 0.36;
+      var y = 2.0 - Math.floor(index / columns) * 0.20;
+      var pinText = ep.key.split(':')[1];
+      var paired = pinText.indexOf('±') >= 0;
+      m(group, [0.25, 0.15, 0.10], [x, y, 0.064], isSignal ? 0x17604d : 0x374454, edge);
+      [-1, 1].slice(paired ? 0 : 1).forEach(function (side) {
+        var pin = screw(ep.key, true);
+        pin.position.set(x + (paired ? side * 0.045 : 0), y - 0.025, 0.125);
+        pin.scale.setScalar(0.66);
+        group.add(pin);
+        if (!paired || side === -1) screws.push({ key: ep.key, mesh: pin });
+      });
       if (open) {
-        var tag = label(ep.key.split(':')[1], { h: 0.071, fontSize: 28 });
-        tag.position.set(x, y + 0.060, 0.19);
+        var tag = label(pinText.replace('IDNet ', ''), { h: 0.055, fontSize: 27 });
+        tag.position.set(x, y + 0.054, 0.19);
         group.add(tag);
       }
-      var gland = cyl(0.043, 0.043, 0.025, 20, 0x18222d);
+      var gland = cyl(0.037, 0.037, 0.025, 20, 0x18222d);
       gland.rotation.z = Math.PI / 2;
-      gland.position.set(0.59, 1.49 - index * 0.19, -0.04);
+      gland.position.set(0.59, 1.77 - index * (endpoints.length > 8 ? 0.11 : 0.15), -0.04);
       group.add(gland);
       cableEntries.push({ key: ep.key, mesh: gland });
     });
@@ -331,7 +472,7 @@
    * ------------------------------------------------------------------ */
   function buildFieldDevice(lesson, state, sim) {
     var g = new THREE.Group();
-    var screws = [], cableEntries = [], internalWires = [], details = {};
+    var screws = [], cableEntries = [], internalWires = [], details = {}, terminalSides = {};
     var anim = { spinners: [], blinkers: [], lerps: [], pulses: [] };
     var active = !!(sim.loadActive || sim.sysState === 'ALARM');
     var s = state;
@@ -362,102 +503,20 @@
         part(g, 1.8, 0.68, 0.026, 0xd2d9df, 0, centerY, -0.13);
         var domino = root.FAWired.PBL_DOMINO;
         var routes = lesson.terminalPairs;
-        var mm = 1 / 250;
         var dominoX = 0.55;
-        var block = new THREE.Group();
-        block.name = domino.model;
+        var builtDomino = buildDomino(routes.flatMap(function (route) {
+          return route.contacts.map(function (pin) { return { key: route.to, label: s.coverOpen ? pin : '' }; });
+        }), s.coverOpen && s.dominoLidLifted);
+        var block = builtDomino.group;
         block.position.set(dominoX, centerY, -0.082);
         g.add(block);
-        var blockWidth = domino.width * mm;
-        var blockLength = domino.length * mm;
-        var step = domino.pitch * mm;
-        // GD40-25A-12P, catalogue 3-37: open-sided bays on both sides of the center web.
-        var resin = 0x181d22;
-        var baseThickness = 4 * mm;
-        var bodyHeight = domino.height * mm;
-        var mountingHole = 5 * mm;
-        var bayLength = domino.poles * step;
-        var endLength = (blockLength - bayLength) / 2;
-        var centerWidth = 4 * mm;
-        var floor = -bodyHeight / 2;
-        var top = bodyHeight / 2;
-        var clampHeight = floor + baseThickness + 0.012;
-        var screwTop = clampHeight + 0.016;
-
-        part(block, blockWidth, bayLength, baseThickness, resin, 0, 0, floor + baseThickness / 2);
-        part(block, centerWidth, bayLength, bodyHeight - baseThickness, resin, 0, 0, baseThickness / 2);
-        [-1, 1].forEach(function (end) {
-          var endY = end * (bayLength + endLength) / 2;
-          var holeY = end * domino.mounting * mm / 2;
-          var endShape = new THREE.Shape();
-          endShape.moveTo(-blockWidth / 2, endY - endLength / 2);
-          endShape.lineTo(blockWidth / 2, endY - endLength / 2);
-          endShape.lineTo(blockWidth / 2, endY + endLength / 2);
-          endShape.lineTo(-blockWidth / 2, endY + endLength / 2);
-          endShape.closePath();
-          var hole = new THREE.Path();
-          hole.absarc(0, holeY, mountingHole / 2, 0, Math.PI * 2, true);
-          endShape.holes.push(hole);
-          var boss = new THREE.Mesh(new THREE.ExtrudeGeometry(endShape, {
-            depth: bodyHeight, bevelEnabled: false, curveSegments: 14
-          }), std(resin));
-          boss.position.z = floor;
-          block.add(boss);
-          [-1, 1].forEach(function (side) {
-            part(block, 0.024, 0.012, 0.003, 0x0b0e12, side * 0.037, endY, top + 0.0015);
-          });
-        });
-        for (var divider = 1; divider < domino.poles; divider++) {
-          var dividerY = bayLength / 2 - divider * step;
-          part(block, blockWidth - 0.004, 2 * mm, bodyHeight - baseThickness, resin, 0, dividerY, baseThickness / 2);
-        }
-
-        var clearGuard = new THREE.Group();
-        clearGuard.name = 'domino-clear-cover';
-        clearGuard.position.set(s.coverOpen && s.dominoLidLifted ? 0.23 : 0, 0, top + 0.003);
-        block.add(clearGuard);
-        var clearWidth = blockWidth + 0.005;
-        var clearLength = blockLength - 0.004;
-        function coverPanel(size, offset, opacity) {
-          var panel = mountedBox(clearGuard, size, offset, 0xe0f2ff, false, { opacity: opacity, rough: 0.18 });
-          panel.material.depthWrite = false;
-          panel.raycast = function () {};
-        }
-        coverPanel([clearWidth, clearLength, 0.006], [0, 0, 0.006], 0.12);
-        [-1, 1].forEach(function (side) {
-          coverPanel([0.005, clearLength, 0.015], [side * clearWidth / 2, 0, 0], 0.42);
-          coverPanel([clearWidth, 0.005, 0.015], [0, side * clearLength / 2, 0], 0.42);
-          coverPanel([0.029, 0.022, 0.011], [0, side * 0.302, 0.003], 0.38);
-        });
-
         var dominoContacts = [];
-        var poles = [];
-        for (var row = 0; row < domino.poles; row++) {
-          var py = ((domino.poles - 1) / 2 - row) * step;
-          var route = routes[Math.floor(row / 2)];
-          var terminalKey = route ? route.to : null;
-          var contacts = [];
-          [-1, 1].forEach(function (side) {
-            var terminalX = side * 0.035;
-            part(block, blockWidth / 2 - centerWidth / 2 - 0.002, 0.031, 0.009,
-              0xb8954f, terminalX, py, clampHeight - 0.007);
-            var terminal = cyl(0.016, 0.016, 0.010, 20, 0xc7a45a, { metal: 0.65, rough: 0.35 });
-            terminal.rotation.x = Math.PI / 2;
-            terminal.name = 'domino-screw';
-            terminal.userData.terminalKey = terminalKey;
-            terminal.position.set(terminalX, py, screwTop - 0.005);
-            block.add(terminal);
-            part(block, 0.020, 0.003, 0.001, 0x4b4030, terminalX, py, screwTop);
-            part(block, 0.003, 0.020, 0.001, 0x4b4030, terminalX, py, screwTop + 0.0003);
-            contacts.push(terminal);
-          });
-          poles.push(contacts);
-          if (s.coverOpen && route) {
-            var pinTag = label(route.contacts[row % 2], { h: 0.032, fontSize: 23 });
-            pinTag.position.set(0.11, py, top + 0.008);
-            block.add(pinTag);
-          }
-        }
+        var poles = builtDomino.poles;
+        var blockWidth = builtDomino.width;
+        var step = builtDomino.pitch;
+        var top = builtDomino.top;
+        var clampHeight = builtDomino.clampHeight;
+        var clearGuard = builtDomino.cover;
         routes.forEach(function (route, index) {
           var pair = poles.slice(index * 2, index * 2 + 2);
           dominoContacts.push(pair.map(function (pole) { return pole[1]; }));
@@ -614,81 +673,137 @@
           tip.position.set(x, y + 0.083, z + 0.032);
           parent.add(tip);
         }
-        var domino = new THREE.Group();
-        domino.position.set(-1.34, 0.02, 0.16);
+        var built = buildDomino(dominoPins.map(function (pin) { return { key: 'DOM:' + pin, label: pin }; }), true);
+        var domino = built.group;
+        domino.position.set(-1.32, 1.10, 0.16);
+        domino.scale.setScalar(1.48);
         g.add(domino);
-        mountedBox(domino, [0.22, 1.82, 0.16], [0, 0.91, 0], 0x1b2028, 0x475569);
+        domino.userData.inspect = 'domino';
+        var bracket = mountedBox(g, [0.22, 1.18, 0.085], [-1.32, 0.58, 0.05], 0x364154, 0x697689);
+        bracket.userData.inspect = 'domino';
         dominoPins.forEach(function (pin, i) {
-          addPin(domino, 'DOM:' + pin, 0, 1.62 - i * 0.198, 0.12, pin);
+          var key = 'DOM:' + pin;
+          screws.push({ key: key, mesh: built.poles[i][0] });
+          terminalSides[key] = built.poles[i][1];
         });
-        var dominoLabel = label('DOMINO · LA/LB · Z/P', { h: 0.07 });
-        dominoLabel.position.set(0, 1.96, 0.12);
-        domino.add(dominoLabel);
+        var dominoLabel = label(root.FAWired.PBL_DOMINO.model, { h: 0.063 });
+        dominoLabel.position.set(-1.32, 1.70, 0.32);
+        g.add(dominoLabel);
+        details.domino = { part: domino, anchor: built.cover, name: root.FAWired.PBL_DOMINO.model };
 
         function detector(configured) {
           var item = new THREE.Group();
           item.position.set(configured.x, configured.y, -0.08);
           g.add(item);
+          var special = configured.id === 'ADDR2';
+          var sounder = special && !config.heat;
+          var coAssembly = special && config.heat;
+          var removed = (s.detectorExploded || '') === configured.id || !configured.fitted;
+          var showPins = removed || s.showDetectorTerminals;
           var r = configured.addressed ? 0.47 : 0.39;
-          var specialBase = configured.id === 'ADDR2';
-          var baseRadius = specialBase && !config.heat ? r * (164 / 124) : r;
-          function disk(top, bottom, depth, center, color, segments) {
-            var mesh = cyl(top, bottom, depth, segments || 40, color);
+          var baseRadius = sounder ? r * 164 / 124 : r;
+          var base = new THREE.Group();
+          base.name = 'detector-base-' + configured.id;
+          item.add(base);
+          var head = new THREE.Group();
+          head.name = 'detector-head-' + configured.id;
+          head.userData.clickAction = 'detector-base:' + configured.id;
+          if (removed) {
+            head.position.set(configured.id.endsWith('2') ? -0.96 : 0.96, 0.10, 0.36);
+            head.rotation.y = configured.id.endsWith('2') ? -0.32 : 0.32;
+          }
+          head.visible = !s.showDetectorTerminals || removed;
+          item.add(head);
+          function disk(parent, top, bottom, depth, center, color) {
+            var mesh = cyl(top, bottom, depth, 40, color);
             mesh.rotation.x = Math.PI / 2;
             mesh.position.z = center;
-            item.add(mesh);
+            parent.add(mesh);
             return mesh;
           }
-          disk(baseRadius, baseRadius, 0.13, 0, 0xe5e8eb);
-          disk(baseRadius * 0.94, baseRadius * 0.97, 0.06, 0.075, 0xcbd3db);
-          if (specialBase && !config.heat) {
-            for (var i = 0; i < 8; i++) {
-              mountedBox(item, [0.056, 0.017, 0.012], [-0.20 + i * 0.057, 0.49, 0.11], 0x536072, false);
-            }
-          }
-          if (specialBase && config.heat) {
-            mountedBox(item, [0.23, 0.17, 0.067], [0.26, 0.30, 0.15], 0xd7dce0, 0x64748b);
-            for (var i = 0; i < 4; i++) {
-              mountedBox(item, [0.13, 0.009, 0.012], [0.26, 0.266 + i * 0.025, 0.187], 0x465360, false);
-            }
-          }
-          if (configured.fitted) {
-            var smoke = !config.heat;
-            var shell = disk(smoke ? r * 0.77 : r * 0.84, r * 0.89, 0.12, 0.15, 0xf6f6ed);
-            shell.userData.clickAction = 'detector:' + configured.test;
-            if (smoke) disk(r * 0.76, r * 0.76, 0.037, 0.205, 0x27313a);
-            var cap = disk(r * (smoke ? 0.68 : configured.addressed ? 0.39 : 0.84), r * (smoke ? 0.71 : configured.addressed ? 0.55 : 0.87),
-              0.083, 0.24, 0xf5f5eb);
-            cap.userData.clickAction = 'detector:' + configured.test;
-            if ((config.heat && configured.addressed) || smoke) {
-              for (var i = 0; i < 12; i++) {
-                var angle = i * Math.PI / 6;
-                var grille = mountedBox(item, [0.024, 0.084, 0.038], [Math.cos(angle) * r * (smoke ? 0.72 : 0.38),
-                  Math.sin(angle) * r * (smoke ? 0.72 : 0.38), smoke ? 0.218 : 0.262], 0xdfe3e5, false);
-                grille.rotation.z = angle - Math.PI / 2;
-              }
-            }
-            var led = sphere(0.035, configured.alarm ? 0xff2929 : 0x84212a, configured.alarm);
-            led.position.set(0, 0.11, 0.286);
-            item.add(led);
-          } else {
-            var dip = mountedBox(item, [0.27, 0.12, 0.042], [0, 0.09, 0.13], 0x245842, false);
-            dip.userData.clickAction = 'toggle:headFitted';
-            for (var i = 0; i < 8; i++) {
-              mountedBox(item, [0.014, 0.03, 0.014], [-0.10 + i * 0.027, 0.09, 0.157], 0xf5f1d8, false);
-            }
-          }
-          var title = label(configured.title, { h: 0.066 });
-          title.position.set(0, baseRadius + 0.13, 0.17);
-          item.add(title);
-          var terminalY = -baseRadius - 0.13;
-          mountedBox(item, [configured.pins.length * 0.245, 0.18, 0.095],
-            [0, terminalY + 0.025, 0.12], 0x303947, 0x526273);
-          mountedBox(item, [0.17, 0.21, 0.065], [0, terminalY + 0.125, 0.018], 0xd0d7de, false);
-          configured.pins.forEach(function (pin, i) {
-            var x = (i - (configured.pins.length - 1) / 2) * 0.245;
-            addPin(item, configured.id + ':' + pin, x, terminalY, 0.19, pin.replace('IDNet', 'L'));
+          disk(base, baseRadius, baseRadius, 0.105, 0, 0xdedfd8);
+          disk(base, baseRadius * 0.92, baseRadius * 0.98, 0.035, 0.059, 0xd0d6d9);
+          var rim = new THREE.Mesh(new THREE.TorusGeometry(baseRadius * 0.93, 0.018, 8, 48), std(0xe5e8e4));
+          rim.position.z = 0.082;
+          base.add(rim);
+          var opening = disk(base, 0.11, 0.11, 0.006, 0.081, 0x465360);
+          opening.position.y = 0.075;
+          [-1, 1].forEach(function (side) {
+            mountedBox(base, [0.13, 0.024, 0.007], [side * r * 0.68, 0.011, 0.086], 0x56616d, false);
+            var lockTab = mountedBox(base, [0.092, 0.040, 0.025], [side * r * 0.73, side * 0.13, 0.093], 0xaeb8bc, false);
+            lockTab.rotation.z = side * 0.45;
           });
+          if (configured.addressed && !coAssembly) {
+            var dip = mountedBox(base, [0.245, 0.084, 0.037], [0, r * 0.58, 0.083], 0x245842, false);
+            dip.userData.clickAction = 'detector-base:' + configured.id;
+            for (var i = 0; i < 8; i++) {
+              mountedBox(base, [0.014, 0.029, 0.013], [-0.093 + i * 0.0265, r * 0.58, 0.105], 0xf5f1d8, false);
+            }
+          }
+          if (sounder) {
+            for (var i = 0; i < 8; i++) {
+              mountedBox(base, [0.049, 0.016, 0.016], [-0.18 + i * 0.051, 0.49, 0.079], 0x536072, false);
+            }
+          }
+
+          var smoke = !config.heat;
+          var faceRadius = smoke ? r * 0.76 : r * 0.83;
+          disk(head, faceRadius, r * 0.89, 0.13, 0.15, 0xf4f4ed);
+          if (smoke) disk(head, r * 0.73, r * 0.73, 0.042, 0.21, 0x25313a);
+          disk(head, smoke ? r * 0.67 : configured.addressed ? r * 0.40 : r * 0.84,
+            smoke ? r * 0.71 : configured.addressed ? r * 0.56 : r * 0.88, 0.077, 0.244, 0xf5f5eb);
+          if (smoke || configured.addressed) {
+            for (var i = 0; i < 12; i++) {
+              var angle = i * Math.PI / 6;
+              var grille = mountedBox(head, [0.024, 0.084, 0.039], [Math.cos(angle) * r * (smoke ? 0.71 : 0.38),
+                Math.sin(angle) * r * (smoke ? 0.71 : 0.38), smoke ? 0.218 : 0.267], 0xdfe3e5, false);
+              grille.rotation.z = angle - Math.PI / 2;
+            }
+          }
+          var led = sphere(0.031, configured.alarm ? 0xff2929 : 0x84212a, configured.alarm);
+          led.position.set(0, 0.11, 0.286);
+          head.add(led);
+          if (coAssembly) {
+            mountedBox(head, [0.20, 0.15, 0.064], [0.23, 0.22, 0.20], 0xd7dce0, 0x64748b);
+            for (var i = 0; i < 4; i++) {
+              mountedBox(head, [0.11, 0.009, 0.012], [0.23, 0.19 + i * 0.020, 0.238], 0x465360, false);
+            }
+          }
+
+          var labels = configured.addressed ? (special ? ['COMM+', 'COMM−', coAssembly ? 'Z+' : '+V', coAssembly ? 'Z−' : '−V'] :
+            ['COMM+', 'COMM−']) : ['L1', 'C1', 'L2', 'C2'];
+          var contacts = configured.addressed ? [[-0.13, -0.19], [0.13, -0.19], [-0.13, 0.12], [0.13, 0.12]] :
+            [[-0.077, -0.23], [0.12, 0.23], [0.077, -0.23], [0.27, 0.15]];
+          configured.pins.forEach(function (pin, i) {
+            var xy = contacts[i], x = xy[0], y = xy[1];
+            mountedBox(base, [0.093, 0.088, 0.027], [x, y, 0.091], 0x394351, 0x18202c);
+            var key = configured.id + ':' + pin;
+            var terminal = screw(key, true);
+            terminal.scale.setScalar(0.52);
+            terminal.position.set(x, y, 0.122);
+            base.add(terminal);
+            screws.push({ key: key, mesh: terminal });
+            if (!showPins) {
+              var channel = new THREE.Object3D();
+              channel.position.set(x * 1.24, -baseRadius * 0.92, 0.014);
+              base.add(channel);
+              cableEntries.push({ key: key, mesh: channel });
+            } else {
+              var pinTag = label(labels[i], { h: 0.047, fontSize: 24 });
+              pinTag.position.set(x, y + 0.064, 0.15);
+              base.add(pinTag);
+            }
+          });
+
+          var baseName = coAssembly ? L('Đế COA · minh họa', 'COA 底座示意', 'COA base · illustrative')
+            : configured.addressed ? sounder ? '4098-9794' : config.heat ? '4098-9792E' : '4098-9792'
+            : L('Đế Chung Mei đi kèm', '中美通用底座', 'Chung Mei supplied base');
+          var title = label(showPins ? baseName : configured.title, { h: 0.064 });
+          title.position.set(0, baseRadius + 0.10, 0.17);
+          item.add(title);
+          if (removed) {
+            details['base-' + configured.id] = { part: base, anchor: head, name: baseName };
+          }
         }
         detector({ id: 'ADDR1', x: 0.11, y: 2.22, addressed: true, fitted: s.headFitted, alarm: status.primaryAlarm, test: 'address',
           title: config.head + (config.heat ? ' / 9792E' : ' / 9792'), pins: ['IDNet+', 'IDNet-'] });
@@ -1098,7 +1213,7 @@
         var ind = glowLamp(0xef4444, active, 0.1); ind.position.set(0, 1.1, 0.32); g.add(ind);
       }
     }
-    return { group: g, anim: anim, screws: screws, cableEntries: cableEntries, internalWires: internalWires, details: details };
+    return { group: g, anim: anim, screws: screws, cableEntries: cableEntries, internalWires: internalWires, details: details, terminalSides: terminalSides };
   }
 
   root.FAWired.StageModels = {

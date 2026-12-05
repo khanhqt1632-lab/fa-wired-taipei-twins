@@ -41,7 +41,7 @@
       cableCode: 'L1', eolValue: 3300, sceneType: 'detector_loop',
       detector: { heat: heat, head: head, variant: variant, conventional: conventional },
       summary: { vi: 'Theo dõi vòng Line L qua hai đầu địa chỉ và nhánh thường qua MM. Nguồn Z cấp cho thiết bị bổ sung, còn P cấp cho MM.', zh: '追蹤兩個定址探測器的 L 迴路與 MM 傳統支路。Z 為附加裝置供電，P 為 MM 供電。', en: 'Trace Line L through two addressable detectors and the conventional MM branch. Z supplies the accessory; P powers MM.' },
-      defaults: { idnetOn: true, power24On: true, zOn: true, headFitted: true, eolFault: 'normal', detectorTest: 'none', mmConnected: true },
+      defaults: { idnetOn: true, power24On: true, zOn: true, headFitted: true, eolFault: 'normal', detectorTest: 'none', mmConnected: true, detectorExploded: '' },
       controls: [
         { key: 'idnetOn', type: 'toggle', label: { vi: 'Vòng IDNet Line L', zh: 'IDNet L 迴路', en: 'Line L IDNet loop' } },
         { key: 'power24On', type: 'toggle', label: { vi: 'Nguồn P+/P− cho MM', zh: 'MM 電源 P+/P−', en: 'MM supply P+/P−' } },
@@ -53,6 +53,13 @@
           { value: 'accessory', label: heat ? { vi: 'Thử COA', zh: 'COA 測試', en: 'Test COA' } : variant },
           { value: 'zone', label: { vi: 'Đầu thường qua MM', zh: 'MM 傳統探測器', en: 'Conventional detector via MM' } }
         ] },
+        { key: 'detectorExploded', type: 'select', label: { vi: 'Tách đầu báo để xem chân đế', zh: '拆下探頭查看底座', en: 'Separate a detector to inspect its base' }, options: [
+          { value: '', label: { vi: 'Lắp đầy đủ', zh: '全部裝上', en: 'All fitted' } },
+          { value: 'ADDR1', label: head },
+          { value: 'ADDR2', label: variant },
+          { value: 'DET1', label: conventional + ' · 1' },
+          { value: 'DET2', label: conventional + ' · 2' }
+        ] },
         { key: 'eolFault', type: 'select', label: { vi: 'Cuối tuyến L1', zh: 'L1 線末端', en: 'Line L1 end of line' }, options: [
           { value: 'normal', label: 'EOL 3,3 kΩ' },
           { value: 'open', label: { vi: 'Hở mạch', zh: '開路', en: 'Open circuit' } }
@@ -63,7 +70,8 @@
         head + (heat ? ': đế chuẩn 4098-9792E · nhiệt cố định 57,2 °C / 68 °C, gia tăng 8,3 / 11,1 °C/phút.' : ': đế 4098-9792 · IDNet 2 dây · 7 mức nhạy 0,2–3,7 %/ft.'),
         heat ? 'Nhánh COA: Line L và Z+/Z− theo DWG. Bản vẽ không xác định model cụm nhiệt + CO.' : '4098-9794: đế còi piezo 88 dBA, 20 mA · dùng 24 VDC hoặc NAC tương thích theo catalogue · nhánh Z theo DWG.',
         conventional + (heat ? ': đầu nhiệt gia tăng thường Ø101 × 44 mm, 24 VDC / 30 mA.' : ': đầu khói quang thường Ø101 × 49 mm, 24 VDC / 25 mA.'),
-        '4090-9101 MM: P+/P− vào 1/2, IDNet vào 3/4; 7/8 ra L1/C1. Qua L2/C2 đến đầu tiếp theo và EOL 3,3 kΩ.'
+        '4090-9101 MM Class B: 105 × 105 × 35 mm, một địa chỉ, nguồn 18,9–32 VDC. P vào 1/2, IDNet vào 3/4, L1/C1 ra 7/8. EOL 3,3 kΩ / 1 W.',
+        'Đế Chung Mei đi kèm dùng các cọc L1/L2 và C1/C2. Đế Simplex dùng COMM±; đế còi 4098-9794 có thêm +V/−V nhận nhánh Z.'
       ],
       sequence: [
         'Từ FACP qua domino LA đến hai đầu báo địa chỉ, rồi trở về domino LB và tủ; chân 3/4 của MM rẽ nhánh tại LB.',
@@ -71,7 +79,7 @@
         'Đấu hai đầu thường lần lượt qua L1/C1 và L2/C2. Mắc EOL 3,3 kΩ giữa L2 và C2 ở đầu cuối.'
       ],
       notes: [
-        'EOL 3,3 kΩ chỉ thuộc tuyến thường L1. Địa chỉ DIP đặt trên đế TrueAlarm.',
+        'Nhấp vào đầu báo hoặc chọn Tách đầu báo để xem chân đế. EOL 3,3 kΩ chỉ thuộc tuyến thường L1. Địa chỉ DIP đặt trên đế TrueAlarm.',
         heat ? 'Catalogue 4.2 là đầu dò rò khí Wizmart NB-701; không dùng để gán model cho cụm COA.' : 'Ký hiệu S 1 A và nhánh Z lấy từ DWG. Mô phỏng không gán số chân nhà sản xuất ngoài ký hiệu có trên bản vẽ.'
       ],
       goals: [

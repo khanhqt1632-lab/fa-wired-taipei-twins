@@ -34,7 +34,7 @@
 
   function selectLesson(slug, pushUrl) {
     currentLesson = getLessonBySlug(slug);
-    state = Object.assign({}, currentLesson.defaults);
+    state = Object.assign({ facpOpen: false }, currentLesson.defaults);
     wireMode = false;
     wireEol = 0;
     selectedCableCode = currentLesson.cableCode || 'L';
@@ -149,6 +149,7 @@
       btn.addEventListener('click', function () {
         var key = btn.closest('[data-key]').getAttribute('data-key');
         state[key] = btn.getAttribute('data-val') === 'true';
+        if (key === 'headFitted' && currentLesson.detector) state.detectorExploded = state[key] ? '' : 'ADDR1';
         AudioFX.relay();
         renderAll();
       });
@@ -157,9 +158,12 @@
       sel.addEventListener('change', function () {
         var row = sel.closest('[data-key]');
         if (!row) return;
-        state[row.getAttribute('data-key')] = sel.value;
+        var key = row.getAttribute('data-key');
+        state[key] = sel.value;
+        if (key === 'detectorExploded') state.headFitted = sel.value !== 'ADDR1';
         AudioFX.click();
         renderAll();
+        if (key === 'detectorExploded' && sel.value) Stage3D.inspectPart('base-' + sel.value);
       });
     });
   }
@@ -260,7 +264,7 @@
 
   function renderAll() {
     var wiringCheck = wireMode ? Sim.validateWiring(currentLesson, Stage3D.getCustomWires(), wireEol) : null;
-    var effectiveState = Object.assign({}, state);
+    var effectiveState = Object.assign({ showDetectorTerminals: wireMode }, state);
     if (wiringCheck && wiringCheck.overrides) {
       Object.assign(effectiveState, wiringCheck.overrides);
     }
@@ -392,10 +396,13 @@
         else delete diagram.dataset.inspected;
       },
       onInteract: function (action) {
-        if (currentLesson.detector && action.indexOf('detector:') === 0) {
-          var test = action.split(':')[1];
-          state.detectorTest = state.detectorTest === test ? 'none' : test;
+        if (currentLesson.detector && action.indexOf('detector-base:') === 0) {
+          var id = action.split(':')[1];
+          state.detectorExploded = state.detectorExploded === id ? '' : id;
+          if (id === 'ADDR1') state.headFitted = !state.detectorExploded;
+          else state.headFitted = true;
           renderAll();
+          if (state.detectorExploded) Stage3D.inspectPart('base-' + id);
           return;
         }
         if (action && action.indexOf('toggle:') === 0) {
@@ -446,9 +453,9 @@
     });
     document.getElementById('tb-wire-mode').addEventListener('click', function () {
       wireMode = !wireMode;
-      if (wireMode && currentLesson.sceneType === 'pbl') {
+      if (wireMode) {
         state.facpOpen = true;
-        state.coverOpen = true;
+        if (currentLesson.sceneType === 'pbl') state.coverOpen = true;
       }
       this.classList.toggle('active', wireMode);
       selectedCableCode = currentLesson.cableCode || 'L';
