@@ -33,7 +33,7 @@
       var count = pblPaired ? 1 : 2;
       return Array.from({ length: count }, function (_, pin) {
         var y = yByRoute[index] + (pblPaired ? 0 : pin === 0 ? -8 : 8);
-        var color = route.color;
+        var color = root.FAWired.getCableInsulation(route, pblPaired ? 0 : pin).color;
         function name(pins) {
           return pblPaired ? pins.join('/') : pins[pin];
         }
@@ -107,7 +107,7 @@
   function renderDetector(container, lesson, state, sim, wiringCheck) {
     var d = lesson.detector;
     var active = sim.detectorState.branches;
-    var colors = { L: '#fb923c', Z: '#38bdf8', P: '#f87171', L1: '#4ade80' };
+    var colors = { L: '#a6adb5', Z: '#d62732', P: '#d62732', L1: '#d62732' };
     var rows = ['LA+', 'LA-', 'LB+', 'LB-', 'Z+', 'Z-', 'P+', 'P-'];
     var positions = {};
     rows.forEach(function (pin, i) {
@@ -154,8 +154,9 @@
       var start = isDomOutput || wire.from.indexOf('ADDR') === 0 ? from.slice(2) : from.slice(0, 2);
       var end = isReturn ? to.slice(2) : to.slice(0, 2);
       var route = 'M ' + start.join(' ') + points(wire, start, end) + ' L ' + end.join(' ');
-      return '<path data-branch="' + wire.branch + '" d="' + route + '" stroke="' + (active[wire.branch] ? colors[wire.code] : '#64748b') +
-        '" stroke-width="2" fill="none"><title>' + wire.from + ' → ' + wire.to + '</title></path>';
+      var insulation = root.FAWired.getCableInsulation(wire);
+      return '<path data-branch="' + wire.branch + '" d="' + route + '" stroke="' + insulation.color +
+        '" opacity="' + (active[wire.branch] ? 1 : 0.45) + '" stroke-width="2" fill="none"><title>' + wire.from + ' → ' + wire.to + '</title></path>';
     }
     function text(x, y, value, size, center) {
       return '<text x="' + x + '" y="' + y + '" font-size="' + (size || 12) + '"' + (center ? ' text-anchor="middle"' : '') + '>' + value + '</text>';

@@ -208,7 +208,8 @@
   function renderQuickBar() {
     var bar = document.getElementById('quick-controls-bar');
     if (wireMode) {
-      var codes = ['L', 'L1', 'P', 'Z', 'S', 'SS', 'R', 'G', 'B', 'F', 'MS', 'PA', 'EM', 'SC1', 'SCN', 'SDD', 'SDR', 'SDP', 'SDH'];
+      var codes = Array.from(new Set(root.FAWired.CIRCUIT_CABLES.map(function (cable) { return cable.code; })
+        .concat((currentLesson.terminalPairs || []).map(function (wire) { return wire.code; }), [selectedCableCode])));
       var eols = [
         { val: 0, text: I18n.t('eolNone') },
         { val: 3300, text: '3.3 kΩ (MM / Zone)' },

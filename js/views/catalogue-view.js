@@ -58,7 +58,7 @@
         return '<div class="hiw-dev-card"><div class="hiw-dev-top"><span class="hiw-dev-model">' + c.code + '</span><span class="hiw-dev-brand">' + c.brand + '</span></div><strong>' + I18n.pick(c.name) + '</strong><div style="font-size:11.5px;color:var(--text-secondary)">' + I18n.pick(c.rating) + '</div><div style="font-size:11.5px;color:var(--accent)">' + I18n.pick(c.usage) + '</div></div>';
       }).join('') + '</div>',
 
-      '<h2 style="margin:20px 0 10px">' + L('Bảng Size Cáp Theo Tuyến Mạch (Bảng size cáp FA, PA, EM, LT)', '各系統迴路線徑統計表 (FA / PA / EM / SC / 放水型)', 'Circuit Cable Sizing Schedule (FA / PA / EM / SC / Deluge)') + '</h2>',
+      '<h2 style="margin:20px 0 10px">' + L('Bảng cáp theo tuyến (3.Cable.dwg và bảng size cáp)', '各系統迴路線徑統計表 (FA / PA / EM / SC / 放水型)', 'Circuit Cable Sizing Schedule (FA / PA / EM / SC / Deluge)') + '</h2>',
       '<div class="hiw-table-wrap"><table class="hiw-table"><thead><tr>' +
       '<th>' + L('Hệ thống', '系統', 'System') + '</th>' +
       '<th>' + L('Mã tuyến', '線型代號', 'Code') + '</th>' +
@@ -69,7 +69,7 @@
       '<th>' + L('Màu dây (+ / -)', '線色 (+ / -)', 'Conductor Color') + '</th>' +
       '</tr></thead><tbody>' +
       circuits.map(function (r) {
-        return '<tr><td><strong>' + r.sys + '</strong></td><td style="font-family:var(--font-mono);color:var(--accent)">' + r.code + '</td><td>' + I18n.pick(r.name) + '</td><td>' + r.spec + '</td><td>' + r.type + '</td><td style="font-family:var(--font-mono)">' + r.ohmPerKm + '</td><td>' + I18n.pick(r.color) + '</td></tr>';
+        return '<tr><td><strong>' + r.sys + '</strong></td><td style="font-family:var(--font-mono);color:var(--accent)">' + r.code + (r.aliases && r.aliases.length ? '<small class="hiw-cable-note">' + r.aliases.join(' / ') + '</small>' : '') + '</td><td>' + I18n.pick(r.name) + '</td><td>' + r.spec + '</td><td>' + r.type + '</td><td style="font-family:var(--font-mono)">' + (r.ohmPerKm == null ? '—' : r.ohmPerKm) + '</td><td>' + I18n.pick(r.color) + (r.note ? '<small class="hiw-cable-note">' + r.note + '</small>' : '') + '</td></tr>';
       }).join('') +
       '</tbody></table></div>'
     ].join('\n');

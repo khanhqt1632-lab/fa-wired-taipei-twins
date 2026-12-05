@@ -27,28 +27,6 @@
   var onInspectCb = null;
   var onWireEventCb = null;
 
-  var CABLE_COLORS = {
-    L: 0xf97316,
-    L1: 0x22c55e,
-    Z: 0x38bdf8,
-    P: 0xef4444,
-    S: 0xef4444,
-    SS: 0xef4444,
-    R: 0xef4444,
-    G: 0xef4444,
-    B: 0xef4444,
-    SCN: 0xef4444,
-    F: 0xf59e0b,
-    MS: 0x38bdf8,
-    PA: 0xa855f7,
-    EM: 0x22c55e,
-    SC1: 0xef4444,
-    SDD: 0x22c55e,
-    SDR: 0x38bdf8,
-    SDP: 0x38bdf8,
-    SDH: 0xf59e0b
-  };
-
   function init(canvasEl, wrap, callbacks) {
     canvas = canvasEl;
     wrapEl = wrap;
@@ -320,7 +298,10 @@
     var a = connection.from.split(':')[0];
     var b = connection.to.split(':')[0];
     var off = /[-]|:2$|:4$|:8$|:C[12]$|:B$/.test(connection.to) ? 0.063 : 0;
-    var z = -0.17;
+    // Each lead has a distinct depth, grouped by circuit so a projected crossing is an overpass.
+    var layer = [0, 2, 4, 6, 8, 14, 10, 12, 16, 18, 20, 22, 24][index % 13] + (Math.floor(index / 13) % 2);
+    var z = -0.255 + layer * 0.030;
+
     var points = [start];
     function point(x, y) { points.push(new THREE.Vector3(x, y, z)); }
     point(start.x, start.y);
@@ -369,10 +350,20 @@
     var mid = new THREE.Vector3((p1.x + p2.x) * 0.5, Math.max(0.14, (p1.y + p2.y) * 0.45 - sag), zLift);
     var curve = options.orthogonal ? roundedRoute(options.points)
       : new THREE.CatmullRomCurve3(options.points || [p1.clone(), mid, p2.clone()]);
-    var tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, options.points ? 48 : 24, options.radius || 0.03, 8, false),
-      new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.42, metalness: 0.08 })
-    );
+    var material = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.42, metalness: 0.08 });
+    if (options.stripe) {
+      var pixels = new Uint8Array(8 * 4);
+      for (var strip = 0; strip < 8; strip++) {
+        var hex = strip < 3 ? options.stripe : colorHex;
+        pixels.set([hex >> 16 & 255, hex >> 8 & 255, hex & 255, 255], strip * 4);
+      }
+      var insulation = new THREE.DataTexture(pixels, 1, 8);
+      insulation.encoding = THREE.sRGBEncoding;
+      insulation.needsUpdate = true;
+      material.map = insulation;
+      material.color.setHex(0xffffff);
+    }
+    var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, options.points ? 72 : 24, options.radius || 0.03, 8, false), material);
     cablesGroup.add(tube);
 
     if (energized) {
@@ -388,6 +379,22 @@
       }
     }
     return tube;
+  }
+
+  function drawInsulatedCable(start, end, connection, flow, index, options) {
+    if (!start || !end) return;
+    var paired = /±/.test(connection.from + connection.to);
+    var count = paired ? 2 : 1;
+    for (var pole = 0; pole < count; pole++) {
+      var style = root.FAWired.getCableInsulation(connection, paired ? pole : null);
+      var shift = new THREE.Vector3(0, paired ? (pole ? -0.021 : 0.021) : 0, 0);
+      var settings = Object.assign({}, options, { stripe: style.stripe ? Number('0x' + style.stripe.slice(1)) : 0 });
+      if (paired) settings.radius = settings.radius || 0.016;
+      if (paired && settings.points) settings.points = settings.points.map(function (point) { return point.clone().add(shift); });
+      var mesh = addCable3D(start.clone().add(shift), end.clone().add(shift), Number('0x' + style.color.slice(1)),
+        flow && pole === 0, index, settings);
+      if (mesh && connection.branch) mesh.userData.branch = connection.branch;
+    }
   }
 
   function updateDetailCables() {
@@ -644,15 +651,14 @@
         var points = [pin, new THREE.Vector3(pin.x, pin.y - 0.09, pin.z + 0.065),
           new THREE.Vector3(entry.x - 0.13, entry.y, pin.z + 0.065), entry];
         var pair = lesson.terminalPairs.find(function (wire) { return wire.from === ep.key || wire.to === ep.key; });
-        var color = pair && pair.color ? Number('0x' + pair.color.slice(1)) : CABLE_COLORS[pair ? pair.code : 'L'];
-        addCable3D(pin, entry, color || 0xf97316, false, i, { points: points, radius: 0.012 });
+        if (pair) drawInsulatedCable(pin, entry, pair, false, i, { points: points, radius: 0.012 });
       });
     }
     field.internalWires.forEach(function (wire, i) {
       var points = wire.points.map(function (point) {
         return point.space.localToWorld(new THREE.Vector3().fromArray(point.at));
       });
-      var color = Number('0x' + wire.circuit.color.slice(1));
+      var color = Number('0x' + root.FAWired.getCableInsulation(wire.circuit, wire.pole).color.slice(1));
       var mesh = addCable3D(points[0], points[points.length - 1], color, false, i, { points: points, radius: wire.radius || 0.011 });
       detailCables.push({ mesh: mesh, part: wire.part, color: color });
     });
@@ -679,19 +685,14 @@
       allGuided.forEach(function (p, idx) {
         var k1 = M.parseEndpoint(p.from).key;
         var k2 = M.parseEndpoint(p.to).key;
-        var col = isPbl ? Number('0x' + p.color.slice(1)) : CABLE_COLORS[p.code] || 0x38bdf8;
-        if (lesson.sceneType === 'pbl' && p.code === 'L' && !state.idnetOn) col = 0x64748b;
-        if (p.code === 'F' && 'lampWireOn' in state) {
-          var branchOn = isPbl && p.id === 'fb' ? state.phonePlugged : state.lampWireOn;
-          if (!branchOn) col = 0x64748b;
-        }
-        if (p.code === 'B' && 'auxCoPowerOn' in state && !state.auxCoPowerOn) col = 0x64748b;
         var direction = isPbl ? p.direction : 0;
-        var flow = lesson.detector ? sim.detectorState.branches[p.branch] : energized && col !== 0x64748b;
-        if (lesson.detector && !flow) col = 0x64748b;
+        var flow = lesson.detector ? sim.detectorState.branches[p.branch] : energized;
+        if (isPbl && p.code === 'L') flow = state.idnetOn;
+        if (p.code === 'F' && 'lampWireOn' in state) flow = isPbl && p.id === 'fb' ? state.phonePlugged : state.lampWireOn && state.power24On;
+        if (p.code === 'B' && 'auxCoPowerOn' in state) flow = flow && state.auxCoPowerOn;
         var start = endpoint(k1, k2), end = endpoint(k2, k1);
         var points = lesson.detector ? detectorRoute(start, end, p, idx) : null;
-        addCable3D(start, end, col, flow, idx, { direction: direction, radius: lesson.detector ? 0.012 : 0.03,
+        drawInsulatedCable(start, end, p, flow, idx, { direction: direction, radius: lesson.detector ? 0.0105 : isPbl ? 0.016 : 0.03,
           compact: !!lesson.detector, points: points, orthogonal: !!points });
       });
     } else {
@@ -702,25 +703,25 @@
       }
       customWires.forEach(function (w, idx) {
         var r = resById[w.id];
-        var col = (r && !r.valid) ? 0xef4444 : (r && r.wrongCable ? 0xeab308 : (CABLE_COLORS[w.code] || 0xf59e0b));
-        var flow = !!(r && r.valid && sim.sysState !== 'TROUBLE');
-        var direction = 0;
+        var flow = !!(r && r.valid && !r.wrongCable && sim.sysState !== 'TROUBLE');
+        var direction = 0, reference = null;
         if (isPbl && r && r.valid && !r.wrongCable) {
           var sourceFirst = w.from.indexOf('FACP:') === 0;
           var source = sourceFirst ? w.from : w.to;
           var route = lesson.terminalPairs.find(function (pair) { return pair.from === source; });
           if (route) {
             direction = (sourceFirst ? 1 : -1) * (route.direction || 0);
-            col = Number('0x' + route.color.slice(1));
+            reference = route;
           }
         }
         var routeIndex = lesson.detector ? lesson.terminalPairs.findIndex(function (pair) {
           return (pair.from === w.from && pair.to === w.to) || (pair.from === w.to && pair.to === w.from);
         }) : -1;
         var connection = routeIndex >= 0 ? lesson.terminalPairs[routeIndex] : w;
+        var cable = Object.assign({}, connection, { code: w.code, id: reference ? reference.id : connection.id });
         var start = endpoint(connection.from, connection.to), end = endpoint(connection.to, connection.from);
         var points = lesson.detector ? detectorRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx) : null;
-        addCable3D(start, end, col, flow, idx, { direction: direction, radius: lesson.detector ? 0.012 : 0.03,
+        drawInsulatedCable(start, end, cable, flow, idx, { direction: direction, radius: lesson.detector ? 0.0105 : isPbl ? 0.016 : 0.03,
           compact: !!lesson.detector, points: points, orthogonal: !!points });
       });
     }

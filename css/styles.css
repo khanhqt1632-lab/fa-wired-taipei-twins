@@ -1001,3 +1001,5 @@ html:not(.dark) .hiw-schematic-wrap { background: #f8fafc; }
 .hiw-diag-item.warn { border-color: rgba(245, 158, 11, 0.45); color: var(--accent); }
 .hiw-diag-item.err { border-color: rgba(239, 68, 68, 0.55); color: #f87171; }
 html:not(.dark) .hiw-diag-item.err { color: #dc2626; }
+
+.hiw-cable-note { display: block; margin-top: 3px; color: var(--text-secondary); }

@@ -527,11 +527,11 @@
           collar.position.set(-1.10, py, 0.045);
           g.add(collar);
           cableEntries.push({ key: route.to, mesh: collar });
-          if (s.coverOpen) pair.forEach(function (pole) {
+          if (s.coverOpen) pair.forEach(function (pole, poleIndex) {
             var incoming = pole[0];
             var channelY = centerY + incoming.position.y;
             internalWires.push({
-              circuit: route, radius: 0.006,
+              circuit: route, pole: poleIndex, radius: 0.006,
               points: [
                 { space: collar, at: [0, 0, 0] },
                 { space: g, at: [-0.96, channelY, -0.028] },
@@ -629,7 +629,7 @@
                 rear.add(pinTag);
                 var channel = -0.22 - routeIndex * 0.034 - j * 0.014;
                 internalWires.push({
-                  part: info.id, circuit: route, radius: 0.006,
+                  part: info.id, circuit: route, pole: j, radius: 0.006,
                   points: [
                     { space: block, at: [0.046, from.position.y, clampHeight - 0.007] },
                     { space: block, at: [blockWidth / 2 + 0.020 + (2 * routeIndex + j) * 0.006, from.position.y, top + 0.006] },
