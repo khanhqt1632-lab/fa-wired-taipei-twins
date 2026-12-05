@@ -673,13 +673,13 @@
           tip.position.set(x, y + 0.083, z + 0.032);
           parent.add(tip);
         }
-        var built = buildDomino(dominoPins.map(function (pin) { return { key: 'DOM:' + pin, label: pin }; }), true);
+        var built = buildDomino(dominoPins.map(function (pin) { return { key: 'DOM:' + pin, label: pin }; }), false);
         var domino = built.group;
-        domino.position.set(-1.32, 1.10, 0.16);
+        domino.position.set(-1.32, 1.10, -0.032);
         domino.scale.setScalar(1.48);
         g.add(domino);
         domino.userData.inspect = 'domino';
-        var bracket = mountedBox(g, [0.22, 1.18, 0.085], [-1.32, 0.58, 0.05], 0x364154, 0x697689);
+        var bracket = mountedBox(g, [0.22, 1.04, 0.06], [-1.32, 1.10, -0.105], 0x364154, 0x697689);
         bracket.userData.inspect = 'domino';
         dominoPins.forEach(function (pin, i) {
           var key = 'DOM:' + pin;
@@ -814,8 +814,9 @@
             title: config.conventional + ' · ' + (i + 1), pins: ['L1', 'C1', 'L2', 'C2'] });
         });
         var eol = new THREE.Group();
-        eol.position.set(3.36, 0.54, 0.12);
+        eol.position.set(3.36, 0.54, -0.04);
         g.add(eol);
+        mountedBox(eol, [0.35, 0.38, 0.06], [0, 0, -0.063], 0x405060, 0x283749);
         addPin(eol, 'EOL:A', -0.125, -0.12, 0, 'L2');
         addPin(eol, 'EOL:B', 0.125, -0.12, 0, 'C2');
         var terminalLabel = label(s.eolFault === 'open' ? 'EOL · OPEN' : 'EOL · 3.3 kΩ', { h: 0.066 });

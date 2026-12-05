@@ -2,7 +2,7 @@
   'use strict';
   root.FAWired = root.FAWired || {};
 
-  var renderer, scene, camera, canvas, wrapEl;
+  var renderer, scene, camera, canvas, wrapEl, benchSlab;
   var benchGroup, cablesGroup;
   var beads = [], calloutAnchors = [];
   var animRefs = { spinners: [], blinkers: [], lerps: [], pulses: [] };
@@ -90,6 +90,7 @@
     var slabGeo = new THREE.BoxGeometry(7.8, 0.24, 4.2);
     var slabMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.78, metalness: 0.05 });
     var slab = new THREE.Mesh(slabGeo, slabMat);
+    benchSlab = slab;
     slab.position.y = -0.12;
     slab.add(new THREE.LineSegments(new THREE.EdgesGeometry(slabGeo, 20), new THREE.LineBasicMaterial({ color: 0x475569 })));
     scene.add(slab);
@@ -292,13 +293,82 @@
     }
   }
 
+  function roundedRoute(points) {
+    var path = new THREE.CurvePath();
+    var clean = points.filter(function (point, i) {
+      return !i || point.distanceToSquared(points[i - 1]) > 0.000001;
+    });
+    var last = clean[0];
+    for (var i = 1; i < clean.length - 1; i++) {
+      var corner = clean[i];
+      var before = clean[i - 1], after = clean[i + 1];
+      var r = Math.min(0.042, corner.distanceTo(before) / 2, corner.distanceTo(after) / 2);
+      var entry = corner.clone().lerp(before, r / corner.distanceTo(before));
+      var exit = corner.clone().lerp(after, r / corner.distanceTo(after));
+      path.add(new THREE.LineCurve3(last, entry));
+      path.add(new THREE.QuadraticBezierCurve3(entry, corner, exit));
+      last = exit;
+    }
+    if (last.distanceToSquared(clean[clean.length - 1]) > 0.000001) {
+      path.add(new THREE.LineCurve3(last, clean[clean.length - 1]));
+    }
+    return path;
+  }
+
+  function detectorRoute(start, end, connection, index) {
+    if (!start || !end) return null;
+    var a = connection.from.split(':')[0];
+    var b = connection.to.split(':')[0];
+    var off = /[-]|:2$|:4$|:8$|:C[12]$|:B$/.test(connection.to) ? 0.063 : 0;
+    var z = -0.17;
+    var points = [start];
+    function point(x, y) { points.push(new THREE.Vector3(x, y, z)); }
+    point(start.x, start.y);
+    if (a === 'FACP' || b === 'FACP') {
+      var middle = -1.92 + (index % 8) * 0.046;
+      point(middle, start.y);
+      point(middle, end.y);
+    } else if (a === 'DOM' && b === 'ADDR1') {
+      point(-0.86 + off, start.y);
+      point(-0.86 + off, end.y - 0.095 - off);
+      point(end.x, end.y - 0.095 - off);
+    } else if (a === 'ADDR1' && b === 'ADDR2') {
+      point(start.x, 1.61 - off);
+      point(end.x, 1.61 - off);
+    } else if (a === 'ADDR2' && b === 'DOM') {
+      point(start.x, 1.41 - off);
+      point(-0.99 + off, 1.41 - off);
+      point(-0.99 + off, end.y);
+    } else if (a === 'DOM' && b === 'ADDR2') {
+      point(-0.93 + off, start.y);
+      point(-0.93 + off, 1.23 - off);
+      point(end.x, 1.23 - off);
+    } else if (a === 'DOM' && b === 'MM') {
+      var lane = -1.03 + (index % 4) * 0.045;
+      point(lane, start.y);
+      point(lane, end.y);
+    } else if (connection.code === 'L1') {
+      var level = a === 'MM' ? 0.38 : 0.26;
+      point(start.x, level - off);
+      point(end.x, level - off);
+    } else {
+      var x = (start.x + end.x) / 2 + off;
+      point(x, start.y);
+      point(x, end.y);
+    }
+    point(end.x, end.y);
+    points.push(end);
+    return points;
+  }
+
   function addCable3D(p1, p2, colorHex, energized, indexOffset, options) {
-    if (!p1 || !p2) return;
+    if (!p1 || !p2 || p1.distanceToSquared(p2) < 1e-10) return;
     options = options || {};
     var sag = 0.12 + ((indexOffset || 0) % 4) * 0.05;
     var zLift = Math.max(p1.z, p2.z) + 0.34 + ((indexOffset || 0) % 3) * 0.06;
     var mid = new THREE.Vector3((p1.x + p2.x) * 0.5, Math.max(0.14, (p1.y + p2.y) * 0.45 - sag), zLift);
-    var curve = new THREE.CatmullRomCurve3(options.points || [p1.clone(), mid, p2.clone()]);
+    var curve = options.orthogonal ? roundedRoute(options.points)
+      : new THREE.CatmullRomCurve3(options.points || [p1.clone(), mid, p2.clone()]);
     var tube = new THREE.Mesh(
       new THREE.TubeGeometry(curve, options.points ? 48 : 24, options.radius || 0.03, 8, false),
       new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.42, metalness: 0.08 })
@@ -432,8 +502,7 @@
     if (currentLessonSlug !== lesson.slug) {
       lerpState = {};
       currentLessonSlug = lesson.slug;
-      panOffset.set(0, 0, 0);
-      updateCamera();
+      resetView();
     }
 
     disposeGroup(benchGroup);
@@ -454,6 +523,20 @@
     var panelEndpoints = topo.sources.filter(function (ep) { return ep.dev === 'FACP' || ep.dev === 'FA'; });
     var otherEndpoints = topo.sources.filter(function (ep) { return ep.dev !== 'FACP' && ep.dev !== 'FA'; });
 
+    benchSlab.visible = !lesson.detector;
+    if (lesson.detector) {
+      var board = new THREE.Mesh(new THREE.BoxGeometry(7.68, 3.42, 0.12),
+        new THREE.MeshStandardMaterial({ color: 0xadb8c1, metalness: 0.32, roughness: 0.67 }));
+      board.position.set(0.07, 1.51, -0.46);
+      board.add(new THREE.LineSegments(new THREE.EdgesGeometry(board.geometry), new THREE.LineBasicMaterial({ color: 0x687784 })));
+      benchGroup.add(board);
+      var order = ['LA+', 'LA-', 'LB+', 'LB-', 'Z+', 'Z-', 'P+', 'P-'];
+      panelEndpoints.sort(function (a, b) {
+        return order.indexOf(a.key.split(':')[1].replace('IDNet ', '')) -
+          order.indexOf(b.key.split(':')[1].replace('IDNet ', ''));
+      });
+    }
+
     // 1. Left Source Panel (4100ES or AC DB + optional EPS)
     if (lesson.sceneType === 'em_exit') {
       var db = M.buildDB(state.acMainsOn !== false);
@@ -461,7 +544,7 @@
       benchGroup.add(db);
     } else {
       var facp = M.build4100ES(sim, !!state.facpOpen, panelEndpoints);
-      facp.group.position.set(-2.75, 0, -0.25);
+      facp.group.position.set(-2.75, 0, lesson.detector ? -0.11 : -0.25);
       benchGroup.add(facp.group);
       rawScrews = rawScrews.concat(facp.screws);
       entries = entries.concat(facp.cableEntries);
@@ -487,7 +570,7 @@
     topo.modules.forEach(function (mInfo, idx) {
       var built = M.buildModule(mInfo.dev, mInfo.type, sim);
       if (mCount === 1) {
-        built.group.position.set(lesson.detector ? -0.47 : -0.12, 0.88, 0.2);
+        built.group.position.set(lesson.detector ? -0.47 : -0.12, 0.88, lesson.detector ? -0.382 : 0.2);
       } else if (mCount === 2) {
         built.group.scale.set(0.78, 0.78, 0.78);
         built.group.position.set(-0.12, idx === 0 ? 1.48 : 0.52, 0.2);
@@ -518,7 +601,7 @@
 
     // 5. Right Dedicated Field Hardware Model
     var field = M.buildFieldDevice(lesson, state, sim);
-    field.group.position.set(isPbl ? 1.86 : lesson.detector ? 0 : 2.55, 0, -0.08);
+    field.group.position.set(isPbl ? 1.86 : lesson.detector ? 0 : 2.55, 0, lesson.detector ? -0.267 : -0.08);
     rawScrews = rawScrews.concat(field.screws);
     benchGroup.add(field.group);
     animRefs = field.anim || { spinners: [], blinkers: [], lerps: [], pulses: [] };
@@ -606,8 +689,10 @@
         var direction = isPbl ? p.direction : 0;
         var flow = lesson.detector ? sim.detectorState.branches[p.branch] : energized && col !== 0x64748b;
         if (lesson.detector && !flow) col = 0x64748b;
-        addCable3D(endpoint(k1, k2), endpoint(k2, k1), col, flow, idx,
-          { direction: direction, radius: lesson.detector ? 0.016 : 0.03, compact: !!lesson.detector });
+        var start = endpoint(k1, k2), end = endpoint(k2, k1);
+        var points = lesson.detector ? detectorRoute(start, end, p, idx) : null;
+        addCable3D(start, end, col, flow, idx, { direction: direction, radius: lesson.detector ? 0.012 : 0.03,
+          compact: !!lesson.detector, points: points, orthogonal: !!points });
       });
     } else {
       // Interactive Terminal-to-Terminal Wiring Mode: draw ONLY user customWires
@@ -629,7 +714,14 @@
             col = Number('0x' + route.color.slice(1));
           }
         }
-        addCable3D(endpoint(w.from, w.to), endpoint(w.to, w.from), col, flow, idx, { direction: direction, radius: lesson.detector ? 0.016 : 0.03, compact: !!lesson.detector });
+        var routeIndex = lesson.detector ? lesson.terminalPairs.findIndex(function (pair) {
+          return (pair.from === w.from && pair.to === w.to) || (pair.from === w.to && pair.to === w.from);
+        }) : -1;
+        var connection = routeIndex >= 0 ? lesson.terminalPairs[routeIndex] : w;
+        var start = endpoint(connection.from, connection.to), end = endpoint(connection.to, connection.from);
+        var points = lesson.detector ? detectorRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx) : null;
+        addCable3D(start, end, col, flow, idx, { direction: direction, radius: lesson.detector ? 0.012 : 0.03,
+          compact: !!lesson.detector, points: points, orthogonal: !!points });
       });
     }
 
@@ -747,7 +839,10 @@
     if (!camera) return;
     detailId = null;
     if (onInspectCb) onInspectCb(null);
-    camYaw = 0.36; camPitch = 0.44; camDist = 7.8;
+    var detectorView = currentLessonSlug === 'smoke-co-sensor' || currentLessonSlug === 'zam-conventional';
+    camYaw = detectorView ? 0.16 : 0.36;
+    camPitch = detectorView ? 0.12 : 0.44;
+    camDist = 7.8;
     panOffset.set(0, 0, 0);
     updateDetailCables();
     updateCamera();
