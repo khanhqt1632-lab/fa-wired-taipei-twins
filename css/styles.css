@@ -1035,3 +1035,10 @@ html:not(.dark) .hiw-diag-item.err { color: #dc2626; }
 .hiw-trace-path { font-size: 10px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .hiw-trace-lead { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 11px; }
 .hiw-trace-lead select { min-width: 0; max-width: 100%; }
+
+.hiw-schematic-hint { margin: 0 0 8px; color: var(--text-secondary); font-size: 11px; line-height: 1.4; }
+.hiw-schematic-panning, .hiw-schematic-panning * { cursor: grabbing !important; user-select: none; }
+.hiw-wire-terminal { cursor: crosshair; outline: none; }
+.hiw-wire-terminal circle { fill: #152437; stroke: #67d4f5; stroke-width: 1.8; }
+.hiw-wire-terminal:hover circle, .hiw-wire-terminal:focus-visible circle { fill: #2a617e; stroke: #ecfeff; }
+.hiw-wire-terminal.selected circle { fill: #fbbf24; stroke: #fef3c7; stroke-width: 2.4; }

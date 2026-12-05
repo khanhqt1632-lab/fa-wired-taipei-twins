@@ -8,6 +8,7 @@
   var Sim = root.FAWired.Simulator;
   var Stage3D = root.FAWired.Stage3D;
   var Schematic = root.FAWired.Schematic2D;
+  var schematicViewport;
 
   var currentLesson = LESSONS[0];
   var currentView = 'workbench';
@@ -34,6 +35,7 @@
 
   function selectLesson(slug, pushUrl) {
     currentLesson = getLessonBySlug(slug);
+    if (schematicViewport) schematicViewport.reset();
     state = Object.assign({ facpOpen: false, detectorTrace: 'bus', traceWire: '' }, currentLesson.defaults);
     wireMode = false;
     wireEol = 0;
@@ -355,6 +357,7 @@
 
     document.getElementById('schematic-source-tag').textContent = currentLesson.sourceRef;
     Schematic.render(document.getElementById('schematic-2d-wrap'), currentLesson, effectiveState, sim, wiringCheck);
+    if (schematicViewport) schematicViewport.select(Stage3D.getSelectedTerminal());
 
     document.getElementById('inspector-goals-count').textContent = goalsDone + '/3';
     var gObj = completedGoals[currentLesson.slug] || {};
@@ -441,6 +444,7 @@
   }
 
   function init() {
+    schematicViewport = Schematic.initViewport(document.getElementById('schematic-2d-wrap'), Stage3D.selectWireTerminal);
     Stage3D.init(document.getElementById('fa-stage-canvas'), document.getElementById('stage-canvas-wrap'), {
       onInspect: function (id) {
         var diagram = document.getElementById('schematic-2d-wrap');
@@ -469,8 +473,11 @@
       onWireConnect: function (evt, info, code) {
         AudioFX.click();
         var wb = document.getElementById('wiring-banner-text');
+        schematicViewport.select(Stage3D.getSelectedTerminal());
         if (evt === 'selected') {
           if (wb) wb.textContent = I18n.t('selectedPinMsg').replace('{pin}', info);
+        } else if (evt === 'cleared') {
+          if (wb) wb.textContent = I18n.t('wiringBanner');
         } else if (evt === 'connected') {
           if (wb) wb.textContent = I18n.t('connectedWireMsg').replace('{code}', 'Line ' + (code || selectedCableCode)).replace('{info}', info);
           renderAll();
@@ -506,6 +513,8 @@
     document.getElementById('tb-wire-mode').addEventListener('click', function () {
       wireMode = !wireMode;
       if (wireMode) {
+        Stage3D.clearCustomWires();
+        wireEol = 0;
         state.facpOpen = true;
         if (currentLesson.sceneType === 'pbl') state.coverOpen = true;
       }

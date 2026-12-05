@@ -214,6 +214,7 @@
     if (selectedTerminal === termKey) {
       selectedTerminal = null;
       highlightSelectedScrew();
+      if (onWireEventCb) onWireEventCb('cleared');
       return;
     }
     var fromKey = selectedTerminal;
@@ -650,6 +651,7 @@
 
     if (state.facpOpen && lesson.sceneType !== 'em_exit') {
       panelEndpoints.forEach(function (ep, i) {
+        if (wireMode && !customWires.some(function (wire) { return wire.from === ep.key || wire.to === ep.key; })) return;
         var pin = screwMap[ep.key], entry = cableEntries[ep.key];
         var points = [pin, new THREE.Vector3(pin.x, pin.y - 0.09, pin.z + 0.065),
           new THREE.Vector3(entry.x - 0.13, entry.y, pin.z + 0.065), entry];
@@ -659,7 +661,7 @@
         }
       });
     }
-    field.internalWires.forEach(function (wire, i) {
+    (wireMode ? [] : field.internalWires).forEach(function (wire, i) {
       var points = wire.points.map(function (point) {
         return point.space.localToWorld(new THREE.Vector3().fromArray(point.at));
       });
@@ -880,6 +882,10 @@
     setWireMode: function (v) { wireMode = !!v; selectedTerminal = null; highlightSelectedScrew(); },
     setCableCode: function (c) { activeCableCode = c || 'L'; },
     getCustomWires: function () { return customWires.slice(); },
+    getSelectedTerminal: function () { return selectedTerminal; },
+    selectWireTerminal: function (key) {
+      if (wireMode && key) handleTerminalClick(key);
+    },
     removeCustomWire: function (id) {
       customWires = customWires.filter(function (w) { return w.id !== id; });
     },
