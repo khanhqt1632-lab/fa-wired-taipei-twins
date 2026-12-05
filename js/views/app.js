@@ -268,15 +268,15 @@
     panel.hidden = !currentLesson.detector || wireMode;
     if (panel.hidden) return;
     var groups = [
-      { id: 'bus', label: { vi: 'L · Vòng địa chỉ', zh: 'L · 定址迴路', en: 'L · Addressable loop' }, path: 'FACP LA → DOMINO → ' + currentLesson.detector.head + ' → ' + (currentLesson.detector.heat ? 'COA' : '4098-9794') + ' → DOMINO → FACP LB' },
-      { id: 'mm', label: { vi: 'P/L · Vào MM', zh: 'P/L · 至 MM', en: 'P/L · MM inputs' }, path: 'FACP P+/P− → DOMINO → MM 1/2 · DOMINO LB+/LB− → MM 3/4' },
+      { id: 'bus', label: { vi: 'L · Vòng địa chỉ', zh: 'L · 定址迴路', en: 'L · Addressable loop' }, path: 'FACP LA → DOMINO → ' + currentLesson.detector.head + ' → ' + (currentLesson.detector.heat ? 'COA' : '4098-9794') + ' → MM 3/4 → DOMINO LB → FACP LB' },
+      { id: 'mm', label: { vi: 'P/L · Vào MM', zh: 'P/L · 至 MM', en: 'P/L · MM inputs' }, path: 'FACP P+/P− → DOMINO → MM 1/2 · L: ' + (currentLesson.detector.heat ? 'COA' : '4098-9794') + ' → MM 3/4 → DOMINO LB' },
       { id: 'z', label: { vi: 'Z · Nguồn phụ', zh: 'Z · 輔助電源', en: 'Z · Auxiliary supply' }, path: 'FACP Z+/Z− → DOMINO → ' + (currentLesson.detector.heat ? 'COA' : '4098-9794 (+V/−V)') },
       { id: 'zone', label: { vi: 'L1 · Đầu thường', zh: 'L1 · 傳統探測器', en: 'L1 · Conventional detectors' }, path: 'MM 7/8 → ' + currentLesson.detector.conventional + ' ① → ' + currentLesson.detector.conventional + ' ② → EOL 3.3 kΩ' },
       { id: 'all', label: { vi: 'Tất cả', zh: '全部', en: 'All wires' }, path: '' }
     ];
     var group = groups.find(function (item) { return item.id === state.detectorTrace; });
     var visible = currentLesson.terminalPairs.filter(function (wire) {
-      return group.id === wire.branch || group.id === 'mm' && wire.branch === 'p' || group.id === 'all';
+      return root.FAWired.isDetectorWireVisible({ detectorTrace: group.id }, wire);
     });
     var chips = groups.map(function (item) {
       return '<button type="button" data-route="' + item.id + '" aria-pressed="' + (item === group) + '">' + I18n.pick(item.label) + '</button>';

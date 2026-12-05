@@ -107,7 +107,8 @@
   root.FAWired.isDetectorWireVisible = function (state, wire) {
     if (state.traceWire) return state.traceWire === wire.id;
     var group = state.detectorTrace;
-    return !group || group === 'all' || group === wire.branch || group === 'mm' && wire.branch === 'p';
+    return !group || group === 'all' || group === wire.branch ||
+      group === 'mm' && wire.branch === 'p' || group === 'bus' && wire.branch === 'mm';
   };
 
   root.FAWired.formatDetectorTerminal = function (lesson, endpoint) {
@@ -161,6 +162,9 @@
         var plus = y1 === 65;
         return ' H ' + (plus ? 539 : 551) + ' V ' + (plus ? 184 : 224) + ' H ' + (plus ? 235 : 246) + ' V ' + y2;
       }
+      if (wire.from.indexOf('MM:') === 0 && wire.to.indexOf('DOM:LB') === 0) {
+        return ' H ' + (wire.to.endsWith('+') ? 209 : 219) + ' V ' + y2;
+      }
       if (wire.branch === 'z') return ' H ' + x2;
       if (wire.to.indexOf('EOL:') === 0) return ' H ' + (y1 === 451 ? 551 : 539) + ' V ' + (y1 === 451 ? 556 : 570) + ' H ' + x2;
       var elbow = (x1 + x2) / 2 + ((y1 === 313 || y1 === 363 || y1 === 216) ? 4 : -4);
@@ -173,7 +177,7 @@
       })) return '';
       var from = positions[wire.from], to = positions[wire.to];
       var isDomOutput = wire.from.indexOf('DOM:') === 0 && wire.to.indexOf('FACP:') !== 0;
-      var isReturn = wire.from.indexOf('ADDR2:') === 0 && wire.to.indexOf('DOM:') === 0;
+      var isReturn = wire.from.indexOf('MM:') === 0 && wire.to.indexOf('DOM:LB') === 0;
       var start = isDomOutput || wire.from.indexOf('ADDR') === 0 ? from.slice(2) : from.slice(0, 2);
       var end = isReturn ? to.slice(2) : to.slice(0, 2);
       var route = 'M ' + start.join(' ') + points(wire, start, end) + ' L ' + end.join(' ');

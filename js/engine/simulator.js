@@ -255,7 +255,7 @@
     if ('peGroundOn' in (lesson.defaults || {})) overrides.peGroundOn = peConnected;
     if (lesson.eolValue > 0 && !eolOk) overrides.eolFault = 'open';
     if (lesson.detector) {
-      if (missingBranches.bus) overrides.idnetOn = false;
+      if (missingBranches.bus || missingBranches.mm) overrides.idnetOn = false;
       if (missingBranches.mm) overrides.mmConnected = false;
       if (missingBranches.p) overrides.power24On = false;
       if (missingBranches.z) overrides.zOn = false;

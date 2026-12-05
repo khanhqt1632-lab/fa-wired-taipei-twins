@@ -21,9 +21,10 @@
       connect('L', 'bus', 'FACP:IDNet LA' + sign, 'DOM:LA' + sign);
       connect('L', 'bus', 'DOM:LA' + sign, 'ADDR1:' + bus);
       connect('L', 'bus', 'ADDR1:' + bus, 'ADDR2:' + bus);
-      connect('L', 'bus', 'ADDR2:' + bus, 'DOM:LB' + sign);
+      var mmPin = 'MM:' + (l ? '3' : '4');
+      connect('L', 'mm', 'ADDR2:' + bus, mmPin);
+      connect('L', 'mm', mmPin, 'DOM:LB' + sign);
       connect('L', 'bus', 'DOM:LB' + sign, 'FACP:IDNet LB' + sign);
-      connect('L', 'mm', 'DOM:LB' + sign, 'MM:' + (l ? '3' : '4'));
       connect('Z', 'z', 'FACP:Z' + sign, 'DOM:Z' + sign);
       connect('Z', 'z', 'DOM:Z' + sign, 'ADDR2:Z' + sign);
       connect('P', 'p', 'FACP:P' + sign, 'DOM:P' + sign);
@@ -74,7 +75,7 @@
         'Đế Chung Mei đi kèm dùng các cọc L1/L2 và C1/C2. Đế Simplex dùng COMM±; đế còi 4098-9794 có thêm +V/−V nhận nhánh Z.'
       ],
       sequence: [
-        'Từ FACP qua domino LA đến hai đầu báo địa chỉ, rồi trở về domino LB và tủ; chân 3/4 của MM rẽ nhánh tại LB.',
+        'Từ FACP qua domino LA đến hai đầu báo địa chỉ, qua chân 3 (+) và 4 (−) của MM, rồi trở về domino LB và tủ.',
         'Cặp Z đi tới ' + variant.vi + '; cặp P đi tới chân 1/2 của MM.',
         'Đấu hai đầu thường lần lượt qua L1/C1 và L2/C2. Mắc EOL 3,3 kΩ giữa L2 và C2 ở đầu cuối.'
       ],

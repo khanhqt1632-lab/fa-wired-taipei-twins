@@ -316,10 +316,13 @@
     } else if (a === 'ADDR1' && b === 'ADDR2') {
       point(start.x, 1.61 - off);
       point(end.x, 1.61 - off);
-    } else if (a === 'ADDR2' && b === 'DOM') {
-      point(start.x, 1.41 - off);
-      point(-0.99 + off, 1.41 - off);
-      point(-0.99 + off, end.y);
+    } else if (a === 'ADDR2' && b === 'MM') {
+      point(start.x, 1.39 - off);
+      point(-1.03 + off, 1.39 - off);
+      point(-1.03 + off, end.y);
+    } else if (a === 'MM' && b === 'DOM') {
+      point(-1.11 + off, start.y);
+      point(-1.11 + off, end.y);
     } else if (a === 'DOM' && b === 'ADDR2') {
       point(-0.93 + off, start.y);
       point(-0.93 + off, 1.23 - off);
