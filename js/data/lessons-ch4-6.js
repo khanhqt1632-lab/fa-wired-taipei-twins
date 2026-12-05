@@ -135,21 +135,27 @@
     {
       id: 14, slug: 'parking-fire-shutter', chapter: 4, chapterTitle: CH4,
       title: { vi: '14. Cửa cuốn chống cháy tầng hầm', zh: '14. 停車場防火鐵捲門', en: '14. Parking Fire Shutter' },
-      modules: ['4100ES FACP', '4090-9118 IO', '4090-9101 MM', 'GD40-25A-12P', '2 × CM-W525L', 'C1-A6-03-01'],
-      sourceRef: '2.SO DO DAU DAY CUA SAP.dwg · Sơ đồ cập nhật 05/12/2026 · Catalogue 6, 7, 8',
+      modules: ['4100ES FACP', '4090-9118 IO', '4090-9101 MM', 'GD40-25A-12P', '2 × CM-WS25L', 'C1-A6-03-01'],
+      sourceRef: '2.SO DO DAU DAY CUA SAP.dwg · Bổ sung tuyến nút nhấn theo ảnh đánh dấu · Catalogue 7, 8',
       cableCode: 'L1', sceneType: 'fire_shutter',
       summary: {
         vi: 'Hai đầu báo thường qua MM báo cháy về 4100ES. Tủ phát lệnh qua IO để hạ cửa cuốn, rồi nhận tín hiệu vị trí từ công tắc hành trình.',
         zh: '兩只傳統探測器經 MM 將火警送至 4100ES。IO 發出捲門下降命令，並接收定位開關回報。',
         en: 'Two conventional detectors report through the MM to the 4100ES. The IO sends the shutter descent command and reads the limit switch.'
       },
-      defaults: { idnetOn: true, power24On: true, localDetectorAlarm: false, shutterDescendCmd: false, shutterClosedPos: false, showDetectorTerminals: false, shutterPanelOpen: false },
+      defaults: { idnetOn: true, power24On: true, localDetectorAlarm: false, shutterDescendCmd: false, shutterClosedPos: false, showDetectorTerminals: false, shutterPanelOpen: false, shutterLocal: 'idle' },
       controls: [
         { key: 'facpOpen', type: 'toggle', label: { vi: 'Mở tủ 4100ES', zh: '開啟 4100ES', en: 'Open 4100ES' } },
         { key: 'shutterPanelOpen', type: 'toggle', label: { vi: 'Mở tủ điều khiển cửa', zh: '開啟捲門控制盤', en: 'Open shutter control cabinet' } },
         { key: 'showDetectorTerminals', type: 'toggle', label: { vi: 'Tháo đầu báo để xem chân đế', zh: '拆下探測器查看底座', en: 'Expose detector bases' } },
         { key: 'localDetectorAlarm', type: 'toggle', label: { vi: 'Thử báo cháy từ đầu báo tầng hầm', zh: '停車場探測器火警測試', en: 'Trip parking detector' }, isAlarm: true },
         { key: 'shutterDescendCmd', type: 'toggle', label: { vi: 'Phát lệnh hạ cửa từ FACP', zh: 'FACP 發出下降命令', en: 'Send descent command from FACP' }, isAlarm: true },
+        { key: 'shutterLocal', type: 'select', label: { vi: 'Nút nhấn tại cửa cuốn', zh: '捲門現場按鈕', en: 'Local shutter buttons' }, options: [
+          { value: 'idle', label: { vi: 'Chờ', zh: '待機', en: 'Standby' } },
+          { value: 'up', label: { vi: 'Lên', zh: '上升', en: 'Up' } },
+          { value: 'stop', label: { vi: 'Dừng', zh: '停止', en: 'Stop' } },
+          { value: 'down', label: { vi: 'Xuống', zh: '下降', en: 'Down' } }
+        ] },
         { key: 'shutterClosedPos', type: 'toggle', label: { vi: 'Xác nhận cửa chạm công tắc hành trình', zh: '確認捲門到達定位', en: 'Confirm shutter at limit' } }
       ],
       terminalPairs: [
@@ -173,10 +179,14 @@
         ['c4', 'SHUTTER:L-', 'EOL10:B', 'L1', 'command'],
         ['m1', 'SHUTTER:DOWN NO', 'MOTOR:DOWN', 'L1', 'motor'],
         ['m2', 'SHUTTER:DOWN COM', 'MOTOR:COM', 'L1', 'motor'],
-        ['f1', 'IO:1', 'LIMIT:B', 'L1', 'feedback'],
-        ['f2', 'IO:2', 'LIMIT:A', 'L1', 'feedback'],
-        ['f3', 'LIMIT:A', 'EOL68:A', 'L1', 'feedback'],
-        ['f4', 'LIMIT:B', 'EOL68:B', 'L1', 'feedback'],
+        ['b1', 'BUTTON:UP', 'SHUTTER:PB UP', 'SS1', 'buttonUp'],
+        ['b2', 'BUTTON:STOP', 'SHUTTER:PB STOP', 'SS1', 'buttonStop'],
+        ['b3', 'BUTTON:DOWN', 'SHUTTER:PB DOWN', 'SS1', 'buttonDown'],
+        ['b4', 'BUTTON:COM', 'SHUTTER:PB COM', 'SS1', 'buttonCommon'],
+        ['f1', 'SHUTTER:FB NO', 'IO:1', 'L1', 'feedback'],
+        ['f2', 'SHUTTER:FB COM', 'IO:2', 'L1', 'feedback'],
+        ['f3', 'SHUTTER:FB NO', 'EOL68:A', 'L1', 'feedback'],
+        ['f4', 'SHUTTER:FB COM', 'EOL68:B', 'L1', 'feedback'],
         ['z1', 'MM:7', 'DET1:L1', 'L1', 'zone'],
         ['z2', 'MM:8', 'DET1:C1', 'L1', 'zone'],
         ['z3', 'DET1:L2', 'DET2:L1', 'L1', 'zone'],
@@ -184,24 +194,24 @@
         ['z5', 'DET2:L2', 'EOL33:A', 'L1', 'zone'],
         ['z6', 'DET2:C2', 'EOL33:B', 'L1', 'zone']
       ].map(function (row) {
-        return { id: row[0], from: row[1], to: row[2], code: row[3], branch: row[4], pole: ['c2', 'c4', 'm2', 'f1', 'f4'].indexOf(row[0]) >= 0 ? 1 : undefined, label: row[1] + ' → ' + row[2] };
+        return { id: row[0], from: row[1], to: row[2], code: row[3], branch: row[4], pole: ['c2', 'c4', 'm2', 'b2', 'b4', 'f2', 'f4'].indexOf(row[0]) >= 0 ? 1 : undefined, label: row[1] + ' → ' + row[2] };
       }),
       specs: [
         'Line L đi từ 4100ES LA qua domino, vào IO 3/4, sang MM 3/4 rồi về domino và 4100ES LB. Line P qua domino đến MM 1/2. Cặp S+/S− có nhãn trên domino và để trống trên DWG.',
         '4090-9118 Relay IAM T-Sense · 1 địa chỉ IDNet · tầm dây ngõ vào tối đa 152 m · 105 × 105 × 35 mm · ngõ ra SPDT 5 NC / 6 COM / 7 NO. Catalogue nêu 2 A tại 30 VDC tải thuần trở, 1/2 A tại 120 VAC tải thuần trở.',
-        'Ngõ vào lệnh L+ / L− của tủ cửa nối IO 6 / 7, với 10 kΩ bắc qua L+/L− tại tủ cửa. Nhánh ĐỊNH VỊ dùng IO 2 → cọc trên, IO 1 → cọc dưới, 6,8 kΩ song song công tắc.',
-        '4090-9101 MM · 7 (+) / 8 (−) → đế đầu báo 1 → đế đầu báo 2 → 3,3 kΩ giữa L2 và C2. Hai đầu báo nhiệt thường dùng mô hình CM-W525L và chân đế của bài 3.',
-        'Cửa cuốn 60A theo C1-A6-03-01 · hộp trục cuốn, ray đứng, lá thép mạ, mô-tơ và công tắc hành trình. Khối tủ thể hiện L+/L−, BATT, 移報 NO/COM, lệnh hạ NO/NC/COM và AC 220 V như trên DWG.',
-        'Relay tham chiếu Schneider Harmony RXM2LB1BD · 8 chân · cuộn 24 VDC A1/A2 · 2CO 5 A · 21 × 27 × 46 mm. COM 11/41, NC 12/42, NO 14/44.'
+        'Ngõ vào lệnh L+ / L− của tủ cửa nối IO 6 / 7, với 10 kΩ bắc qua L+/L− tại tủ cửa. Nhánh phản hồi từ tiếp điểm khô FB NO/COM của tủ về IO 1/2. Trở 6,8 kΩ nối song song FB NO–COM tại tủ.',
+        '4090-9101 MM · 7 (+) / 8 (−) → đế đầu báo 1 → đế đầu báo 2 → 3,3 kΩ giữa L2 và C2. Hai đầu báo nhiệt thường CM-WS25L Ø101 mm dùng chân đế của bài 3. Điện trở 3,3 kΩ đặt sát đầu báo thứ hai.',
+        'Cửa cuốn 60A theo C1-A6-03-01 · hộp trục cuốn, ray đứng, lá thép mạ, mô-tơ và công tắc hành trình. Tủ 500 × 500 mm. Trạm nút nhấn Lên / Dừng / Xuống bên hông cửa nối các ngõ điều khiển PB của tủ.',
+        'Relay minh họa LY2NJ / HH62P · vỏ trong · 8 chân cắm · bản 24 VDC · 2 bộ tiếp điểm chuyển đổi · đế PYF08A.'
       ],
       sequence: [
         '1. Tác động một đầu báo thường để MM báo cháy về 4100ES, hoặc phát lệnh trực tiếp tại 4100ES.',
         '2. IO đóng tiếp điểm 6–7. Tủ cửa nhận lệnh L+/L− và kích cặp tiếp điểm hạ NO–COM nối sang cụm cửa.',
-        '3. Xác nhận cửa đến vị trí cuối. Công tắc hành trình báo qua IO 1–2 về 4100ES.'
+        '3. Có thể thử riêng các thao tác Lên / Dừng / Xuống ngay tại cửa. Khi cửa đến vị trí cuối, tủ đóng tiếp điểm phản hồi về IO 1–2.'
       ],
       notes: [
-        'Mô phỏng theo sơ đồ sửa đổi FIRE SHUTTER CONTROL PANEL AND MONITORING trong DWG. Các cọc BATT, 移報, DOWN NC và AC 220 V được ghi nhãn theo hình, vì chi tiết này không vẽ dây tại các cọc đó.',
-        'Catalogue relay 8 chân dùng để nhận dạng RXM2LB1BD. Sơ đồ sửa đổi thể hiện tiếp điểm hạ cửa nối trực tiếp vào cụm cửa. RXM2LB1BD được trình bày riêng để xem cấu tạo.',
+        'Tuyến nút nhấn và phản hồi được cập nhật theo ảnh đánh dấu. Tên cọc PB và FB là ký hiệu chức năng dùng trong bài mô phỏng.',
+        'Relay LY2NJ và đế PYF08A được trình bày riêng để quan sát cấu tạo.',
         'Hình dáng vỏ tủ là minh họa theo tủ liên động cửa cuốn. Vị trí trên cao bên phải theo ảnh đánh dấu, cạnh cụm mô-tơ.',
         'Chế độ tự đấu dây dùng ba điện trở có sẵn theo từng vị trí. Nối cả hai chân của từng điện trở để hoàn thành mạch tương ứng.'
       ],

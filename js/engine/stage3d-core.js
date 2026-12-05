@@ -298,10 +298,15 @@
     if (!start || !end) return null;
     var z = 0.17 + (index % 4) * 0.034;
     var points = [start, new THREE.Vector3(start.x, start.y, z)];
-    if (connection.branch === 'feedback' && connection.from.indexOf('IO:') === 0) {
-      var y = 3.00 + (index % 2) * 0.09;
-      points.push(new THREE.Vector3(start.x - 0.15, start.y, z), new THREE.Vector3(start.x - 0.15, y, z),
-        new THREE.Vector3(3.06 + (index % 2) * 0.07, y, z), new THREE.Vector3(3.06 + (index % 2) * 0.07, end.y, z));
+    if (connection.branch === 'feedback' && connection.to.startsWith('IO:')) {
+      var y = 2.95 + (index % 2) * 0.09;
+      var exitX = start.x - 0.50 - (index % 2) * 0.07;
+      var ioX = end.x - 0.13 - (index % 2) * 0.08;
+      points.push(new THREE.Vector3(exitX, start.y, z), new THREE.Vector3(exitX, y, z),
+        new THREE.Vector3(ioX, y, z), new THREE.Vector3(ioX, end.y, z));
+    } else if (connection.from.startsWith('BUTTON:')) {
+      var buttonLane = 2.88 + (index % 4) * 0.055;
+      points.push(new THREE.Vector3(buttonLane, start.y, z), new THREE.Vector3(buttonLane, end.y, z));
     } else if (connection.from.startsWith('IO:') && connection.to.startsWith('MM:')) {
       var ioLane = -1.42 - (index % 2) * 0.075;
       points.push(new THREE.Vector3(ioLane, start.y, z), new THREE.Vector3(ioLane, end.y, z));
@@ -441,7 +446,7 @@
     camPitch = id === 'domino' || detectorBase ? 0.19 : 0.31;
     camDist = id === 'domino' ? Math.max(1.66, 0.8 / camera.aspect)
       : shutterRelay ? Math.max(1.24, 0.9 / camera.aspect)
-        : Math.max(detectorBase ? 2.85 : 3.0, detail.span / Math.min(0.53, 0.54 * camera.aspect));
+        : Math.max(detectorBase ? (currentLessonSlug === 'parking-fire-shutter' ? 1.1 : 2.85) : 3.0, detail.span / Math.min(0.53, 0.54 * camera.aspect));
     panOffset.set(0, 0, 0);
     updateDetailCables();
     updateCamera();
@@ -647,7 +652,7 @@
 
     // Apply current lerp values immediately so re-renders don't snap back to 0
     (animRefs.lerps || []).forEach(function (lp) {
-      if (!(lp.key in lerpState)) lerpState[lp.key] = lp.target;
+      if (!(lp.key in lerpState)) lerpState[lp.key] = lp.target == null ? lp.initial : lp.target;
       lp.apply(lerpState[lp.key]);
     });
 
@@ -880,6 +885,7 @@
 
     // 5. Smooth mechanical lerps (doors, elevator, tank water, damper blades, shutters)
     (animRefs.lerps || []).forEach(function (lp) {
+      if (lp.target == null) return;
       var cur = (lp.key in lerpState) ? lerpState[lp.key] : lp.target;
       var next = cur + (lp.target - cur) * 0.12;
       if (Math.abs(lp.target - next) < 0.002) next = lp.target;

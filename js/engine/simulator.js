@@ -534,28 +534,40 @@
         var zoneReady = online && s.power24On !== false && !missing.power && !missing.zone;
         var detectorAlarm = zoneReady && !!s.localDetectorAlarm;
         relayEnergized = online && !!(detectorAlarm || s.shutterDescendCmd);
-        var descending = relayEnergized && !missing.command && !missing.motor;
-        var atLimit = descending && !!s.shutterClosedPos;
-        loadActive = atLimit && !missing.feedback;
+        var fireCommand = relayEnergized && !missing.command;
+        var manual = s.shutterLocal || 'idle';
+        var buttonReady = !missing.buttonCommon;
+        var localDown = !fireCommand && manual === 'down' && buttonReady && !missing.buttonDown;
+        var raising = !fireCommand && manual === 'up' && buttonReady && !missing.buttonUp && !missing.motor;
+        var descending = (fireCommand || localDown) && !missing.motor;
+        var atLimit = !raising && !!s.shutterClosedPos;
+        loadActive = atLimit && online && !missing.feedback;
         shutterState = {
-          detectorAlarm: detectorAlarm, descending: descending, atLimit: atLimit,
+          detectorAlarm: detectorAlarm, descending: descending, raising: raising, atLimit: atLimit,
           branches: { idnet: online, power: s.power24On !== false && !missing.power,
-            command: relayEnergized && !missing.command, motor: descending, feedback: loadActive, zone: detectorAlarm }
+            command: fireCommand, motor: descending || raising, feedback: loadActive, zone: detectorAlarm,
+            buttonUp: raising, buttonDown: localDown, buttonStop: !fireCommand && manual === 'stop' && buttonReady && !missing.buttonStop,
+            buttonCommon: raising || localDown }
         };
-        var fault = !zoneReady || missing.command || missing.motor || missing.feedback;
-        sysState = detectorAlarm || descending ? 'ALARM' : fault ? 'TROUBLE' : 'NORMAL';
+        var fault = !zoneReady || missing.command || missing.motor || missing.feedback ||
+          missing.buttonCommon || missing.buttonUp || missing.buttonStop || missing.buttonDown;
+        sysState = detectorAlarm || fireCommand ? 'ALARM' : fault ? 'TROUBLE' : 'NORMAL';
         bannerClass = sysState.toLowerCase();
-        bannerText = loadActive
-          ? L('Cửa đã hạ hết. IO 1–2 nhận tín hiệu công tắc hành trình.', '捲門已到位，IO 1–2 收到定位訊號。', 'Shutter closed. IO 1–2 confirms the limit switch.')
-          : descending
-            ? L('Tủ cửa nhận lệnh hạ. Đang chờ tín hiệu vị trí từ IO 1–2.', '捲門正在下降，等待 IO 1–2 定位回報。', 'Shutter descending. Waiting for IO 1–2 limit feedback.')
-            : fault
-              ? L('Kiểm tra các nhánh IDNet, nguồn, lệnh hạ, phản hồi và đầu báo.', '檢查 IDNet、電源、下降命令、回報與探測器。', 'Check IDNet, power, descent, feedback and detector wiring.')
-              : L('Cửa đang mở. Ba mạch 10 kΩ, 6,8 kΩ và 3,3 kΩ sẵn sàng.', '捲門開啟。10、6.8、3.3 kΩ 迴路就緒。', 'Shutter open. The 10, 6.8 and 3.3 kΩ circuits are ready.');
+        if (loadActive) {
+          bannerText = L('Cửa đã hạ hết. Tiếp điểm FB của tủ báo về IO 1–2.', '捲門已到位，控制盤 FB 回報 IO 1–2。', 'Shutter closed. The panel FB contact reports to IO 1–2.');
+        } else if (raising) {
+          bannerText = L('Tủ nhận lệnh Lên từ nút nhấn cạnh cửa.', '控制盤收到現場上升命令。', 'The panel received an Up command from the local station.');
+        } else if (descending) {
+          bannerText = L('Tủ cửa nhận lệnh hạ. Đang chờ tín hiệu vị trí từ IO 1–2.', '捲門正在下降，等待 IO 1–2 定位回報。', 'Shutter descending. Waiting for IO 1–2 limit feedback.');
+        } else if (fault) {
+          bannerText = L('Kiểm tra dây nút nhấn, IDNet, nguồn, lệnh hạ, phản hồi và đầu báo.', '檢查按鈕、IDNet、電源、下降命令、回報與探測器。', 'Check the local buttons, IDNet, power, descent, feedback and detectors.');
+        } else {
+          bannerText = L('Tủ cửa sẵn sàng. Ba mạch 10 kΩ, 6,8 kΩ và 3,3 kΩ được giám sát.', '控制盤就緒。10、6.8、3.3 kΩ 迴路受監視。', 'Panel ready. The 10, 6.8 and 3.3 kΩ circuits are supervised.');
+        }
         parts = [
           { name: '4090-9101 MM', detail: '7–8 · 3.3 kΩ', status: detectorAlarm ? 'ALARM' : zoneReady ? 'OK' : 'TROUBLE', cls: detectorAlarm ? 'alarm' : zoneReady ? 'ok' : 'trouble' },
-          { name: '4090-9118 IO', detail: '6–7 · L+/L− · 10 kΩ', status: descending ? 'ACTIVE' : missing.command || !online ? 'TROUBLE' : 'OK', cls: descending ? 'live' : missing.command || !online ? 'trouble' : 'ok' },
-          { name: 'Limit / 定位', detail: 'IO 1–2 · 6.8 kΩ', status: loadActive ? 'CLOSED' : missing.feedback ? 'TROUBLE' : 'OPEN', cls: loadActive ? 'live' : missing.feedback ? 'trouble' : 'ok' }
+          { name: '4090-9118 IO', detail: '6–7 · L+/L− · 10 kΩ', status: fireCommand ? 'ACTIVE' : missing.command || !online ? 'TROUBLE' : 'OK', cls: fireCommand ? 'live' : missing.command || !online ? 'trouble' : 'ok' },
+          { name: 'Shutter FB NO/COM', detail: 'IO 1–2 · 6.8 kΩ', status: loadActive ? 'CLOSED' : missing.feedback ? 'TROUBLE' : 'OPEN', cls: loadActive ? 'live' : missing.feedback ? 'trouble' : 'ok' }
         ];
         break;
       }

@@ -541,6 +541,7 @@
     function detector(config, configured) {
       var item = new THREE.Group();
       item.position.set(configured.x, configured.y, -0.08);
+      item.scale.setScalar(configured.scale || 1);
       g.add(item);
       var special = configured.id === 'ADDR2';
       var sounder = special && !config.heat;
@@ -556,7 +557,7 @@
       head.name = 'detector-head-' + configured.id;
       head.userData.clickAction = 'detector-base:' + configured.id;
       if (removed) {
-        head.position.set(configured.id.endsWith('2') ? -0.96 : 0.96, 0.10, 0.36);
+        head.position.set(configured.id.endsWith('2') && !configured.scale ? -0.96 : 0.96, 0.10, 0.36);
         head.rotation.y = configured.id.endsWith('2') ? -0.32 : 0.32;
       }
       head.visible = !s.showDetectorTerminals || removed;
@@ -1114,11 +1115,12 @@
           mountedBox(g, [0.075, 1.99, 0.13], [xDoor + side * 0.68, 1.17, 0.02], 0x697784, 0x334155);
         });
         var slats = new THREE.Group();
+        slats.name = 'Rolling shutter curtain';
         g.add(slats);
         for (var i = 0; i < 25; i++) {
           mountedBox(slats, [1.31, 0.069, 0.045], [xDoor, -i * 0.075, 0.048], i % 2 ? 0xb5bcc2 : 0xa6afb6, 0x727d85);
         }
-        anim.lerps.push({ key: 'fire-shutter-height', target: shutter.atLimit ? 25 : shutter.descending ? 17 : 2, apply: function (value) {
+        anim.lerps.push({ key: 'fire-shutter-height', initial: 2, target: shutter.atLimit ? 25 : shutter.descending ? 17 : shutter.raising ? 2 : null, apply: function (value) {
           slats.position.y = 2.13;
           slats.children.forEach(function (slat, index) { slat.visible = index < value; });
         } });
@@ -1128,103 +1130,153 @@
           shutterPin('MOTOR', pin, 2.39 + i * 0.13, 2.24, 0.14, true);
         });
         shutterLabel(L('Mô-tơ', '馬達', 'Motor'), 2.45, 2.48, 0.20);
-        mountedBox(g, [0.30, 0.21, 0.14], [2.31, 0.30, 0.05], shutter.atLimit ? 0x387053 : 0x526273, 0x263549);
-        shutterPin('LIMIT', 'A', 2.26, 0.35, 0.13, true);
-        shutterPin('LIMIT', 'B', 2.26, 0.24, 0.13, true);
-        shutterLabel('定位 · LIMIT', 2.34, 0.49, 0.17);
+        var buttonX = 2.33, buttonY = 0.88;
+        var station = new THREE.Group();
+        station.name = 'Local shutter button station';
+        station.position.set(buttonX, buttonY, 0.015);
+        g.add(station);
+        mountedBox(station, [0.19, 0.34, 0.13], [0, 0, 0.035], 0xc5c9c7, 0x414e54);
+        mountedBox(station, [0.145, 0.295, 0.025], [0, 0, 0.106], 0x403d39, 0x222926);
+        [['up', '▲', 0x487751], ['stop', '■', 0xb3362e], ['down', '▼', 0x456884]].forEach(function (entry, i) {
+          var y = 0.088 - i * 0.088;
+          var key = mountedBox(station, [0.094, 0.056, 0.044], [0, y, 0.136], entry[2], 0x1c2326);
+          key.name = 'Shutter button ' + entry[0];
+          key.userData.clickAction = 'shutter-button:' + entry[0];
+          var icon = label(entry[1], { h: 0.037, fontSize: 35, bg: 'rgba(0,0,0,0)' });
+          icon.position.set(0, y, 0.162); station.add(icon);
+        });
+        ['UP', 'STOP', 'DOWN', 'COM'].forEach(function (pin, i) {
+          shutterPin('BUTTON', pin, buttonX + 0.112, buttonY + 0.111 - i * 0.073, 0.092, true);
+        });
+        shutterLabel(L('Nút nhấn', '現場按鈕', 'Local buttons'), buttonX, buttonY + 0.23, 0.17, 0.050);
+        var limit = mountedBox(g, [0.14, 0.09, 0.09], [2.24, 0.245, 0.051], shutter.atLimit ? 0x398263 : 0x576875, 0x263549);
+        limit.userData.clickAction = 'toggle:shutterClosedPos';
+        shutterLabel('定位 · LIMIT', 2.34, 0.38, 0.15, 0.049);
 
-        // Cabinet silhouette based on the shutter controller reference, located per the marked-up view.
-        var panelX = 1.80, panelY = 2.54, panelZ = 0.10;
+        // The cabinet and heat detectors share this relative scale.
+        var panelSize = 0.64;
+        var panelX = 1.89, panelY = 2.55, panelZ = 0.10;
         var panel = new THREE.Group();
         panel.name = 'Shutter control cabinet';
         panel.position.set(panelX, panelY, panelZ);
         g.add(panel);
         var shell = 0xe4e0d3, rim = 0x8a928f;
-        mountedBox(panel, [0.89, 0.66, 0.055], [0, 0, -0.055], shell, rim);
+        mountedBox(panel, [panelSize, panelSize, 0.055], [0, 0, -0.055], shell, rim);
         [-1, 1].forEach(function (side) {
-          mountedBox(panel, [0.037, 0.66, 0.20], [side * 0.426, 0, 0.024], shell, rim);
-          mountedBox(panel, [0.85, 0.035, 0.20], [0, side * 0.313, 0.024], shell, rim);
+          mountedBox(panel, [0.031, panelSize, 0.20], [side * 0.305, 0, 0.024], shell, rim);
+          mountedBox(panel, [0.61, 0.031, 0.20], [0, side * 0.305, 0.024], shell, rim);
         });
-        mountedBox(panel, [0.77, 0.45, 0.028], [0, -0.013, -0.012], 0x38594e, 0x243732);
-        mountedBox(panel, [0.18, 0.14, 0.12], [0.22, 0.11, 0.054], 0x74818b, 0x364353);
-        mountedBox(panel, [0.16, 0.10, 0.10], [-0.14, 0.11, 0.042], 0x24313b, 0x111922);
+        mountedBox(panel, [0.56, 0.47, 0.028], [0, -0.013, -0.012], 0x38594e, 0x243732);
+        mountedBox(panel, [0.14, 0.105, 0.10], [0.15, 0.185, 0.054], 0x74818b, 0x364353);
+        mountedBox(panel, [0.13, 0.086, 0.10], [-0.15, 0.173, 0.042], 0x24313b, 0x111922);
         var door = new THREE.Group();
-        door.position.set(0.433, 0, 0.127);
+        door.position.set(0.314, 0, 0.127);
         door.rotation.y = s.shutterPanelOpen ? 1.8 : 0;
         door.userData.clickAction = 'toggle:shutterPanelOpen';
         panel.add(door);
-        mountedBox(door, [0.87, 0.64, 0.041], [-0.432, 0, 0], shell, rim, { metal: 0.22 });
-        mountedBox(door, [0.62, 0.23, 0.012], [-0.44, 0.129, 0.028], 0x333e44, 0x242b30);
-        var title = label('鐵捲門控制盤', { h: 0.068, fontSize: 30, bg: '#333e44' });
-        title.position.set(-0.44, 0.174, 0.046); door.add(title);
+        mountedBox(door, [0.63, 0.63, 0.041], [-0.314, 0, 0], shell, rim, { metal: 0.22 });
+        mountedBox(door, [0.48, 0.23, 0.012], [-0.32, 0.129, 0.028], 0x333e44, 0x242b30);
+        var title = label('鐵捲門控制盤', { h: 0.053, fontSize: 30, bg: '#333e44' });
+        title.position.set(-0.32, 0.174, 0.046); door.add(title);
         ['POWER', 'FIRE', 'FAULT'].forEach(function (name, i) {
-          var x = -0.63 + i * 0.19;
+          var x = -0.46 + i * 0.14;
           var light = glowLamp([0x38a96a, 0xff322b, 0xf4ab31][i], i === 0 || i === 1 && shutter.descending, 0.022);
           light.position.set(x, 0.104, 0.053); door.add(light);
           var status = label(name, { h: 0.025, fontSize: 25, bg: '#333e44' });
           status.position.set(x, 0.062, 0.046); door.add(status);
         });
-        mountedBox(door, [0.042, 0.12, 0.024], [-0.77, -0.10, 0.037], 0x525d64, 0x313a43);
-        var p = ['L+', 'L-', 'BATT+', 'BATT-', 'FB NO', 'FB COM', 'DOWN NO', 'DOWN NC', 'DOWN COM', 'AC 1', 'AC 2'];
-        p.forEach(function (pin, i) {
-          var x = panelX - 0.33 + (i % 6) * 0.132;
-          var y = panelY + (i < 6 ? -0.05 : -0.20);
-          var connected = [0, 1, 6, 8].indexOf(i) >= 0;
-          mountedBox(g, [0.115, 0.092, 0.045], [x, y, panelZ + 0.061], 0x2d353c, 0x161e24);
-          shutterPin('SHUTTER', pin, x, y, panelZ + 0.086, connected);
-          if (s.shutterPanelOpen) shutterLabel(pin, x, y + 0.059, panelZ + 0.108, 0.032);
+        mountedBox(door, [0.042, 0.12, 0.024], [-0.55, -0.10, 0.037], 0x525d64, 0x313a43);
+        var cabinetPins = [
+          ['L+', 'L+'], ['L-', 'L−'], ['BATT+', 'BAT+'], ['BATT-', 'BAT−'], ['AC 1', 'AC1'],
+          ['FB NO', 'FB NO'], ['FB COM', 'FB C'], ['DOWN NO', 'DN NO'], ['DOWN NC', 'DN NC'], ['DOWN COM', 'DN C'],
+          ['PB UP', 'UP'], ['PB STOP', 'STOP'], ['PB DOWN', 'DN'], ['PB COM', 'COM'], ['AC 2', 'AC2']
+        ];
+        var connectedPins = new Set(lesson.terminalPairs.flatMap(function (wire) { return [wire.from, wire.to]; }));
+        cabinetPins.forEach(function (pin, i) {
+          var key = 'SHUTTER:' + pin[0], connected = connectedPins.has(key);
+          var x = panelX - 0.224 + (i % 5) * 0.112;
+          var y = panelY + 0.050 - Math.floor(i / 5) * 0.110;
+          mountedBox(g, [0.100, 0.061, 0.043], [x, y, panelZ + 0.061], 0x2d353c, 0x161e24);
+          shutterPin('SHUTTER', pin[0], x, y, panelZ + 0.086, connected);
+          if (s.shutterPanelOpen) shutterLabel(pin[1], x, y + 0.046, panelZ + 0.108, 0.030);
           if (connected && !s.shutterPanelOpen) {
-            var gland = cyl(0.019, 0.019, 0.038, 16, 0x313b41);
-            gland.position.set(x, panelY - 0.342, panelZ + 0.032);
-            g.add(gland); cableEntries.push({ key: 'SHUTTER:' + pin, mesh: gland });
+            var gland = cyl(0.012, 0.012, 0.026, 16, 0x313b41);
+            gland.position.set(x + (Math.floor(i / 5) - 1) * 0.024, panelY - panelSize / 2 - 0.011, panelZ + 0.009 + Math.floor(i / 5) * 0.038);
+            g.add(gland); cableEntries.push({ key: key, mesh: gland });
           }
         });
-        shutterLabel(L('Bảng điều khiển cửa', '鐵捲門控制盤', 'Shutter control cabinet'), panelX, panelY + 0.40, panelZ + 0.18, 0.058);
-        [['EOL10', '10 kΩ', 1.13, 2.63], ['EOL68', '6.8 kΩ', 2.31, 0.83], ['EOL33', '3.3 kΩ', 1.90, 0.30]].forEach(function (r) {
+        shutterLabel('500 × 500 mm', panelX, panelY + 0.382, panelZ + 0.18, 0.058);
+
+        var zoneY = 0.44;
+        [['EOL10', '10 kΩ', 1.17, 2.63], ['EOL68', '6.8 kΩ', 1.42, 2.10], ['EOL33', '3.3 kΩ', 0.60, zoneY]].forEach(function (r) {
           var x = r[2], y = r[3];
-          mountedBox(g, [0.30, 0.17, 0.06], [x, y, 0.03], 0x536578, 0x243447);
-          var body = cyl(0.036, 0.036, 0.13, 18, 0xdbb580);
-          body.rotation.z = Math.PI / 2; body.position.set(x, y, 0.099); g.add(body);
-          shutterPin(r[0], 'A', x - 0.11, y, 0.092, true);
-          shutterPin(r[0], 'B', x + 0.11, y, 0.092, true);
-          shutterLabel(r[1], x, y + 0.12, 0.15, 0.047);
+          mountedBox(g, [0.185, 0.101, 0.04], [x, y, 0.03], 0x536578, 0x243447);
+          var body = cyl(0.021, 0.021, 0.088, 18, 0xdbb580);
+          body.rotation.z = Math.PI / 2; body.position.set(x, y, 0.076); g.add(body);
+          shutterPin(r[0], 'A', x - 0.072, y, 0.073, true);
+          shutterPin(r[0], 'B', x + 0.072, y, 0.073, true);
+          shutterLabel(r[1], x, y + 0.095, 0.13, 0.042);
         });
-        [-0.36, 0.52].forEach(function (x, i) {
-          detector({ heat: true }, { id: 'DET' + (i + 1), x: x, y: 0.45, fitted: true,
-            alarm: shutter.detectorAlarm && i === 0, pins: ['L1', 'C1', 'L2', 'C2'], title: 'CM-W525L · ' + (i + 1) });
+        var detectorScale = panelSize * (101 / 500) / (2 * 0.39);
+        [-0.20, 0.19].forEach(function (x, i) {
+          detector({ heat: true }, { id: 'DET' + (i + 1), x: x, y: zoneY, scale: detectorScale, fitted: true,
+            alarm: shutter.detectorAlarm && i === 0, pins: ['L1', 'C1', 'L2', 'C2'], title: 'CM-WS25L · ' + (i + 1) });
+          shutterLabel('CM-WS25L · ' + (i + 1), x, zoneY + 0.115, 0.12, 0.045);
         });
 
-        // Reference relay from catalogue 6. The parking DWG does not wire this part.
+        // Transparent LY2NJ and a separate PYF08A socket, shown as in the product reference.
         var relay = new THREE.Group();
-        relay.name = 'Schneider RXM2LB1BD';
-        relay.position.set(-0.27, 1.33, 0.06);
-        relay.rotation.y = -0.34;
+        relay.name = 'LY2NJ relay assembly';
+        relay.position.set(-0.32, 1.17, 0.14);
         relay.userData.inspect = 'shutter-relay';
         g.add(relay);
-        mountedBox(relay, [0.25, 0.32, 0.046], [0, 0, -0.17], 0x262e34, 0x161b20);
-        var pinNames = ['12', '14', '11', 'A1', '42', '44', '41', 'A2'];
-        pinNames.forEach(function (pin, i) {
-          var x = i < 4 ? -0.075 : 0.075;
-          var y = 0.109 - (i % 4) * 0.071;
-          var blade = mountedBox(relay, [0.024, 0.018, 0.076], [x, y, -0.225], 0xc7c8bd, 0x5e6568, { metal: 0.70 });
-          blade.name = 'RXM pin ' + pin;
-        });
-        var coil = cyl(0.066, 0.066, 0.115, 28, 0xa56833, { metal: 0.47 });
-        coil.rotation.z = Math.PI / 2; coil.position.set(0, -0.049, -0.057); relay.add(coil);
+        var plug = new THREE.Group();
+        plug.position.set(-0.18, -0.01, 0.03);
+        plug.rotation.y = -0.37;
+        relay.add(plug);
+        mountedBox(plug, [0.245, 0.036, 0.189], [0, -0.166, 0], 0x1f2528, 0x11181d);
+        var relayCase = new THREE.Mesh(new THREE.BoxGeometry(0.239, 0.344, 0.184),
+          new THREE.MeshStandardMaterial({ color: 0xe1eff1, transparent: true, opacity: 0.26, roughness: 0.16, depthWrite: false }));
+        relayCase.position.y = 0.012;
+        plug.add(relayCase);
+        mountedBox(plug, [0.164, 0.212, 0.025], [-0.018, -0.022, 0.052], 0xc6c2b3, 0x767e7f, { metal: 0.45 });
+        mountedBox(plug, [0.035, 0.024, 0.028], [-0.020, 0.001, 0.069], 0xd7cfad, 0x77776b);
+        var coil = cyl(0.06, 0.06, 0.093, 28, 0xb57639, { metal: 0.43 });
+        coil.rotation.z = Math.PI / 2; coil.position.set(0.010, -0.054, -0.026); plug.add(coil);
         [-1, 1].forEach(function (side) {
-          mountedBox(relay, [0.031, 0.021, 0.25], [side * 0.073, 0.055, -0.019], 0xbb963f, 0x69542b, { metal: 0.58 });
-          mountedBox(relay, [0.025, 0.081, 0.065], [side * 0.071, 0.107, 0.067], 0xbcc2c1, 0x707779);
+          mountedBox(plug, [0.015, 0.18, 0.026], [side * 0.078, 0.044, -0.042], 0xbfa86d, 0x77633f, { metal: 0.6 });
+          for (var row = 0; row < 4; row++) {
+            var blade = mountedBox(plug, [0.024, 0.061, 0.010], [side * 0.074, -0.208, -0.064 + row * 0.042],
+              0xc2c9cb, 0x6c7378, { metal: 0.68 });
+            blade.name = 'LY2NJ blade ' + ((side < 0 ? 0 : 4) + row + 1);
+          }
         });
-        var relayCase = new THREE.Mesh(new THREE.BoxGeometry(0.245, 0.317, 0.456),
-          new THREE.MeshStandardMaterial({ color: 0x71868e, transparent: true, opacity: 0.33, roughness: 0.23, depthWrite: false }));
-        relay.add(relayCase);
-        var relayFace = mountedBox(relay, [0.238, 0.308, 0.017], [0, 0, 0.226], 0x333c3d, 0x182220);
-        mountedBox(relay, [0.076, 0.032, 0.016], [0.045, 0.103, 0.242], 0xb6bca7, 0x54594d);
-        mountedBox(relay, [0.046, 0.035, 0.015], [0.064, -0.103, 0.243], 0x337558, 0x1c4733);
-        var relayTag = label('Schneider', { h: 0.038, fontSize: 30, bg: '#333c3d' });
-        relayTag.position.set(0, -0.028, 0.246); relay.add(relayTag);
-        details['shutter-relay'] = { part: relay, anchor: relayFace, name: 'Schneider RXM2LB1BD' };
-        shutterLabel('RXM2LB1BD · ' + L('Tham chiếu', '參考', 'Reference'), -0.27, 1.57, 0.24, 0.054);
+        var sticker = mountedBox(plug, [0.206, 0.008, 0.152], [0, 0.186, 0], 0xdedfd6, 0x929894);
+        var relayTag = label('LY2NJ', { h: 0.045, fontSize: 32, color: '#242b2e', bg: '#dedfd6' });
+        relayTag.position.set(0, 0.13, 0.098); plug.add(relayTag);
+
+        var socket = new THREE.Group();
+        socket.name = 'PYF08A socket';
+        socket.position.set(0.16, 0, 0);
+        relay.add(socket);
+        mountedBox(socket, [0.20, 0.53, 0.10], [0, 0, 0], 0x24272a, 0x101518);
+        mountedBox(socket, [0.18, 0.195, 0.044], [0, 0.013, 0.061], 0x292e31, 0x151b1e);
+        [-1, 1].forEach(function (side) {
+          for (var slot = 0; slot < 4; slot++) {
+            mountedBox(socket, [0.042, 0.014, 0.008], [side * 0.046, -0.058 + slot * 0.049, 0.087], 0x111519, 0x111519);
+          }
+          [-0.209, -0.141, 0.151, 0.218].forEach(function (y) {
+            var terminal = screw(null, false);
+            terminal.scale.setScalar(0.48);
+            terminal.position.set(side * 0.050, y, 0.070);
+            socket.add(terminal);
+          });
+        });
+        mountedBox(socket, [0.090, 0.043, 0.033], [0, -0.278, 0.018], 0xe79f21, 0xa36a14);
+        var socketTag = label('PYF08A', { h: 0.033, fontSize: 24 });
+        socketTag.position.set(0, -0.105, 0.089); socket.add(socketTag);
+        details['shutter-relay'] = { part: relay, anchor: sticker, name: 'LY2NJ / PYF08A' };
+        shutterLabel('LY2NJ · PYF08A', -0.32, 1.53, 0.25, 0.054);
         break;
       }
 
