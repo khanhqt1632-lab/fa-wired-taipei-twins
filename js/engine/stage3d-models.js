@@ -118,9 +118,10 @@
   };
 
   /* Addressable module with every screw position 1..8 per datasheet */
-  function buildModule(dev, type, sim) {
+  function buildModule(dev, type, sim, detailed) {
     var def = PIN_DEFS[type] || PIN_DEFS.IO;
     if (type === 'MM') return buildZoneModule(dev, def, sim);
+    if (type === 'IO' && detailed) return buildRelayIAM(dev, def, sim);
     var g = new THREE.Group();
     var screws = [];
     var small = def.count === 4;
@@ -197,6 +198,60 @@
     title.position.set(0, -0.40, 0.29);
     group.add(title);
     return { group: group, screws: screws, height: 0.86 };
+  }
+
+  // Front assembly and square back box shown in Simplex S4090-0007 and 574-874.
+  function buildRelayIAM(dev, definition, sim) {
+    var group = new THREE.Group(), screws = [];
+    group.name = 'Simplex 4090-9118 Relay IAM';
+    mountedBox(group, [0.93, 0.92, 0.045], [0, 0, -0.049], 0x767f85, 0x434a51);
+    [-1, 1].forEach(function (side) {
+      mountedBox(group, [0.037, 0.95, 0.29], [side * 0.456, 0, 0.048], 0x9ba6af, 0x535f68, { metal: 0.64 });
+      mountedBox(group, [0.90, 0.040, 0.29], [0, side * 0.456, 0.048], 0x9ba6af, 0x535f68, { metal: 0.64 });
+      var y = side * 0.458;
+      var flange = new THREE.Shape();
+      flange.moveTo(-0.50, y - 0.065); flange.lineTo(0.50, y - 0.065);
+      flange.lineTo(0.53, y - 0.039); flange.lineTo(0.53, y + 0.039);
+      flange.lineTo(0.50, y + 0.065); flange.lineTo(-0.50, y + 0.065);
+      flange.lineTo(-0.53, y + 0.039); flange.lineTo(-0.53, y - 0.039); flange.closePath();
+      [-0.42, -0.24, 0.24, 0.42].forEach(function (x) {
+        var hole = new THREE.Path();
+        if (Math.abs(x) > 0.4) {
+          hole.absellipse(x, y, 0.055, 0.023, 0, 2 * Math.PI, true, x < 0 ? side * 0.42 : -side * 0.42);
+        } else hole.absarc(x, y, 0.022, 0, 2 * Math.PI, true);
+        flange.holes.push(hole);
+      });
+      var strap = new THREE.Mesh(new THREE.ExtrudeGeometry(flange, { depth: 0.029, bevelEnabled: false }),
+        std(0xc0c8cc, { metal: 0.63, rough: 0.35 }));
+      strap.position.z = 0.193;
+      group.add(strap);
+    });
+    mountedBox(group, [0.61, 0.76, 0.19], [0, 0, 0.22], 0x191d20, 0x343b42);
+    mountedBox(group, [0.23, 0.32, 0.013], [0, -0.125, 0.32], 0xd9ddd9, 0x728086);
+    var face = label('SIMPLEX', { h: 0.037, fontSize: 28, color: '#202625', bg: '#d9ddd9' });
+    face.position.set(0, -0.035, 0.332); group.add(face);
+    var pid = label('4090-9118', { h: 0.036, fontSize: 28, color: '#202625', bg: '#d9ddd9' });
+    pid.position.set(0, -0.087, 0.332); group.add(pid);
+    mountedBox(group, [0.20, 0.06, 0.020], [0, -0.215, 0.335], 0x16191b, 0x353d42);
+    for (var i = 0; i < 8; i++) {
+      mountedBox(group, [0.011, 0.034, 0.008], [-0.083 + i * 0.024, -0.215 + (i === 0 ? 0.007 : -0.005), 0.35], 0xdbddce, false);
+    }
+    var on = sim.idnetV > 0;
+    var led = sphere(0.021, on ? 0xf43f35 : 0x631c1c, on);
+    led.position.set(0.194, -0.225, 0.34); group.add(led);
+    for (var pin = 1; pin <= 7; pin++) {
+      var x = pin <= 4 ? -0.292 : 0.292;
+      var y = 0.261 - ((pin - 1) % 4) * 0.173;
+      var key = dev + ':' + pin;
+      mountedBox(group, [0.133, 0.145, 0.074], [x, y, 0.298], 0xe0e3dd, 0x697177);
+      var terminal = screw(key, true);
+      terminal.scale.setScalar(0.66);
+      terminal.position.set(x, y, 0.341);
+      group.add(terminal); screws.push({ key: key, mesh: terminal });
+      var pinTag = label(pin + ' ' + definition.pins[pin], { h: 0.045, fontSize: 24 });
+      pinTag.position.set(x * 1.6, y, 0.355); group.add(pinTag);
+    }
+    return { group: group, screws: screws, height: 1.04 };
   }
 
   function buildStrip(endpoints, side, titleText) {
@@ -1038,6 +1093,21 @@
           g.add(terminal);
           if (key) screws.push({ key: key, mesh: terminal });
         }
+        var dominoPins = ['LA+', 'LA-', 'LB+', 'LB-', 'P+', 'P-', 'S+', 'S-'];
+        var strip = buildDomino(dominoPins.map(function (pin) {
+          return { key: /^S/.test(pin) ? null : 'DOM:' + pin, label: pin.replace(/^L[AB]/, 'L') };
+        }), false);
+        strip.group.position.set(-2.19, 1.20, -0.055);
+        strip.group.scale.setScalar(1.62);
+        strip.group.userData.inspect = 'domino';
+        g.add(strip.group);
+        dominoPins.slice(0, 6).forEach(function (pin, i) {
+          var key = 'DOM:' + pin;
+          screws.push({ key: key, mesh: strip.poles[i][0] });
+          terminalSides[key] = strip.poles[i][1];
+        });
+        details.domino = { part: strip.group, anchor: strip.cover, name: root.FAWired.PBL_DOMINO.model };
+        shutterLabel('GD40-25A-12P', -2.19, 1.92, 0.12);
         var xDoor = 1.52;
         mountedBox(g, [1.46, 0.24, 0.34], [xDoor, 2.28, 0.02], 0x727d85, 0x334155);
         [-1, 1].forEach(function (side) {
@@ -1063,16 +1133,54 @@
         shutterPin('LIMIT', 'B', 2.26, 0.24, 0.13, true);
         shutterLabel('定位 · LIMIT', 2.34, 0.49, 0.17);
 
-        mountedBox(g, [1.06, 0.42, 0.13], [-0.22, 2.04, 0.02], 0x405268, 0x1e293b);
-        shutterLabel(L('Tủ điều khiển cửa', '鐵捲門控制盤', 'Shutter control panel'), -0.22, 2.32, 0.12);
+        // Cabinet silhouette based on the shutter controller reference, located per the marked-up view.
+        var panelX = 1.80, panelY = 2.54, panelZ = 0.10;
+        var panel = new THREE.Group();
+        panel.name = 'Shutter control cabinet';
+        panel.position.set(panelX, panelY, panelZ);
+        g.add(panel);
+        var shell = 0xe4e0d3, rim = 0x8a928f;
+        mountedBox(panel, [0.89, 0.66, 0.055], [0, 0, -0.055], shell, rim);
+        [-1, 1].forEach(function (side) {
+          mountedBox(panel, [0.037, 0.66, 0.20], [side * 0.426, 0, 0.024], shell, rim);
+          mountedBox(panel, [0.85, 0.035, 0.20], [0, side * 0.313, 0.024], shell, rim);
+        });
+        mountedBox(panel, [0.77, 0.45, 0.028], [0, -0.013, -0.012], 0x38594e, 0x243732);
+        mountedBox(panel, [0.18, 0.14, 0.12], [0.22, 0.11, 0.054], 0x74818b, 0x364353);
+        mountedBox(panel, [0.16, 0.10, 0.10], [-0.14, 0.11, 0.042], 0x24313b, 0x111922);
+        var door = new THREE.Group();
+        door.position.set(0.433, 0, 0.127);
+        door.rotation.y = s.shutterPanelOpen ? 1.8 : 0;
+        door.userData.clickAction = 'toggle:shutterPanelOpen';
+        panel.add(door);
+        mountedBox(door, [0.87, 0.64, 0.041], [-0.432, 0, 0], shell, rim, { metal: 0.22 });
+        mountedBox(door, [0.62, 0.23, 0.012], [-0.44, 0.129, 0.028], 0x333e44, 0x242b30);
+        var title = label('鐵捲門控制盤', { h: 0.068, fontSize: 30, bg: '#333e44' });
+        title.position.set(-0.44, 0.174, 0.046); door.add(title);
+        ['POWER', 'FIRE', 'FAULT'].forEach(function (name, i) {
+          var x = -0.63 + i * 0.19;
+          var light = glowLamp([0x38a96a, 0xff322b, 0xf4ab31][i], i === 0 || i === 1 && shutter.descending, 0.022);
+          light.position.set(x, 0.104, 0.053); door.add(light);
+          var status = label(name, { h: 0.025, fontSize: 25, bg: '#333e44' });
+          status.position.set(x, 0.062, 0.046); door.add(status);
+        });
+        mountedBox(door, [0.042, 0.12, 0.024], [-0.77, -0.10, 0.037], 0x525d64, 0x313a43);
         var p = ['L+', 'L-', 'BATT+', 'BATT-', 'FB NO', 'FB COM', 'DOWN NO', 'DOWN NC', 'DOWN COM', 'AC 1', 'AC 2'];
         p.forEach(function (pin, i) {
-          var x = -0.65 + (i % 6) * 0.17;
-          var y = i < 6 ? 2.06 : 1.89;
-          shutterPin('SHUTTER', pin, x, y, 0.11, [0, 1, 6, 8].indexOf(i) >= 0);
-          shutterLabel(pin, x, y + 0.066, 0.148, 0.034);
+          var x = panelX - 0.33 + (i % 6) * 0.132;
+          var y = panelY + (i < 6 ? -0.05 : -0.20);
+          var connected = [0, 1, 6, 8].indexOf(i) >= 0;
+          mountedBox(g, [0.115, 0.092, 0.045], [x, y, panelZ + 0.061], 0x2d353c, 0x161e24);
+          shutterPin('SHUTTER', pin, x, y, panelZ + 0.086, connected);
+          if (s.shutterPanelOpen) shutterLabel(pin, x, y + 0.059, panelZ + 0.108, 0.032);
+          if (connected && !s.shutterPanelOpen) {
+            var gland = cyl(0.019, 0.019, 0.038, 16, 0x313b41);
+            gland.position.set(x, panelY - 0.342, panelZ + 0.032);
+            g.add(gland); cableEntries.push({ key: 'SHUTTER:' + pin, mesh: gland });
+          }
         });
-        [['EOL10', '10 kΩ', -0.46, 1.55], ['EOL68', '6.8 kΩ', 2.31, 0.83], ['EOL33', '3.3 kΩ', 1.90, 0.30]].forEach(function (r) {
+        shutterLabel(L('Bảng điều khiển cửa', '鐵捲門控制盤', 'Shutter control cabinet'), panelX, panelY + 0.40, panelZ + 0.18, 0.058);
+        [['EOL10', '10 kΩ', 1.13, 2.63], ['EOL68', '6.8 kΩ', 2.31, 0.83], ['EOL33', '3.3 kΩ', 1.90, 0.30]].forEach(function (r) {
           var x = r[2], y = r[3];
           mountedBox(g, [0.30, 0.17, 0.06], [x, y, 0.03], 0x536578, 0x243447);
           var body = cyl(0.036, 0.036, 0.13, 18, 0xdbb580);
@@ -1082,24 +1190,41 @@
           shutterLabel(r[1], x, y + 0.12, 0.15, 0.047);
         });
         [-0.36, 0.52].forEach(function (x, i) {
-          detector({ heat: false }, { id: 'DET' + (i + 1), x: x, y: 0.45, fitted: true,
-            alarm: shutter.detectorAlarm && i === 0, pins: ['L1', 'C1', 'L2', 'C2'], title: 'Chung Mei · ' + (i + 1) });
+          detector({ heat: true }, { id: 'DET' + (i + 1), x: x, y: 0.45, fitted: true,
+            alarm: shutter.detectorAlarm && i === 0, pins: ['L1', 'C1', 'L2', 'C2'], title: 'CM-W525L · ' + (i + 1) });
         });
 
         // Reference relay from catalogue 6. The parking DWG does not wire this part.
-        var refX = -0.33, refY = 1.10;
-        mountedBox(g, [0.33, 0.40, 0.088], [refX, refY, 0.025], 0x273345, 0x111c27);
-        mountedBox(g, [0.20, 0.27, 0.21], [refX, refY, 0.16], 0x424b54, 0x252c32, { metal: 0.16 });
-        var relayCase = new THREE.Mesh(new THREE.BoxGeometry(0.237, 0.305, 0.245),
-          new THREE.MeshStandardMaterial({ color: 0xb6cad9, transparent: true, opacity: 0.46, roughness: 0.2, depthWrite: false }));
-        relayCase.position.set(refX, refY, 0.16); g.add(relayCase);
-        ['12', '14', '11', 'A1', '42', '44', '41', 'A2'].forEach(function (pin, i) {
-          var x = refX + (i < 4 ? -0.14 : 0.14);
-          var y = refY + 0.14 - (i % 4) * 0.093;
-          shutterPin('', pin, x, y, 0.086, false);
-          shutterLabel(pin, x + (i < 4 ? -0.067 : 0.067), y, 0.12, 0.036);
+        var relay = new THREE.Group();
+        relay.name = 'Schneider RXM2LB1BD';
+        relay.position.set(-0.27, 1.33, 0.06);
+        relay.rotation.y = -0.34;
+        relay.userData.inspect = 'shutter-relay';
+        g.add(relay);
+        mountedBox(relay, [0.25, 0.32, 0.046], [0, 0, -0.17], 0x262e34, 0x161b20);
+        var pinNames = ['12', '14', '11', 'A1', '42', '44', '41', 'A2'];
+        pinNames.forEach(function (pin, i) {
+          var x = i < 4 ? -0.075 : 0.075;
+          var y = 0.109 - (i % 4) * 0.071;
+          var blade = mountedBox(relay, [0.024, 0.018, 0.076], [x, y, -0.225], 0xc7c8bd, 0x5e6568, { metal: 0.70 });
+          blade.name = 'RXM pin ' + pin;
         });
-        shutterLabel('RXM2LB1BD · ' + L('Tham chiếu', '參考', 'Reference'), refX, refY + 0.29, 0.16, 0.055);
+        var coil = cyl(0.066, 0.066, 0.115, 28, 0xa56833, { metal: 0.47 });
+        coil.rotation.z = Math.PI / 2; coil.position.set(0, -0.049, -0.057); relay.add(coil);
+        [-1, 1].forEach(function (side) {
+          mountedBox(relay, [0.031, 0.021, 0.25], [side * 0.073, 0.055, -0.019], 0xbb963f, 0x69542b, { metal: 0.58 });
+          mountedBox(relay, [0.025, 0.081, 0.065], [side * 0.071, 0.107, 0.067], 0xbcc2c1, 0x707779);
+        });
+        var relayCase = new THREE.Mesh(new THREE.BoxGeometry(0.245, 0.317, 0.456),
+          new THREE.MeshStandardMaterial({ color: 0x71868e, transparent: true, opacity: 0.33, roughness: 0.23, depthWrite: false }));
+        relay.add(relayCase);
+        var relayFace = mountedBox(relay, [0.238, 0.308, 0.017], [0, 0, 0.226], 0x333c3d, 0x182220);
+        mountedBox(relay, [0.076, 0.032, 0.016], [0.045, 0.103, 0.242], 0xb6bca7, 0x54594d);
+        mountedBox(relay, [0.046, 0.035, 0.015], [0.064, -0.103, 0.243], 0x337558, 0x1c4733);
+        var relayTag = label('Schneider', { h: 0.038, fontSize: 30, bg: '#333c3d' });
+        relayTag.position.set(0, -0.028, 0.246); relay.add(relayTag);
+        details['shutter-relay'] = { part: relay, anchor: relayFace, name: 'Schneider RXM2LB1BD' };
+        shutterLabel('RXM2LB1BD · ' + L('Tham chiếu', '參考', 'Reference'), -0.27, 1.57, 0.24, 0.054);
         break;
       }
 

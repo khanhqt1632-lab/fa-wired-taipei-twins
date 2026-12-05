@@ -530,6 +530,7 @@
         var missing = s.shutterMissing || {};
         eolText = '10 / 6.8 / 3.3 kΩ';
         var online = s.idnetOn !== false && !missing.idnet;
+        idnetMa = online ? 0.8 * 2 : 0;
         var zoneReady = online && s.power24On !== false && !missing.power && !missing.zone;
         var detectorAlarm = zoneReady && !!s.localDetectorAlarm;
         relayEnergized = online && !!(detectorAlarm || s.shutterDescendCmd);
