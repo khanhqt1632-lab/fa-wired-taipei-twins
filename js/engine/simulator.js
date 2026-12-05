@@ -152,6 +152,7 @@
 
     // Missing required wires
     var missingLabels = [];
+    var missingBranches = {};
     var idnetMissing = false;
     var powerMissing = false;
     var lampConnected = false;
@@ -161,6 +162,7 @@
 
     reqs.forEach(function (r, idx) {
       var isMatched = !!matchedReq[idx];
+      if (r.branch && (!isMatched || matchedReq[idx].wrongCable)) missingBranches[r.branch] = true;
       var pairStr = r.from + ' ' + r.to;
       if (pairStr.indexOf('IDNet') >= 0 && (!isMatched || (lesson.sceneType === 'pbl' && matchedReq[idx].wrongCable))) idnetMissing = true;
       if ((pairStr.indexOf('EPS:') >= 0 || pairStr.indexOf('DB:AC_') >= 0) && !isMatched) powerMissing = true;
@@ -226,7 +228,7 @@
     var rawScore = totalChecks > 0 ? ((earnedPoints - wrongCount * 0.25) / totalChecks) * 100 : 100;
     var score = Math.max(0, Math.min(100, Math.round(rawScore)));
     var allComplete = matchedCount === reqs.length && wrongCount === 0 && eolOk;
-    if (lesson.sceneType === 'pbl') allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
+    if (lesson.sceneType === 'pbl' || lesson.detector) allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
     var allPerfect = allComplete && (lesson.eolValue > 0 || eolNum === 0);
 
     if (allPerfect) {
@@ -252,6 +254,13 @@
     if ('wireNoOn' in (lesson.defaults || {})) overrides.wireNoOn = hornNoConnected;
     if ('peGroundOn' in (lesson.defaults || {})) overrides.peGroundOn = peConnected;
     if (lesson.eolValue > 0 && !eolOk) overrides.eolFault = 'open';
+    if (lesson.detector) {
+      if (missingBranches.bus) overrides.idnetOn = false;
+      if (missingBranches.mm) overrides.mmConnected = false;
+      if (missingBranches.p) overrides.power24On = false;
+      if (missingBranches.z) overrides.zOn = false;
+      if (missingBranches.zone) overrides.eolFault = 'open';
+    }
 
     return {
       score: score,
@@ -293,6 +302,7 @@
       'Circuit normal · IDNet SLC & EOL supervision stable.'
     );
     var parts = [];
+    var detectorState = null;
     var relayEnergized = false;
     var loadActive = false;
 
@@ -318,48 +328,42 @@
         break;
       }
 
-      case 'smoke_co':
-        if (s.auxCoPowerOn && s.power24On && s.headFitted) dcMa += 12;
-        if (!s.idnetOn || !s.headFitted) {
-          sysState = 'TROUBLE'; bannerClass = 'trouble';
-          bannerText = !s.headFitted
-            ? L('TROUBLE: Đầu báo đã bị tháo khỏi đế 4098-9792 (MISSING)!', 'TROUBLE：探測器本體已自 4098-9792 底座拔除 (MISSING)！', 'TROUBLE: Sensor head removed from 4098-9792 base (MISSING)!')
-            : L('Mất nguồn bus IDNet!', 'IDNet 通訊迴路中斷！', 'IDNet bus communication lost!');
-        } else if (s.smokeTest || (s.coTest && s.auxCoPowerOn)) {
-          sysState = 'ALARM'; bannerClass = 'alarm'; idnetMa += 2.2;
-          bannerText = s.smokeTest
-            ? L('FIRE ALARM: Đầu báo khói 4098-9714 phát hiện khói!', 'FIRE ALARM：4098-9714 光電偵煙探測器偵測到煙霧！', 'FIRE ALARM: 4098-9714 photoelectric sensor detected smoke!')
-            : L('CO ALARM: Cảm biến khí CO vượt ngưỡng (>70 ppm)!', 'CO ALARM：一氧化碳濃度超標 (>70 ppm)！', 'CO ALARM: Carbon monoxide sensor exceeded threshold (>70 ppm)!');
-        } else if (!s.auxCoPowerOn) {
-          sysState = 'SUPERVISORY'; bannerClass = 'supervisory';
-          bannerText = L('Đầu báo khói 2 dây hoạt động · Đầu báo Khói+CO thiếu nguồn 24VDC (Line B/P).', '2線式偵煙正常 · CO 複合探測器尚未接通 24VDC 電源 (Line B/P)。', '2-wire smoke sensor online · Smoke+CO sensor missing 24VDC (Line B/P).');
-        } else {
-          bannerText = L('Cả 2 đầu báo hoạt động ổn định · LED đỏ nháy chu kỳ quét IDNet.', '兩顆探測器皆正常連線 · 隨 IDNet 輪詢閃爍紅燈。', 'Both sensors online · Red LEDs pulsing on IDNet poll.');
-        }
-        parts = [
-          { name: '4098-9714 (2-Wire)', detail: s.headFitted && s.idnetOn ? (s.smokeTest ? 'SMOKE ALARM' : 'Polling 400µA') : L('Mất kết nối', '離線', 'Offline'), status: s.smokeTest ? 'ALARM' : (s.headFitted ? 'OK' : 'OFF'), cls: s.smokeTest ? 'alarm' : (s.headFitted ? 'ok' : 'off') },
-          { name: 'Smoke + CO (4-Wire)', detail: (s.auxCoPowerOn && s.headFitted) ? (s.coTest ? 'CO ALARM' : 'IDNet + 24V Line B OK') : L('Thiếu 24V / Tháo đầu', '缺 24V / 拔除本體', 'Missing 24V / Head off'), status: s.coTest ? 'ALARM' : (s.auxCoPowerOn ? 'OK' : 'OFF'), cls: s.coTest ? 'alarm' : (s.auxCoPowerOn ? 'ok' : 'off') }
-        ];
-        break;
-
-      case 'zam_zone':
-        if (s.power24On) dcMa += s.heatTriggered ? 72 : 16;
-        if (!s.idnetOn || !s.power24On || s.eolFault === 'open') {
-          sysState = 'TROUBLE'; bannerClass = 'trouble';
-          bannerText = !s.power24On
-            ? L('TROUBLE: Mất nguồn 24VDC Line P cho 4090-9101 (MM)!', 'TROUBLE：4090-9101 (MM) 失去 P 線 24VDC 電源！', 'TROUBLE: 24VDC P-Line supply lost on 4090-9101 (MM)!')
-            : L('TROUBLE: Hở mạch trở cuối tuyến 3.3kΩ!', 'TROUBLE：傳統迴路末端 3.3kΩ 終端電阻開路！', 'TROUBLE: 3.3kΩ EOL resistor open fault on conventional zone!');
-        } else if (s.heatTriggered || s.eolFault === 'short') {
+      case 'detector_loop': {
+        var primaryReady = s.idnetOn && s.headFitted;
+        var zoneReady = s.idnetOn && s.mmConnected && s.power24On && s.eolFault === 'normal';
+        var primaryAlarm = primaryReady && s.detectorTest === 'address';
+        var accessoryAlarm = s.idnetOn && (!lesson.detector.heat || s.zOn) && s.detectorTest === 'accessory';
+        var zoneAlarm = zoneReady && s.detectorTest === 'zone';
+        var alarm = primaryAlarm || accessoryAlarm || zoneAlarm;
+        var sounder = !lesson.detector.heat && s.idnetOn && s.zOn && alarm;
+        var normal = primaryReady && zoneReady && s.zOn;
+        detectorState = { primaryAlarm: primaryAlarm, accessoryAlarm: accessoryAlarm, zoneAlarm: zoneAlarm, sounder: sounder,
+          branches: { bus: s.idnetOn, mm: s.idnetOn && s.mmConnected, p: s.power24On, z: s.zOn, zone: zoneReady } };
+        idnetMa = s.idnetOn ? (s.headFitted ? 0.8 : 0.4) : 0;
+        dcMa = (s.power24On ? (zoneAlarm ? 72 : 16) : 0) + (sounder ? 20 : 0);
+        dcV = s.power24On || s.zOn ? 24 : 0;
+        loadActive = sounder;
+        if (alarm) {
           sysState = 'ALARM'; bannerClass = 'alarm';
-          bannerText = L('FIRE ALARM: Đầu báo nhiệt thường đóng tiếp điểm L1-C1 (Module MM 4090-9101)!', 'FIRE ALARM：傳統差動探測器導通 L1-C1 (4090-9101 觸發區域火警)！', 'FIRE ALARM: Conventional heat detector shorted L1-C1 on 4090-9101 (MM)!');
+          bannerText = zoneAlarm ? L('Báo cháy từ tuyến thường L1 qua MM.', 'MM 回報 L1 傳統迴路火警。', 'Alarm from conventional Line L1 via MM.')
+            : L('Đầu báo địa chỉ gửi báo động qua IDNet.', '定址探測器經 IDNet 回報警報。', 'The addressable detector reports an alarm via IDNet.');
+        } else if (!normal) {
+          sysState = 'TROUBLE'; bannerClass = 'trouble';
+          bannerText = L('Kiểm tra IDNet, đầu báo đã lắp, nguồn Z/P và EOL 3,3 kΩ.', '檢查 IDNet、探頭、Z/P 電源及 3.3 kΩ 終端。', 'Check IDNet, detector head, Z/P supplies and the 3.3 kΩ EOL.');
         } else {
-          bannerText = L('Vòng đầu báo thường ổn định · Giám sát 3.3kΩ (≈7.2 mA trên chân 7-8).', '傳統探測器迴路正常 · 3.3kΩ 監視電流穩定 (端子 7-8 約 7.2 mA)。', 'Conventional zone normal · 3.3kΩ EOL supervising ~7.2 mA across Pins 7-8.');
+          bannerText = L('Vòng địa chỉ và tuyến thường L1 hoạt động bình thường.', '定址與 L1 傳統迴路正常。', 'Addressable loop and conventional Line L1 are normal.');
+        }
+        function detectorPart(name, detail, ready, active) {
+          return { name: name, detail: detail, status: active ? 'ALARM' : ready ? 'OK' : 'TROUBLE', cls: active ? 'alarm' : ready ? 'ok' : 'off' };
         }
         parts = [
-          { name: '4090-9101 (MM)', detail: s.power24On ? '24V Line P OK' : L('Mất 24V (1,2)', '失去 24V (1,2)', '24V Lost (1,2)'), status: s.power24On ? 'LIVE' : 'OFF', cls: s.power24On ? 'live' : 'off' },
-          { name: L('Nhóm đầu báo thường', '傳統差動探測器組', 'Conventional Zone'), detail: s.heatTriggered ? 'ALARM (L1-C1)' : (s.eolFault === 'open' ? L('Hở mạch 3.3kΩ', '3.3kΩ 開路', '3.3kΩ Open') : '3.3kΩ EOL OK'), status: s.heatTriggered ? 'ALARM' : (s.eolFault === 'open' ? 'OFF' : 'OK'), cls: s.heatTriggered ? 'alarm' : (s.eolFault === 'open' ? 'off' : 'ok') }
+          detectorPart(lesson.detector.head, 'IDNet · LA/LB', primaryReady, primaryAlarm),
+          detectorPart(root.FAWired.I18n.pick(lesson.detector.variant), sounder ? 'Z · 88 dBA / 20 mA' : 'L + Z', s.idnetOn && s.zOn, accessoryAlarm || sounder),
+          detectorPart('4090-9101 MM', '1/2 P · 3/4 L · 7/8 L1', zoneReady, zoneAlarm),
+          detectorPart(lesson.detector.conventional + ' × 2', 'L1/C1 → L2/C2 · EOL 3.3 kΩ', zoneReady, zoneAlarm)
         ];
         break;
+      }
 
       case 'isolator':
         if (!s.idnetOn) {
@@ -722,7 +726,7 @@
     return {
       idnetV: idnetV, idnetMa: idnetMa, dcV: dcV, dcMa: dcMa,
       eolText: eolText, sysState: sysState, bannerClass: bannerClass, bannerText: bannerText,
-      parts: parts, maths: maths, relayEnergized: relayEnergized, loadActive: loadActive,
+      parts: parts, maths: maths, detectorState: detectorState, relayEnergized: relayEnergized, loadActive: loadActive,
       cable: cable
     };
   }

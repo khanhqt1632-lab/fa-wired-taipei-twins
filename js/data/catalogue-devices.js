@@ -239,28 +239,20 @@
         en: '4098-9792 Base: +COM (IDNet+), -COM (IDNet-) · No external 24V needed'
       },
       eol: { vi: 'Không dùng (địa chỉ số)', zh: '無需使用 (數位定址)', en: 'None (digital addressable)' },
-      source: '5. SIMPLEX-Datasheet / 4098-0019.pdf & Rev G',
+      source: '4. DAU BAO.pdf (3-101–3-105)',
       lessonSlug: 'smoke-co-sensor'
     },
     {
-      id: '4098-co', model: 'Simplex Smoke + CO', brand: 'Simplex', category: 'sensor',
-      name: { vi: 'Đầu báo khói tích hợp cảm biến khí CO địa chỉ (4 dây)', zh: '偵煙探測器(附一氧化碳檢知)', en: 'Addressable Smoke + CO Multi-Sensor (4-Wire)' },
-      specs: {
-        vi: 'IDNet (Line L) + Nguồn phụ 24VDC từ tủ (Line P hoặc B 2.0mm² FR) · Tuổi thọ cell CO 10 năm',
-        zh: 'IDNet (L線) + 主機 24VDC 電源 (P線或 B線 2.0mm² FR) · CO 電化學感測器 10 年壽命',
-        en: 'IDNet (Line L) + 24VDC host power (Line P or B 2.0mm² FR) · 10-year electrolytic CO cell'
-      },
-      pinout: {
-        vi: '2 chân dưới: IDNet+ / IDNet- (Line L) | 2 chân trên: +24V / 0V (Line P/B)',
-        zh: '下方 2 腳：IDNet+ / IDNet- (L線) | 上方 2 腳：+24V / 0V (P/B線)',
-        en: 'Lower 2 screws: IDNet+ / IDNet- (Line L) | Upper 2 screws: +24V / 0V (Line P/B)'
-      },
+      id: '4098-9794', model: '4098-9794 + 4098-9714', brand: 'Simplex', category: 'sensor',
+      name: { vi: 'Đầu báo khói địa chỉ với đế còi', zh: '定址偵煙探測器及蜂鳴器底座', en: 'Addressable Smoke Detector with Sounder Base' },
+      specs: '4098-9794 · piezo 88 dBA · 20 mA · 24 VDC / NAC',
+      pinout: { vi: 'Line L cho IDNet; Z+/Z− cho đế còi theo DWG bài 2.', zh: 'L 為 IDNet，Z+/Z− 為蜂鳴器底座電源，依配線圖。', en: 'Line L for IDNet; Z+/Z− for the sounder supply per lesson 2 DWG.' },
       eol: NONE_EOL,
-      source: '1. Tủ báo cháy / trang1111.pdf p.1',
+      source: '4.1 DAU BAO.pdf (3-187–3-190) · 3. SO DO DAU DAY DAU BAO KHOI.dwg',
       lessonSlug: 'smoke-co-sensor'
     },
     {
-      id: '4098-9733', model: '4098-9733', brand: 'Simplex', category: 'sensor',
+      id: '4098-9733', model: '4098-9733E + 4098-9792E', brand: 'Simplex', category: 'sensor',
       name: { vi: 'Đầu báo nhiệt địa chỉ (Cố định 57.2°C/68°C & Gia tăng)', zh: '定址式差動/定溫探測器 4098-9733', en: 'TrueAlarm Analog Heat Sensor' },
       specs: {
         vi: 'IDNet 400µA · Chọn 135°F/155°F + ROR 15°F/20°F/phút · Ø124×60 mm',
@@ -273,8 +265,33 @@
         en: '4098-9792 Base (+COM, -COM) or 4098-9794 Sounder Base (+COM,-COM,+S,-S)'
       },
       eol: NONE_EOL,
-      source: '5. SIMPLEX-Datasheet / 4098-0019.pdf',
+      source: '4. DAU BAO.pdf (3-110–3-114)',
       lessonSlug: 'zam-conventional'
+    },
+    {
+      id: 'cm-wt32l', model: 'CM-WT32L', brand: 'Chung Mei', category: 'sensor',
+      name: { vi: 'Đầu báo khói quang thường', zh: '傳統光電式偵煙探測器', en: 'Conventional Photoelectric Smoke Detector' },
+      specs: 'Ø101 × 49 mm · 24 VDC / 25 mA',
+      pinout: 'L1/C1 → L2/C2 · MM 4090-9101',
+      eol: '3.3 kΩ · L1',
+      source: '4. DAU BAO.pdf (3-118, 3-120) · 3. SO DO DAU DAY DAU BAO KHOI.dwg',
+      lessonSlug: 'smoke-co-sensor'
+    },
+    {
+      id: 'cm-ws25l', model: 'CM-WS25L', brand: 'Chung Mei', category: 'sensor',
+      name: { vi: 'Đầu báo nhiệt gia tăng thường', zh: '傳統差動式探測器', en: 'Conventional Rate-of-rise Heat Detector' },
+      specs: 'Ø101 × 44 mm · 24 VDC / 30 mA',
+      pinout: 'L1/C1 → L2/C2 · MM 4090-9101',
+      eol: '3.3 kΩ · L1',
+      source: '4. DAU BAO.pdf (3-118–3-119) · 3.1 SO DO DAU DAY DAU BAO NHIET.dwg',
+      lessonSlug: 'zam-conventional'
+    },
+    {
+      id: 'nb701-gr2-u', model: 'NB701-GR2-U', brand: 'Wizmart', category: 'sensor',
+      name: { vi: 'Đầu dò rò khí đốt', zh: '瓦斯漏氣探測器', en: 'Combustible Gas Leak Detector' },
+      specs: '12–24 VDC · Ø102 × 40.5 mm · ≥85 dB @ 3 m',
+      source: '4.2 DAU BAO.pdf (3-143–3-145)',
+      lessonSlug: 'gas-leak-detector'
     },
     {
       id: '4081-eols', model: '4081-9002 / 9004 / 9008', brand: 'Simplex', category: 'sensor',

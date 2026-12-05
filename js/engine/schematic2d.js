@@ -104,8 +104,113 @@
     };
   }
 
+  function renderDetector(container, lesson, state, sim, wiringCheck) {
+    var d = lesson.detector;
+    var active = sim.detectorState.branches;
+    var colors = { L: '#fb923c', Z: '#38bdf8', P: '#f87171', L1: '#4ade80' };
+    var rows = ['LA+', 'LA-', 'LB+', 'LB-', 'Z+', 'Z-', 'P+', 'P-'];
+    var positions = {};
+    rows.forEach(function (pin, i) {
+      var y = [156, 173, 199, 216, 242, 259, 285, 302][i];
+      positions['FACP:' + (i < 4 ? 'IDNet ' : '') + pin] = [86, y];
+      positions['DOM:' + pin] = [126, y, 200, y];
+    });
+    Object.assign(positions, {
+      'ADDR1:IDNet+': [257, 65, 342, 65], 'ADDR1:IDNet-': [257, 91, 342, 91],
+      'ADDR2:IDNet+': [398, 65, 520, 65], 'ADDR2:IDNet-': [398, 91, 520, 91],
+      'ADDR2:Z+': [430, 130], 'ADDR2:Z-': [482, 130],
+      'MM:1': [253, 292], 'MM:2': [253, 313], 'MM:3': [253, 342], 'MM:4': [253, 363],
+      'MM:7': [329, 342], 'MM:8': [329, 363],
+      'DET1:L1': [349, 451], 'DET1:C1': [349, 481], 'DET1:L2': [427, 451], 'DET1:C2': [427, 481],
+      'DET2:L1': [448, 451], 'DET2:C1': [448, 481], 'DET2:L2': [526, 451], 'DET2:C2': [526, 481],
+      'EOL:A': [477, 534], 'EOL:B': [501, 534]
+    });
+
+    function points(wire, start, end) {
+      var y1 = start[1], y2 = end[1];
+      var x1 = start[0], x2 = end[0];
+      if (wire.from.indexOf('FACP:') === 0 || y1 === y2) return '';
+      if (wire.to.indexOf('ADDR1:') === 0) {
+        var up = y2 === 65 ? 219 : 230;
+        return ' H ' + up + ' V ' + y2;
+      }
+      if (wire.from.indexOf('ADDR2:') === 0) {
+        var plus = y1 === 65;
+        return ' H ' + (plus ? 539 : 551) + ' V ' + (plus ? 184 : 224) + ' H ' + (plus ? 235 : 246) + ' V ' + y2;
+      }
+      if (wire.branch === 'z') return ' H ' + x2;
+      if (wire.to.indexOf('EOL:') === 0) return ' H ' + (y1 === 451 ? 551 : 539) + ' V ' + (y1 === 451 ? 556 : 570) + ' H ' + x2;
+      var elbow = (x1 + x2) / 2 + ((y1 === 313 || y1 === 363 || y1 === 216) ? 4 : -4);
+      return ' H ' + elbow + ' V ' + y2;
+    }
+
+    function path(wire) {
+      if (wiringCheck && !wiringCheck.wireResults.some(function (r) {
+        return r.valid && ((r.from === wire.from && r.to === wire.to) || (r.from === wire.to && r.to === wire.from));
+      })) return '';
+      var from = positions[wire.from], to = positions[wire.to];
+      var isDomOutput = wire.from.indexOf('DOM:') === 0 && wire.to.indexOf('FACP:') !== 0;
+      var isReturn = wire.from.indexOf('ADDR2:') === 0 && wire.to.indexOf('DOM:') === 0;
+      var start = isDomOutput || wire.from.indexOf('ADDR') === 0 ? from.slice(2) : from.slice(0, 2);
+      var end = isReturn ? to.slice(2) : to.slice(0, 2);
+      var route = 'M ' + start.join(' ') + points(wire, start, end) + ' L ' + end.join(' ');
+      return '<path data-branch="' + wire.branch + '" d="' + route + '" stroke="' + (active[wire.branch] ? colors[wire.code] : '#64748b') +
+        '" stroke-width="2" fill="none"><title>' + wire.from + ' → ' + wire.to + '</title></path>';
+    }
+    function text(x, y, value, size, center) {
+      return '<text x="' + x + '" y="' + y + '" font-size="' + (size || 12) + '"' + (center ? ' text-anchor="middle"' : '') + '>' + value + '</text>';
+    }
+    function node(x, y, w, h, name, detail, alarm) {
+      return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="7" fill="#142033" stroke="' +
+        (alarm ? '#ef4444' : '#64748b') + '"/>' + text(x + w / 2, y + 19, name, 13, true) +
+        (detail ? text(x + w / 2, y + 36, detail, 11, true) : '');
+    }
+    function dot(x, y) {
+      return '<circle cx="' + x + '" cy="' + y + '" r="3.4" fill="#0f172a" stroke="#cbd5e1"/>';
+    }
+    var terminals = Object.keys(positions).map(function (key) {
+      var xy = positions[key];
+      var pin = key.split(':')[1].replace(/^IDNet /, '').replace('IDNet', 'L');
+      var side = xy[0] === 86 ? -12 : xy[0] >= 398 ? 5 : 6;
+      if (key.indexOf('EOL:') === 0) return dot(xy[0], xy[1]);
+      return dot(xy[0], xy[1]) + (xy.length === 4 ? dot(xy[2], xy[3]) : '') +
+        text(xy[0] + side, xy[1] - 5, pin, 10, xy[0] === 86);
+    }).join('');
+    var dominoLinks = rows.map(function (pin, i) {
+      var y = positions['DOM:' + pin][1];
+      var color = i < 4 ? colors.L : i < 6 ? colors.Z : colors.P;
+      return '<path d="M 126 ' + y + ' H 200" stroke="' + color + '" opacity=".65"/>';
+    }).join('');
+    var language = root.FAWired.I18n;
+    container.innerHTML = [
+      '<svg class="hiw-schematic hiw-detector-schematic" viewBox="0 0 565 595" role="img" aria-label="' + language.pick(lesson.title) + '" xmlns="http://www.w3.org/2000/svg">',
+      '<rect width="565" height="595" rx="8" fill="#0f172a"/>',
+      '<g font-family="system-ui,sans-serif" fill="#e2e8f0">',
+      node(7, 120, 79, 211, '4100ES', 'FACP'),
+      node(126, 120, 74, 211, 'DOMINO', 'L · Z · P'),
+      node(257, 21, 85, 96, d.head, d.heat ? '4098-9792E' : '4098-9792', sim.detectorState.primaryAlarm),
+      node(398, 21, 122, 109, d.heat ? 'COA' : '4098-9794', d.heat ? 'L + Z' : '4098-9714', sim.detectorState.accessoryAlarm || sim.detectorState.sounder),
+      node(253, 252, 76, 140, '4090-9101', 'MM', sim.detectorState.zoneAlarm),
+      node(349, 407, 78, 102, d.conventional, '1', sim.detectorState.zoneAlarm),
+      node(448, 407, 78, 102, d.conventional, '2', sim.detectorState.zoneAlarm),
+      text(54, 358, 'L · IDNet', 12), text(54, 382, 'Z · ' + (d.heat ? 'COA' : '4098-9794'), 12),
+      text(54, 405, 'P · 24 VDC → MM', 12), text(54, 428, 'L1 · MM → EOL', 12),
+      text(300, 112, d.heat ? 'T · 1 A' : 'S · 1 A', 10, true),
+      text(460, 115, d.heat ? 'COA' : 'S · 1 A', 10, true),
+      lesson.terminalPairs.map(path).join(''),
+      dominoLinks,
+      terminals,
+      state.eolFault !== 'open'
+        ? '<path d="M 477 534 h 3 l 3 -5 l 3 10 l 3 -10 l 3 10 l 3 -5 H 501" fill="none" stroke="' + (active.zone ? colors.L1 : '#64748b') + '" stroke-width="2"/>'
+        : '',
+      text(487, 525, 'EOL · 3.3 kΩ', 11, true),
+      '</g></svg>'
+    ].join('');
+  }
+
   function render(container, lesson, state, sim, wiringCheck) {
     if (!container) return;
+    if (lesson.detector) return renderDetector(container, lesson, state, sim, wiringCheck);
     if (lesson.sceneType === 'pbl') return renderPbl(container, lesson, state, sim, wiringCheck);
     var active = sim.loadActive || sim.relayEnergized || sim.sysState === 'ALARM';
     var flowCls = active ? 'hiw-wire-flow' : '';

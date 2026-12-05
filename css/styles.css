@@ -674,7 +674,7 @@ html:not(.dark) .hiw-schematic-wrap { background: #f8fafc; }
   padding: 4px 8px; color: var(--text-primary); background: transparent;
   border: 1px solid var(--border-color); border-radius: 5px; cursor: pointer;
 }
-.hiw-schematic-wrap:has(.hiw-pbl-schematic) + .hiw-legend-row { display: none; }
+.hiw-schematic-wrap:has(.hiw-pbl-schematic, .hiw-detector-schematic) + .hiw-legend-row { display: none; }
 .hiw-schematic-wrap[data-inspected="mcp"] .pbl-conductor:not([data-component="mcp"]),
 .hiw-schematic-wrap[data-inspected="lamp"] .pbl-conductor:not([data-component="lamp"]),
 .hiw-schematic-wrap[data-inspected="phone"] .pbl-conductor:not([data-component="phone"]) { opacity: 0.36; }

@@ -7,6 +7,81 @@
   var CH2 = { vi: 'Chương 2: Chuông đèn, Cửa từ & Thang máy (RM)', zh: '第2章：聲光警報、磁力門扣與電梯 (RM)', en: 'Ch 2: Notification, Mag-Lock & Elevator' };
   var CH3 = { vi: 'Chương 3: Hệ thống Nước, Sprinkler & Bơm', zh: '第3章：水池、撒水流水與消防泵浦', en: 'Ch 3: Water Tank, Sprinkler & Fire Pump' };
 
+  function detectorLesson(heat) {
+    var head = heat ? '4098-9733E' : '4098-9714';
+    var variant = heat ? { vi: 'Nhiệt + CO (COA)', zh: '感熱 + CO (COA)', en: 'Heat + CO (COA)' } : { vi: 'Đế còi 4098-9794', zh: '4098-9794 蜂鳴器底座', en: '4098-9794 sounder base' };
+    var conventional = heat ? 'CM-WS25L' : 'CM-WT32L';
+    var pair = [];
+    function connect(code, branch, from, to) {
+      pair.push({ id: from + '>' + to, code: code, branch: branch, from: from, to: to });
+    }
+    ['+', '-'].forEach(function (sign) {
+      var bus = 'IDNet' + sign;
+      var l = sign === '+';
+      connect('L', 'bus', 'FACP:IDNet LA' + sign, 'DOM:LA' + sign);
+      connect('L', 'bus', 'DOM:LA' + sign, 'ADDR1:' + bus);
+      connect('L', 'bus', 'ADDR1:' + bus, 'ADDR2:' + bus);
+      connect('L', 'bus', 'ADDR2:' + bus, 'DOM:LB' + sign);
+      connect('L', 'bus', 'DOM:LB' + sign, 'FACP:IDNet LB' + sign);
+      connect('L', 'mm', 'DOM:LB' + sign, 'MM:' + (l ? '3' : '4'));
+      connect('Z', 'z', 'FACP:Z' + sign, 'DOM:Z' + sign);
+      connect('Z', 'z', 'DOM:Z' + sign, 'ADDR2:Z' + sign);
+      connect('P', 'p', 'FACP:P' + sign, 'DOM:P' + sign);
+      connect('P', 'p', 'DOM:P' + sign, 'MM:' + (l ? '1' : '2'));
+      connect('L1', 'zone', 'MM:' + (l ? '7' : '8'), 'DET1:' + (l ? 'L1' : 'C1'));
+      connect('L1', 'zone', 'DET1:' + (l ? 'L2' : 'C2'), 'DET2:' + (l ? 'L1' : 'C1'));
+      connect('L1', 'zone', 'DET2:' + (l ? 'L2' : 'C2'), 'EOL:' + (l ? 'A' : 'B'));
+    });
+    return {
+      id: heat ? 3 : 2, slug: heat ? 'zam-conventional' : 'smoke-co-sensor', chapter: 1, chapterTitle: CH1,
+      title: heat ? { vi: '3. Đầu báo nhiệt địa chỉ, nhiệt + CO và đầu thường', zh: '3. 定址感熱、感熱加 CO 與傳統感熱', en: '3. Addressable Heat, Heat + CO & Conventional Heat' }
+        : { vi: '2. Đầu báo khói địa chỉ, đế còi và đầu thường', zh: '2. 定址偵煙、蜂鳴器底座與傳統偵煙', en: '2. Addressable Smoke, Sounder Base & Conventional Smoke' },
+      modules: [head, heat ? 'COA' : '4098-9794', conventional, '4090-9101 MM'],
+      sourceRef: (heat ? '3.1 SO DO DAU DAY DAU BAO NHIET' : '3. SO DO DAU DAY DAU BAO KHOI') + '.dwg · 4 / 4.1 DAU BAO.pdf',
+      cableCode: 'L1', eolValue: 3300, sceneType: 'detector_loop',
+      detector: { heat: heat, head: head, variant: variant, conventional: conventional },
+      summary: { vi: 'Theo dõi vòng Line L qua hai đầu địa chỉ và nhánh thường qua MM. Nguồn Z cấp cho thiết bị bổ sung, còn P cấp cho MM.', zh: '追蹤兩個定址探測器的 L 迴路與 MM 傳統支路。Z 為附加裝置供電，P 為 MM 供電。', en: 'Trace Line L through two addressable detectors and the conventional MM branch. Z supplies the accessory; P powers MM.' },
+      defaults: { idnetOn: true, power24On: true, zOn: true, headFitted: true, eolFault: 'normal', detectorTest: 'none', mmConnected: true },
+      controls: [
+        { key: 'idnetOn', type: 'toggle', label: { vi: 'Vòng IDNet Line L', zh: 'IDNet L 迴路', en: 'Line L IDNet loop' } },
+        { key: 'power24On', type: 'toggle', label: { vi: 'Nguồn P+/P− cho MM', zh: 'MM 電源 P+/P−', en: 'MM supply P+/P−' } },
+        { key: 'zOn', type: 'toggle', label: { vi: 'Nguồn Z+/Z− cho ' + variant.vi, zh: variant.zh + ' 電源 Z+/Z−', en: 'Z+/Z− supply for ' + variant.en } },
+        { key: 'headFitted', type: 'toggle', label: { vi: 'Lắp đầu báo địa chỉ thứ nhất', zh: '裝上第一個定址探頭', en: 'Fit the first addressable head' } },
+        { key: 'detectorTest', type: 'select', isAlarm: true, label: { vi: 'Thử tác động đầu báo', zh: '探測器動作測試', en: 'Detector activation test' }, options: [
+          { value: 'none', label: { vi: 'Chờ', zh: '待機', en: 'Standby' } },
+          { value: 'address', label: { vi: 'Đầu địa chỉ 1', zh: '定址探頭 1', en: 'Addressable detector 1' } },
+          { value: 'accessory', label: heat ? { vi: 'Thử COA', zh: 'COA 測試', en: 'Test COA' } : variant },
+          { value: 'zone', label: { vi: 'Đầu thường qua MM', zh: 'MM 傳統探測器', en: 'Conventional detector via MM' } }
+        ] },
+        { key: 'eolFault', type: 'select', label: { vi: 'Cuối tuyến L1', zh: 'L1 線末端', en: 'Line L1 end of line' }, options: [
+          { value: 'normal', label: 'EOL 3,3 kΩ' },
+          { value: 'open', label: { vi: 'Hở mạch', zh: '開路', en: 'Open circuit' } }
+        ] }
+      ],
+      terminalPairs: pair,
+      specs: [
+        head + (heat ? ': đế chuẩn 4098-9792E · nhiệt cố định 57,2 °C / 68 °C, gia tăng 8,3 / 11,1 °C/phút.' : ': đế 4098-9792 · IDNet 2 dây · 7 mức nhạy 0,2–3,7 %/ft.'),
+        heat ? 'Nhánh COA: Line L và Z+/Z− theo DWG. Bản vẽ không xác định model cụm nhiệt + CO.' : '4098-9794: đế còi piezo 88 dBA, 20 mA · dùng 24 VDC hoặc NAC tương thích theo catalogue · nhánh Z theo DWG.',
+        conventional + (heat ? ': đầu nhiệt gia tăng thường Ø101 × 44 mm, 24 VDC / 30 mA.' : ': đầu khói quang thường Ø101 × 49 mm, 24 VDC / 25 mA.'),
+        '4090-9101 MM: P+/P− vào 1/2, IDNet vào 3/4; 7/8 ra L1/C1. Qua L2/C2 đến đầu tiếp theo và EOL 3,3 kΩ.'
+      ],
+      sequence: [
+        'Từ FACP qua domino LA đến hai đầu báo địa chỉ, rồi trở về domino LB và tủ; chân 3/4 của MM rẽ nhánh tại LB.',
+        'Cặp Z đi tới ' + variant.vi + '; cặp P đi tới chân 1/2 của MM.',
+        'Đấu hai đầu thường lần lượt qua L1/C1 và L2/C2. Mắc EOL 3,3 kΩ giữa L2 và C2 ở đầu cuối.'
+      ],
+      notes: [
+        'EOL 3,3 kΩ chỉ thuộc tuyến thường L1. Địa chỉ DIP đặt trên đế TrueAlarm.',
+        heat ? 'Catalogue 4.2 là đầu dò rò khí Wizmart NB-701; không dùng để gán model cho cụm COA.' : 'Ký hiệu S 1 A và nhánh Z lấy từ DWG. Mô phỏng không gán số chân nhà sản xuất ngoài ký hiệu có trên bản vẽ.'
+      ],
+      goals: [
+        { id: 'detector-live', text: { vi: 'Đưa cả vòng địa chỉ và nhánh MM về bình thường', zh: '使定址與 MM 迴路恢復正常', en: 'Bring addressable and MM circuits to normal' }, check: function (s, sim) { return sim.sysState === 'NORMAL'; } },
+        { id: 'detector-alarm', text: { vi: 'Thử tác động đầu báo và nhận ALARM', zh: '測試探測器並接收火警', en: 'Test a detector and receive ALARM' }, check: function (s, sim) { return sim.sysState === 'ALARM'; } },
+        { id: 'detector-trouble', text: { vi: 'Tháo đầu báo hoặc hở EOL để xem lỗi', zh: '拔除探頭或開路 EOL 以查看故障', en: 'Remove a head or open EOL to observe trouble' }, check: function (s, sim) { return sim.sysState === 'TROUBLE' && (!s.headFitted || s.eolFault === 'open'); } }
+      ]
+    };
+  }
+
   var L1_10 = [
     {
       id: 1, slug: 'light-a-lamp', chapter: 1, chapterTitle: CH1,
@@ -56,99 +131,8 @@
         { id: 'pbl-idnet', text: { vi: 'Ngắt IDNet để mô phỏng lỗi đường truyền', zh: '斷開 IDNet 以模擬通訊故障', en: 'Disconnect IDNet to simulate trouble' }, check: function (s, sim) { return sim.sysState === 'TROUBLE'; } }
       ]
     },
-    {
-      id: 2, slug: 'smoke-co-sensor', chapter: 1, chapterTitle: CH1,
-      title: { vi: '2. Đầu báo khói 4098-9714 (2 dây) & Khói+CO (4 dây)', zh: '2. 定址偵煙探測器 (2線) 與一氧化碳複合型 (4線)', en: '2. Photo Smoke 4098-9714 (2-Wire) & Smoke+CO (4-Wire)' },
-      modules: ['4098-9714', '4098-9792', 'Smoke+CO'],
-      sourceRef: 'TT-2506068 #12 (p.14) · 4098-0019.pdf',
-      cableCode: 'B', eolValue: 0, sceneType: 'smoke_co',
-      summary: {
-        vi: 'So sánh đầu báo khói thường chỉ dùng 2 dây IDNet (Line L) và đầu báo khói tích hợp CO cần thêm 2 dây nguồn 24VDC (Line P/B). Thử tháo đầu báo khỏi đế để xem mất truyền thông.',
-        zh: '比較純 2 線式 IDNet 偵煙探測器與需額外 24VDC (P/B線) 之 CO 複合探測器，並測試拔除探測頭之斷線告警。',
-        en: 'Compare 2-wire IDNet Smoke Sensor vs 4-wire Smoke+CO Sensor requiring 24VDC (Line P/B), plus head-removal trouble test.'
-      },
-      defaults: { idnetOn: true, power24On: true, auxCoPowerOn: false, smokeTest: false, coTest: false, headFitted: true },
-      controls: [
-        { key: 'idnetOn', type: 'toggle', label: { vi: 'Bus IDNet+ / IDNet- (Line L)', zh: 'IDNet 訊號線 (L)', en: 'IDNet Bus (Line L)' } },
-        { key: 'auxCoPowerOn', type: 'toggle', label: { vi: 'Nguồn phụ 24VDC cho đầu CO (Line B/P)', zh: 'CO 探測器 24VDC 電源 (Line B/P)', en: '24VDC Aux Power for CO (Line B/P)' } },
-        { key: 'headFitted', type: 'toggle', label: { vi: 'Lắp đầu báo vào đế 4098-9792', zh: '探測器本體已鎖入底座', en: 'Sensor Head Fitted on Base' } },
-        { key: 'smokeTest', type: 'toggle', label: { vi: 'Thử khói (Smoke Chamber)', zh: '煙霧測試', en: 'Inject Test Smoke' }, isAlarm: true },
-        { key: 'coTest', type: 'toggle', label: { vi: 'Thử khí CO (>70 ppm)', zh: '一氧化碳 CO 測試', en: 'Inject CO Gas' }, isAlarm: true }
-      ],
-      terminalPairs: [
-        { id: 'w1', from: 'FACP:IDNet+', to: 'BASE:+COM', code: 'L', label: 'IDNet+ -> Đế +COM' },
-        { id: 'w2', from: 'FACP:IDNet-', to: 'BASE:-COM', code: 'L', label: 'IDNet- -> Đế -COM' },
-        { id: 'w3', from: 'EPS:24V+', to: 'CO:24V+', code: 'B', label: 'Line B +24V -> Đầu CO (+)' },
-        { id: 'w4', from: 'EPS:0V', to: 'CO:0V', code: 'B', label: 'Line B 0V -> Đầu CO (-)' }
-      ],
-      specs: [
-        '4098-9714: IDNet 24–40VDC (400µA) · Không cần EOL · Địa chỉ DIP trên đế 4098-9792',
-        'Đầu báo Khói + CO: 2 dây IDNet (1.25mm² HR) + 2 dây nguồn 24V (Line B 2.0mm² FR 840°C)'
-      ],
-      sequence: [
-        'Đầu báo khói 4098-9714 giao tiếp hoàn toàn trên 2 dây IDNet, LED đỏ nháy khi tủ 4100ES quét địa chỉ.',
-        'Đầu báo Khói+CO cần thêm nguồn 24VDC (Line B) để nuôi cell điện hóa CO.',
-        'Khi xoay tháo đầu báo khỏi đế, tủ báo lỗi "MISSING / NO ANSWER" ngay lập tức.'
-      ],
-      notes: [
-        'Theo bảng size cáp 1.FA, nguồn đầu báo Khói+CO (Line B) dùng cáp chống cháy FR 2.0mm² × 2C (840°C).',
-        'Không cần mắc điện trở EOL trên vòng địa chỉ IDNet.'
-      ],
-      goals: [
-        { id: 'g1', text: { vi: 'Cấp nguồn phụ 24VDC (Line B) cho đầu báo Khói+CO hoạt động', zh: '接通 Line B 24VDC 電源使 CO 複合探測器上線', en: 'Enable 24VDC Line B for Smoke+CO sensor' }, check: function (s) { return s.idnetOn && s.auxCoPowerOn && s.headFitted; } },
-        { id: 'g2', text: { vi: 'Kích hoạt thử khói hoặc khí CO thành công', zh: '觸發煙霧或 CO 警報', en: 'Trigger Smoke or CO alarm' }, check: function (s) { return s.idnetOn && s.headFitted && (s.smokeTest || (s.coTest && s.auxCoPowerOn)); } },
-        { id: 'g3', text: { vi: 'Tháo đầu báo khỏi đế để kiểm tra cảnh báo mất thiết bị', zh: '拔除探測頭測試斷線告警', en: 'Remove sensor head to verify missing trouble' }, check: function (s) { return s.idnetOn && !s.headFitted; } }
-      ]
-    },
-    {
-      id: 3, slug: 'zam-conventional', chapter: 1, chapterTitle: CH1,
-      title: { vi: '3. Đầu báo nhiệt thường & Module vùng 4090-9101 (MM)', zh: '3. 傳統差動探測器與區域模組 4090-9101 (MM)', en: '3. Conventional Heat Detectors & 4090-9101 ZAM (MM)' },
-      modules: ['4090-9101 MM', '3.3kΩ EOL'],
-      sourceRef: 'TT-2506068 #10 (p.12) · 4090-0003.pdf',
-      cableCode: 'L1', eolValue: 3300, sceneType: 'zam_zone',
-      summary: {
-        vi: 'Chuyển đổi tín hiệu nhóm đầu báo nhiệt gia tăng thường (L1-C1/C2) lên mạng địa chỉ IDNet thông qua Module 4090-9101 (MM) với nguồn 24V Line P và điện trở cuối tuyến 3.3kΩ.',
-        zh: '透過 4090-9101 (MM) 將傳統差動探測器迴路 (L1/C2) 轉為 IDNet 定址訊號，需外接 P 線 24VDC 並於末端並聯 3.3kΩ 電阻。',
-        en: 'Interface conventional heat detectors to IDNet via 4090-9101 (MM) with 24VDC P-Line and a 3.3kΩ EOL resistor.'
-      },
-      defaults: { idnetOn: true, power24On: true, heatTriggered: false, eolFault: 'normal' },
-      controls: [
-        { key: 'idnetOn', type: 'toggle', label: { vi: 'Bus IDNet+ / IDNet- (Chân 3, 4)', zh: 'IDNet 訊號線 (端子 3, 4)', en: 'IDNet SLC (Pins 3, 4)' } },
-        { key: 'power24On', type: 'toggle', label: { vi: 'Nguồn 24VDC Line P (Chân 1, 2)', zh: '24VDC 電源 P 線 (端子 1, 2)', en: '24VDC P-Line (Pins 1, 2)' } },
-        { key: 'heatTriggered', type: 'toggle', label: { vi: 'Gia nhiệt đầu báo thường (L1-C1)', zh: '觸發傳統差動探測器', en: 'Trigger Conventional Heat Detector' }, isAlarm: true },
-        { key: 'eolFault', type: 'select', label: { vi: 'Điện trở cuối tuyến 3.3kΩ', zh: '終端電阻 3.3kΩ 狀態', en: '3.3kΩ EOL State' }, options: [
-          { value: 'normal', label: 'Chuẩn (3.3 kΩ)' },
-          { value: 'open', label: 'Đứt dây (Hở mạch)' },
-          { value: 'short', label: 'Chập dây (Ngắn mạch)' }
-        ]}
-      ],
-      terminalPairs: [
-        { id: 'w1', from: 'EPS:P+', to: 'MM:1(+24V)', code: 'P', label: 'Line P+ -> MM Chân 1' },
-        { id: 'w2', from: 'EPS:P-', to: 'MM:2(0V)', code: 'P', label: 'Line P- -> MM Chân 2' },
-        { id: 'w3', from: 'FACP:IDNet+', to: 'MM:3(+IDNET)', code: 'L', label: 'IDNet+ -> MM Chân 3' },
-        { id: 'w4', from: 'FACP:IDNet-', to: 'MM:4(-IDNET)', code: 'L', label: 'IDNet- -> MM Chân 4' },
-        { id: 'w5', from: 'MM:7(IDC+)', to: 'DET:L1', code: 'L1', label: 'MM Chân 7 -> Đầu báo L1' },
-        { id: 'w6', from: 'MM:8(IDC-)', to: 'DET:C1', code: 'L1', label: 'MM Chân 8 -> Đầu báo C1/C2' }
-      ],
-      specs: [
-        'Module: 4090-9101 (MM) · 8 chân ốc · Cần nguồn 24VDC (16mA bình thường / 72mA báo cháy)',
-        'Ngõ ra vùng: Chân 7 (IDC+), Chân 8 (IDC-) · Cáp 1.2mm×2C HR (L1) · Tối đa 20 đầu báo',
-        'EOL: 4081-9002 (3.3 kΩ 1W) mắc tại L1 và C2 của đầu báo cuối cùng'
-      ],
-      sequence: [
-        '4090-9101 cấp áp DC cho tuyến đầu báo thường qua chân 7 và 8, giám sát dòng qua trở 3.3kΩ (≈7.2 mA).',
-        'Khi đầu báo nhiệt tác động, tiếp điểm nội bộ đóng nối tắt L1-C1 -> Module báo ALARM về tủ 4100ES.',
-        'Mất nguồn 24V (P-Line) hoặc đứt dây tuyến L1 sẽ khiến 4090-9101 báo TROUBLE.'
-      ],
-      notes: [
-        'Khác với IM (4090-9001 dùng 6.8kΩ), module vùng thường MM (4090-9101) bắt buộc dùng trở 3.3kΩ và phải có nguồn 24VDC Line P.'
-      ],
-      goals: [
-        { id: 'g1', text: { vi: 'Cấp đủ IDNet và nguồn 24V Line P cho 4090-9101', zh: '接通 IDNet 與 24V P 線電源', en: 'Power 4090-9101 with IDNet and 24V P-Line' }, check: function (s) { return s.idnetOn && s.power24On && s.eolFault === 'normal'; } },
-        { id: 'g2', text: { vi: 'Kích hoạt đầu báo nhiệt thường báo cháy', zh: '觸發傳統差動探測器警報', en: 'Trigger conventional heat alarm' }, check: function (s) { return s.idnetOn && s.power24On && s.heatTriggered; } },
-        { id: 'g3', text: { vi: 'Ngắt nguồn 24V Line P hoặc làm hở trở 3.3kΩ để kiểm tra báo lỗi', zh: '切斷 24V 電源或開路 3.3kΩ 測試故障', en: 'Test P-Line loss or 3.3kΩ open fault' }, check: function (s) { return !s.power24On || s.eolFault === 'open'; } }
-      ]
-    },
+    detectorLesson(false),
+    detectorLesson(true),
     {
       id: 4, slug: 'idnet-isolator', chapter: 1, chapterTitle: CH1,
       title: { vi: '4. Module cách ly ngắn mạch 4090-9116 & Cách ly nguồn 4090-9117', zh: '4. 短路隔離模組 4090-9116 與電源隔離模組 4090-9117', en: '4. IDNet Isolator 4090-9116 & Power Isolator 4090-9117' },

@@ -204,7 +204,7 @@
   function renderQuickBar() {
     var bar = document.getElementById('quick-controls-bar');
     if (wireMode) {
-      var codes = ['L', 'L1', 'P', 'S', 'SS', 'R', 'G', 'B', 'F', 'MS', 'PA', 'EM', 'SC1', 'SCN', 'SDD', 'SDR', 'SDP', 'SDH'];
+      var codes = ['L', 'L1', 'P', 'Z', 'S', 'SS', 'R', 'G', 'B', 'F', 'MS', 'PA', 'EM', 'SC1', 'SCN', 'SDD', 'SDR', 'SDP', 'SDH'];
       var eols = [
         { val: 0, text: I18n.t('eolNone') },
         { val: 3300, text: '3.3 kΩ (MM / Zone)' },
@@ -221,7 +221,7 @@
         '</select></div>',
         '<button class="hiw-action-btn" id="btn-auto-wire">⚡ ' + I18n.t('autoWire') + '</button>',
         '<button class="hiw-action-btn danger" id="btn-clear-wire">✕ ' + I18n.t('clearWires') + '</button>',
-        '<span style="font-size:11.5px;color:var(--text-secondary)"><strong>' + I18n.t('wiringHint') + '</strong> ' + reqPairs.map(function (p) { return p.from + '↔' + p.to + ' (' + p.code + ')'; }).join(' · ') + '</span>'
+        '<span style="font-size:11.5px;color:var(--text-secondary)"><strong>' + I18n.t('wiringHint') + '</strong> ' + (currentLesson.detector ? currentLesson.sourceRef : reqPairs.map(function (p) { return p.from + '↔' + p.to + ' (' + p.code + ')'; }).join(' · ')) + '</span>'
       ].join('');
 
       document.getElementById('wire-cable-select').addEventListener('change', function (e) {
@@ -392,6 +392,12 @@
         else delete diagram.dataset.inspected;
       },
       onInteract: function (action) {
+        if (currentLesson.detector && action.indexOf('detector:') === 0) {
+          var test = action.split(':')[1];
+          state.detectorTest = state.detectorTest === test ? 'none' : test;
+          renderAll();
+          return;
+        }
         if (action && action.indexOf('toggle:') === 0) {
           var key = action.split(':')[1];
           if (key in state) {

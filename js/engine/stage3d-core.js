@@ -30,6 +30,7 @@
   var CABLE_COLORS = {
     L: 0xf97316,
     L1: 0x22c55e,
+    Z: 0x38bdf8,
     P: 0xef4444,
     S: 0xef4444,
     SS: 0xef4444,
@@ -118,13 +119,15 @@
   function updateCamera() {
     if (!camera) return;
     var isPbl = currentLessonSlug === 'light-a-lamp';
+    var isDetector = currentLessonSlug === 'smoke-co-sensor' || currentLessonSlug === 'zam-conventional';
     var detail = detailTargets[detailId];
     var overview = Math.max(0, Math.min(1, (camDist - 3.5) / 4.3));
     var distance = isPbl && !detail ? camDist * (1 + overview * Math.max(0.18, 1.23 / camera.aspect - 1)) : camDist;
+    if (isDetector) distance *= 1 + overview * Math.max(0.17, 1.25 / camera.aspect - 1);
     var x = distance * Math.sin(camYaw) * Math.cos(camPitch);
     var y = distance * Math.sin(camPitch);
     var z = distance * Math.cos(camYaw) * Math.cos(camPitch);
-    var center = detail ? detail.center.clone() : new THREE.Vector3(isPbl ? 1.86 * (1 - overview) : 0, 0.95, 0);
+    var center = detail ? detail.center.clone() : new THREE.Vector3(isPbl ? 1.86 * (1 - overview) : isDetector ? 0.25 : 0, isDetector ? 1.26 : 0.95, 0);
     center.add(panOffset);
     camera.position.set(x, y, z).add(center);
     camera.lookAt(center);
@@ -303,9 +306,9 @@
     cablesGroup.add(tube);
 
     if (energized) {
-      for (var i = 0; i < 2; i++) {
+      for (var i = 0; i < (options.compact ? 1 : 2); i++) {
         var marker = new THREE.Mesh(
-          options.direction ? new THREE.ConeGeometry(0.068, 0.20, 8) : new THREE.SphereGeometry(0.048, 8, 8),
+          options.direction ? new THREE.ConeGeometry(0.068, 0.20, 8) : new THREE.SphereGeometry(options.compact ? 0.026 : 0.048, 8, 8),
           new THREE.MeshBasicMaterial({ color: options.direction ? 0xffdf83 : 0xfef08a })
         );
         cablesGroup.add(marker);
@@ -470,7 +473,8 @@
     // 2. Source Terminal Strip
     if (topo.sources.length > 0 && !isPbl) {
       var sStrip = M.buildStrip(topo.sources, -1, I18n ? I18n.t('stripSource') : 'SOURCE');
-      sStrip.group.position.set(-1.52, 0.05, 0.35);
+      sStrip.group.position.set(lesson.detector ? -2.19 : -1.52, 0.05, 0.35);
+      if (lesson.detector) sStrip.group.scale.setScalar(0.88);
       benchGroup.add(sStrip.group);
       rawScrews = rawScrews.concat(sStrip.screws);
     }
@@ -480,7 +484,7 @@
     topo.modules.forEach(function (mInfo, idx) {
       var built = M.buildModule(mInfo.dev, mInfo.type, sim);
       if (mCount === 1) {
-        built.group.position.set(-0.12, 0.88, 0.2);
+        built.group.position.set(lesson.detector ? -0.47 : -0.12, 0.88, 0.2);
       } else if (mCount === 2) {
         built.group.scale.set(0.78, 0.78, 0.78);
         built.group.position.set(-0.12, idx === 0 ? 1.48 : 0.52, 0.2);
@@ -495,7 +499,7 @@
     });
 
     // 4. Field Terminal Strip + 3D EOL Resistor
-    if (topo.fields.length > 0 && lesson.sceneType !== 'pbl') {
+    if (topo.fields.length > 0 && !isPbl && !lesson.detector) {
       var fStrip = M.buildStrip(topo.fields, 1, I18n ? I18n.t('stripField') : 'FIELD');
       fStrip.group.position.set(1.18, 0.05, 0.35);
       benchGroup.add(fStrip.group);
@@ -505,13 +509,13 @@
     var showEolOhm = wireMode
       ? (wiringValidation && wiringValidation.wireEol > 0 ? wiringValidation.wireEol : 0)
       : ((lesson.eolValue > 0 && state.eolFault !== 'open') ? lesson.eolValue : 0);
-    if (showEolOhm > 0) {
+    if (showEolOhm > 0 && !lesson.detector) {
       build3DEolBadge(showEolOhm, 1.18, 0.16, 0.68);
     }
 
     // 5. Right Dedicated Field Hardware Model
     var field = M.buildFieldDevice(lesson, state, sim);
-    field.group.position.set(lesson.sceneType === 'pbl' ? 1.86 : 2.55, 0, -0.08);
+    field.group.position.set(isPbl ? 1.86 : lesson.detector ? 0 : 2.55, 0, -0.08);
     rawScrews = rawScrews.concat(field.screws);
     benchGroup.add(field.group);
     animRefs = field.anim || { spinners: [], blinkers: [], lerps: [], pulses: [] };
@@ -590,7 +594,10 @@
         }
         if (p.code === 'B' && 'auxCoPowerOn' in state && !state.auxCoPowerOn) col = 0x64748b;
         var direction = isPbl ? p.direction : 0;
-        addCable3D(cableEntries[k1] || screwMap[k1], cableEntries[k2] || screwMap[k2], col, energized && col !== 0x64748b, idx, { direction: direction });
+        var flow = lesson.detector ? sim.detectorState.branches[p.branch] : energized && col !== 0x64748b;
+        if (lesson.detector && !flow) col = 0x64748b;
+        addCable3D(cableEntries[k1] || screwMap[k1], cableEntries[k2] || screwMap[k2], col, flow, idx,
+          { direction: direction, radius: lesson.detector ? 0.016 : 0.03, compact: !!lesson.detector });
       });
     } else {
       // Interactive Terminal-to-Terminal Wiring Mode: draw ONLY user customWires
@@ -612,7 +619,7 @@
             col = Number('0x' + route.color.slice(1));
           }
         }
-        addCable3D(cableEntries[w.from] || screwMap[w.from], cableEntries[w.to] || screwMap[w.to], col, flow, idx, { direction: direction });
+        addCable3D(cableEntries[w.from] || screwMap[w.from], cableEntries[w.to] || screwMap[w.to], col, flow, idx, { direction: direction, radius: lesson.detector ? 0.016 : 0.03, compact: !!lesson.detector });
       });
     }
 
@@ -621,7 +628,8 @@
       { label: (lesson.modules && lesson.modules[0]) || 'Terminal Block', pos: new THREE.Vector3(-0.12, 2.05, 0.2) },
       { label: lesson.cableCode ? ('Line ' + lesson.cableCode + (lesson.eolValue ? ' · EOL ' + (lesson.eolValue >= 1000 ? (lesson.eolValue / 1000) + 'kΩ' : lesson.eolValue + 'Ω') : '')) : 'Field Device', pos: new THREE.Vector3(2.55, 2.25, -0.08) }
     ];
-    if (lesson.sceneType === 'pbl') {
+    if (lesson.detector) calloutAnchors.splice(1, 2);
+    if (isPbl) {
       calloutAnchors.splice(1, 2, { label: 'PBL', pos: new THREE.Vector3(1.86, 1.62, -0.08) });
     }
   }

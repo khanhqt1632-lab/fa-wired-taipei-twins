@@ -600,45 +600,126 @@
         break;
       }
 
-      case 'smoke_co': {
-        [-0.5, 0.5].forEach(function (x, i) {
-          var base = cyl(0.42, 0.44, 0.1, 28, 0xe2e8f0); base.position.set(x, 1.65, 0); g.add(base);
-          var ceil = box(0.95, 0.04, 0.95, 0xf1f5f9, 0xcbd5e1); ceil.position.set(x, 1.72, 0); g.add(ceil);
-          if (s.headFitted) {
-            var head = cyl(0.36, 0.4, 0.24, 28, 0xf8fafc); head.position.set(x, 1.48, 0);
-            head.userData = { clickAction: 'toggle:headFitted' }; g.add(head);
-            var louver = new THREE.Mesh(new THREE.TorusGeometry(0.37, 0.025, 6, 28), std(0xcbd5e1));
-            louver.rotation.x = Math.PI / 2; louver.position.set(x, 1.46, 0); g.add(louver);
-            var alarmed = i === 0 ? s.smokeTest : (s.coTest && s.auxCoPowerOn);
-            var l = sphere(0.04, alarmed ? 0xef4444 : 0x22c55e, true);
-            l.position.set(x + 0.3, 1.42, 0.12); g.add(l);
-            if (alarmed) anim.blinkers.push({ mat: l.material, hi: 2, lo: 0.2, freq: 6 });
-          }
-          var lb = label(i === 0 ? L('4098-9714 (2 dây)', '4098-9714 (2線)', '4098-9714 (2-Wire)') : L('Smoke+CO (4 dây)', 'Smoke+CO (4線)', 'Smoke+CO (4-Wire)'), { h: 0.08 });
-          lb.position.set(x, 1.95, 0); g.add(lb);
-          if ((i === 0 && s.smokeTest) || (i === 1 && s.coTest)) {
-            var cloud = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), std(i === 0 ? 0x9ca3af : 0x93c5fd, { opacity: 0.35 }));
-            cloud.position.set(x, 1.05, 0.1); g.add(cloud);
-            anim.pulses.push({ mat: cloud.material, base: 0.3, amp: 0.15 });
-          }
+      case 'detector_loop': {
+        var config = lesson.detector;
+        var status = sim.detectorState;
+        var dominoPins = ['LA+', 'LA-', 'LB+', 'LB-', 'Z+', 'Z-', 'P+', 'P-'];
+        function addPin(parent, key, x, y, z, text) {
+          var terminal = screw(key, true);
+          terminal.scale.setScalar(0.58);
+          terminal.position.set(x, y, z);
+          parent.add(terminal);
+          screws.push({ key: key, mesh: terminal });
+          var tip = label(text, { h: 0.043, fontSize: 23 });
+          tip.position.set(x, y + 0.083, z + 0.032);
+          parent.add(tip);
+        }
+        var domino = new THREE.Group();
+        domino.position.set(-1.34, 0.02, 0.16);
+        g.add(domino);
+        mountedBox(domino, [0.22, 1.82, 0.16], [0, 0.91, 0], 0x1b2028, 0x475569);
+        dominoPins.forEach(function (pin, i) {
+          addPin(domino, 'DOM:' + pin, 0, 1.62 - i * 0.198, 0.12, pin);
         });
-        break;
-      }
+        var dominoLabel = label('DOMINO · LA/LB · Z/P', { h: 0.07 });
+        dominoLabel.position.set(0, 1.96, 0.12);
+        domino.add(dominoLabel);
 
-      case 'zam_zone': {
-        [-0.45, 0.45].forEach(function (x, i) {
-          var base = cyl(0.33, 0.35, 0.1, 24, 0xf1f5f9); base.position.set(x, 1.6, 0); g.add(base);
-          var head = cyl(0.22, 0.3, 0.2, 24, 0xf8fafc); head.position.set(x, 1.45, 0);
-          head.userData = { clickAction: 'toggle:heatTriggered' }; g.add(head);
-          var cage = cyl(0.08, 0.08, 0.1, 10, 0x94a3b8, { metal: 0.6 }); cage.position.set(x, 1.32, 0); g.add(cage);
-          var on = !!s.heatTriggered;
-          var l = sphere(0.035, on ? 0xef4444 : 0x22c55e, true); l.position.set(x + 0.24, 1.42, 0.1); g.add(l);
-          if (on) anim.blinkers.push({ mat: l.material, hi: 2, lo: 0.3, freq: 5 });
+        function detector(configured) {
+          var item = new THREE.Group();
+          item.position.set(configured.x, configured.y, -0.08);
+          g.add(item);
+          var r = configured.addressed ? 0.47 : 0.39;
+          var specialBase = configured.id === 'ADDR2';
+          var baseRadius = specialBase && !config.heat ? r * (164 / 124) : r;
+          function disk(top, bottom, depth, center, color, segments) {
+            var mesh = cyl(top, bottom, depth, segments || 40, color);
+            mesh.rotation.x = Math.PI / 2;
+            mesh.position.z = center;
+            item.add(mesh);
+            return mesh;
+          }
+          disk(baseRadius, baseRadius, 0.13, 0, 0xe5e8eb);
+          disk(baseRadius * 0.94, baseRadius * 0.97, 0.06, 0.075, 0xcbd3db);
+          if (specialBase && !config.heat) {
+            for (var i = 0; i < 8; i++) {
+              mountedBox(item, [0.056, 0.017, 0.012], [-0.20 + i * 0.057, 0.49, 0.11], 0x536072, false);
+            }
+          }
+          if (specialBase && config.heat) {
+            mountedBox(item, [0.23, 0.17, 0.067], [0.26, 0.30, 0.15], 0xd7dce0, 0x64748b);
+            for (var i = 0; i < 4; i++) {
+              mountedBox(item, [0.13, 0.009, 0.012], [0.26, 0.266 + i * 0.025, 0.187], 0x465360, false);
+            }
+          }
+          if (configured.fitted) {
+            var smoke = !config.heat;
+            var shell = disk(smoke ? r * 0.77 : r * 0.84, r * 0.89, 0.12, 0.15, 0xf6f6ed);
+            shell.userData.clickAction = 'detector:' + configured.test;
+            if (smoke) disk(r * 0.76, r * 0.76, 0.037, 0.205, 0x27313a);
+            var cap = disk(r * (smoke ? 0.68 : configured.addressed ? 0.39 : 0.84), r * (smoke ? 0.71 : configured.addressed ? 0.55 : 0.87),
+              0.083, 0.24, 0xf5f5eb);
+            cap.userData.clickAction = 'detector:' + configured.test;
+            if ((config.heat && configured.addressed) || smoke) {
+              for (var i = 0; i < 12; i++) {
+                var angle = i * Math.PI / 6;
+                var grille = mountedBox(item, [0.024, 0.084, 0.038], [Math.cos(angle) * r * (smoke ? 0.72 : 0.38),
+                  Math.sin(angle) * r * (smoke ? 0.72 : 0.38), smoke ? 0.218 : 0.262], 0xdfe3e5, false);
+                grille.rotation.z = angle - Math.PI / 2;
+              }
+            }
+            var led = sphere(0.035, configured.alarm ? 0xff2929 : 0x84212a, configured.alarm);
+            led.position.set(0, 0.11, 0.286);
+            item.add(led);
+          } else {
+            var dip = mountedBox(item, [0.27, 0.12, 0.042], [0, 0.09, 0.13], 0x245842, false);
+            dip.userData.clickAction = 'toggle:headFitted';
+            for (var i = 0; i < 8; i++) {
+              mountedBox(item, [0.014, 0.03, 0.014], [-0.10 + i * 0.027, 0.09, 0.157], 0xf5f1d8, false);
+            }
+          }
+          var title = label(configured.title, { h: 0.066 });
+          title.position.set(0, baseRadius + 0.13, 0.17);
+          item.add(title);
+          var terminalY = -baseRadius - 0.13;
+          mountedBox(item, [configured.pins.length * 0.245, 0.18, 0.095],
+            [0, terminalY + 0.025, 0.12], 0x303947, 0x526273);
+          mountedBox(item, [0.17, 0.21, 0.065], [0, terminalY + 0.125, 0.018], 0xd0d7de, false);
+          configured.pins.forEach(function (pin, i) {
+            var x = (i - (configured.pins.length - 1) / 2) * 0.245;
+            addPin(item, configured.id + ':' + pin, x, terminalY, 0.19, pin.replace('IDNet', 'L'));
+          });
+        }
+        detector({ id: 'ADDR1', x: 0.11, y: 2.22, addressed: true, fitted: s.headFitted, alarm: status.primaryAlarm, test: 'address',
+          title: config.head + (config.heat ? ' / 9792E' : ' / 9792'), pins: ['IDNet+', 'IDNet-'] });
+        detector({ id: 'ADDR2', x: 1.89, y: 2.22, addressed: true, fitted: true, alarm: status.accessoryAlarm || status.sounder, test: 'accessory',
+          title: config.heat ? 'COA · L + Z' : '4098-9714 / 9794', pins: ['IDNet+', 'IDNet-', 'Z+', 'Z-'] });
+        [0.89, 2.29].forEach(function (x, i) {
+          detector({ id: 'DET' + (i + 1), x: x, y: 0.83, fitted: true, alarm: status.zoneAlarm, test: 'zone',
+            title: config.conventional + ' · ' + (i + 1), pins: ['L1', 'C1', 'L2', 'C2'] });
         });
-        var eol = box(0.22, 0.06, 0.06, 0xd6b48c, false); eol.position.set(0.45, 1.2, 0.2); g.add(eol);
-        var el = label(s.eolFault === 'open' ? 'EOL 3.3kΩ ✕' : 'EOL 3.3kΩ', { h: 0.07, color: s.eolFault === 'open' ? '#fca5a5' : '#d8b4fe' });
-        el.position.set(0.45, 1.08, 0.2); g.add(el);
-        var lb = label(L('Đầu báo nhiệt thường L1/C1', '傳統差動探測器 L1/C1', 'Conv. Heat Detector L1/C1'), { h: 0.08 }); lb.position.set(0, 1.9, 0); g.add(lb);
+        var eol = new THREE.Group();
+        eol.position.set(3.36, 0.54, 0.12);
+        g.add(eol);
+        addPin(eol, 'EOL:A', -0.125, -0.12, 0, 'L2');
+        addPin(eol, 'EOL:B', 0.125, -0.12, 0, 'C2');
+        var terminalLabel = label(s.eolFault === 'open' ? 'EOL · OPEN' : 'EOL · 3.3 kΩ', { h: 0.066 });
+        terminalLabel.position.set(0, 0.15, 0.03);
+        eol.add(terminalLabel);
+        if (s.eolFault !== 'open') {
+          var resistor = cyl(0.048, 0.048, 0.22, 16, 0xc5a878);
+          resistor.rotation.z = Math.PI / 2;
+          eol.add(resistor);
+          [0xea641b, 0xd64c12, 0xa24420].forEach(function (color, i) {
+            var band = cyl(0.05, 0.05, 0.02, 16, color);
+            band.rotation.z = Math.PI / 2;
+            band.position.x = -0.065 + i * 0.055;
+            eol.add(band);
+          });
+          [-0.125, 0.125].forEach(function (x) {
+            mountedBox(eol, [0.016, 0.12, 0.016], [x, -0.06, 0], 0xb8bec3, false);
+          });
+        }
         break;
       }
 
