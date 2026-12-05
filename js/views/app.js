@@ -223,19 +223,20 @@
         '<div class="hiw-quick-group"><label>' + I18n.t('cableTypeLabel') + '</label><select id="wire-cable-select" class="hiw-select-sm">' +
         codes.map(function (c) { return '<option value="' + c + '" ' + (c === selectedCableCode ? 'selected' : '') + '>Line ' + c + '</option>'; }).join('') +
         '</select></div>',
-        '<div class="hiw-quick-group"><label>' + I18n.t('eolSelectLabel') + '</label><select id="wire-eol-select" class="hiw-select-sm">' +
+        currentLesson.sceneType === 'fire_shutter' ? '' : '<div class="hiw-quick-group"><label>' + I18n.t('eolSelectLabel') + '</label><select id="wire-eol-select" class="hiw-select-sm">' +
         eols.map(function (eo) { return '<option value="' + eo.val + '" ' + (Number(wireEol) === eo.val ? 'selected' : '') + '>' + eo.text + '</option>'; }).join('') +
         '</select></div>',
         '<button class="hiw-action-btn" id="btn-auto-wire">⚡ ' + I18n.t('autoWire') + '</button>',
         '<button class="hiw-action-btn danger" id="btn-clear-wire">✕ ' + I18n.t('clearWires') + '</button>',
-        '<span style="font-size:11.5px;color:var(--text-secondary)"><strong>' + I18n.t('wiringHint') + '</strong> ' + (currentLesson.detector ? currentLesson.sourceRef : reqPairs.map(function (p) { return p.from + '↔' + p.to + ' (' + p.code + ')'; }).join(' · ')) + '</span>'
+        '<span style="font-size:11.5px;color:var(--text-secondary)"><strong>' + I18n.t('wiringHint') + '</strong> ' + (currentLesson.detector || currentLesson.sceneType === 'fire_shutter' ? currentLesson.sourceRef : reqPairs.map(function (p) { return p.from + '↔' + p.to + ' (' + p.code + ')'; }).join(' · ')) + '</span>'
       ].join('');
 
       document.getElementById('wire-cable-select').addEventListener('change', function (e) {
         selectedCableCode = e.target.value;
         Stage3D.setCableCode(selectedCableCode);
       });
-      document.getElementById('wire-eol-select').addEventListener('change', function (e) {
+      var eolSelect = document.getElementById('wire-eol-select');
+      if (eolSelect) eolSelect.addEventListener('change', function (e) {
         wireEol = parseInt(e.target.value, 10) || 0;
         AudioFX.click();
         renderAll();
@@ -452,11 +453,11 @@
         else delete diagram.dataset.inspected;
       },
       onInteract: function (action) {
-        if (currentLesson.detector && action.indexOf('detector-base:') === 0) {
+        if ((currentLesson.detector || currentLesson.sceneType === 'fire_shutter') && action.indexOf('detector-base:') === 0) {
           var id = action.split(':')[1];
           state.detectorExploded = state.detectorExploded === id ? '' : id;
           if (id === 'ADDR1') state.headFitted = !state.detectorExploded;
-          else state.headFitted = true;
+          else if (currentLesson.detector) state.headFitted = true;
           renderAll();
           if (state.detectorExploded) Stage3D.inspectPart('base-' + id);
           return;

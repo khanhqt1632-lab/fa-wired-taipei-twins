@@ -121,7 +121,7 @@
       escapeXml(key) + '</title></g>';
   }
 
-  function drawUserWires(wiring, pins, routeFor) {
+  function drawUserWires(wiring, pins, routeFor, referenceFor) {
     if (!wiring) return '';
     return wiring.wireResults.map(function (wire, i) {
       var from = pins[wire.from], to = pins[wire.to];
@@ -132,7 +132,8 @@
         if (Math.abs(from[0] - to[0]) < 5) x += 24;
         route = 'M ' + from.slice(0, 2).join(' ') + ' H ' + x + ' V ' + to[1] + ' H ' + to[0];
       }
-      var style = root.FAWired.getCableInsulation(wire);
+      var reference = referenceFor ? referenceFor(wire) : null;
+      var style = root.FAWired.getCableInsulation(reference && !wire.wrongCable ? reference : wire, reference ? reference.pole : undefined);
       var color = !wire.valid ? '#fb7185' : wire.wrongCable ? '#facc15' : style.color;
       return '<path class="hiw-user-wire" data-user-wire="' + escapeXml(wire.id) + '" d="' + route + '" fill="none" stroke="' + color +
         '" stroke-width="2.7"' + (!wire.valid || wire.wrongCable ? ' stroke-dasharray="5 3"' : '') + '><title>' +
@@ -168,6 +169,86 @@
       '" role="group" aria-label="' + L('Sơ đồ cọc đấu dây', '接線端子圖', 'Terminal wiring diagram') +
       '" xmlns="http://www.w3.org/2000/svg"><g fill="#e2e8f0" font-family="system-ui">' + boxes + drawUserWires(wiring, pins) +
       Object.keys(pins).map(function (key) { return wireTerminal(key, pins[key][0], pins[key][1]); }).join('') + '</g></svg>';
+  }
+
+  function renderShutter(container, lesson, sim, wiring) {
+    var pins = {};
+    var boxes = [
+      ['FACP', '4100ES FACP', 18, 109, 127, 154, [], ['IDNet+', 'IDNet-', 'P+', 'P-']],
+      ['IO', '4090-9118 · IO', 228, 70, 150, 164, [['3', '3 IDNet+'], ['4', '4 IDNet−'], ['1', '1 MON+'], ['2', '2 MON−']], [['5', '5 NC'], ['6', '6 COM'], ['7', '7 NO'], ['8', '8 —']]],
+      ['MM', '4090-9101 · MM', 228, 316, 150, 150, [['1', '1 +24 V'], ['2', '2 0 V'], ['3', '3 IDNet+'], ['4', '4 IDNet−']], [['7', '7 IDC+'], ['8', '8 IDC−']]],
+      ['SHUTTER', L('Tủ điều khiển cửa', '鐵捲門控制盤', 'Shutter control panel'), 512, 70, 156, 213,
+        ['L+', 'L-', 'BATT+', 'BATT-', 'FB NO', 'FB COM'], ['DOWN NO', 'DOWN COM', 'DOWN NC', 'AC 1', 'AC 2']],
+      ['MOTOR', L('Cụm cửa 60A', '60A 捲門', '60A shutter'), 728, 70, 115, 95, ['DOWN', 'COM'], []],
+      ['LIMIT', L('Hành trình · 定位', '定位開關', 'Limit switch · 定位'), 514, 316, 155, 98, ['A', 'B'], []],
+      ['DET1', L('Đầu báo 1', '探測器 1', 'Detector 1'), 429, 473, 111, 111, ['L1', 'C1'], ['L2', 'C2']],
+      ['DET2', L('Đầu báo 2', '探測器 2', 'Detector 2'), 579, 473, 111, 111, ['L1', 'C1'], ['L2', 'C2']],
+      ['EOL10', '10 kΩ', 403, 36, 74, 93, ['A', 'B'], []],
+      ['EOL68', '6.8 kΩ', 729, 316, 85, 93, ['A', 'B'], []],
+      ['EOL33', '3.3 kΩ', 729, 473, 85, 93, ['A', 'B'], []]
+    ];
+    var required = new Set(lesson.terminalPairs.flatMap(function (wire) { return [wire.from, wire.to]; }));
+    var deviceArt = boxes.map(function (device) {
+      var id = device[0], x = device[2], y = device[3], w = device[4];
+      var art = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + device[5] + '" rx="7" fill="#16243a" stroke="#64748b"/>' +
+        '<text x="' + (x + w / 2) + '" y="' + (y + 21) + '" text-anchor="middle" font-size="13" font-weight="700">' + escapeXml(device[1]) + '</text>';
+      device.slice(6).forEach(function (terminals, side) {
+        terminals.forEach(function (pin, i) {
+          var key = id + ':' + (Array.isArray(pin) ? pin[0] : pin);
+          var name = Array.isArray(pin) ? pin[1] : pin;
+          var px = side ? x + w : x, py = y + 43 + i * 25;
+          if (required.has(key)) pins[key] = [px, py];
+          else art += '<circle cx="' + px + '" cy="' + py + '" r="3" fill="#627287"/>';
+          art += '<text x="' + (px + (side ? -11 : 11)) + '" y="' + (py + 4) + '" text-anchor="' +
+            (side ? 'end' : 'start') + '" font-size="11">' + escapeXml(name) + '</text>';
+        });
+      });
+      if (id.indexOf('EOL') === 0) {
+        art += '<path d="M ' + (x + 37) + ' ' + (y + 42) + ' h 16 v 3 l -4 2 l 8 3 l -8 3 l 8 3 l -8 3 l 4 2 v 7 h -16" fill="none" stroke="#e2e8f0" stroke-width="1.5"/>';
+      }
+      if (id === 'LIMIT') {
+        art += '<path d="M 558 359 h 25 l 35 ' + (sim.shutterState.atLimit ? '25' : '9') +
+          ' M 618 384 h 21" fill="none" stroke="#e2e8f0" stroke-width="1.6"/>';
+      }
+      return art;
+    }).join('');
+
+    var lanes = { l1: 173, l2: 181, l3: 155, l4: 163, p1: 197, p2: 208, c1: 473, c2: 483,
+      c3: 388, c4: 396, m1: 689, m2: 706, f3: 692, f4: 705, z1: 399, z2: 412 };
+    function referenceFor(wire) {
+      return lesson.terminalPairs.find(function (pair) {
+        return (wire.from === pair.from && wire.to === pair.to) || (wire.from === pair.to && wire.to === pair.from);
+      });
+    }
+    function route(wire) {
+      var spec = referenceFor(wire);
+      if (!spec) return '';
+      var from = pins[spec.from], to = pins[spec.to];
+      if (spec.id === 'f1' || spec.id === 'f2') {
+        var x = spec.id === 'f1' ? 220 : 212;
+        var y = spec.id === 'f1' ? 263 : 278;
+        var approach = spec.id === 'f1' ? 495 : 482;
+        return 'M ' + from.join(' ') + ' H ' + x + ' V ' + y + ' H ' + approach + ' V ' + to[1] + ' H ' + to[0];
+      }
+      var lane = lanes[spec.id] || (from[0] + to[0]) / 2;
+      if (spec.id === 'f3' || spec.id === 'f4') {
+        var low = spec.id === 'f3' ? 425 : 438;
+        var out = spec.id === 'f3' ? 507 : 499;
+        return 'M ' + from.join(' ') + ' H ' + out + ' V ' + low + ' H ' + lane + ' V ' + to[1] + ' H ' + to[0];
+      }
+      return 'M ' + from.join(' ') + ' H ' + lane + ' V ' + to[1] + ' H ' + to[0];
+    }
+
+    var wires = wiring ? drawUserWires(wiring, pins, route, referenceFor) : lesson.terminalPairs.map(function (wire) {
+      var color = root.FAWired.getCableInsulation(wire, wire.pole).color;
+      var active = sim.shutterState.branches[wire.branch];
+      return '<path data-guide-wire="' + wire.id + '" d="' + route(wire) + '" fill="none" stroke="' + color +
+        '" stroke-width="2.4" class="' + (active ? 'hiw-wire-flow' : '') + '"><title>' + escapeXml(wire.label + ' · Line ' + wire.code) + '</title></path>';
+    }).join('');
+    container.innerHTML = '<svg class="hiw-schematic hiw-shutter-schematic" viewBox="0 0 865 605" role="group" aria-label="' +
+      L('Sơ đồ đấu dây cửa cuốn tầng hầm', '停車場捲門接線圖', 'Parking shutter wiring diagram') +
+      '" xmlns="http://www.w3.org/2000/svg"><g fill="#e2e8f0" font-family="system-ui">' + deviceArt + wires +
+      Object.keys(pins).map(function (key) { return wireTerminal(key, pins[key][0], pins[key][1], 5); }).join('') + '</g></svg>';
   }
 
   var pblPaired = false;
@@ -420,6 +501,7 @@
   function renderContent(container, lesson, state, sim, wiringCheck) {
     if (!container) return;
     if (lesson.detector) return renderDetector(container, lesson, state, sim, wiringCheck);
+    if (lesson.sceneType === 'fire_shutter') return renderShutter(container, lesson, sim, wiringCheck);
     if (lesson.sceneType === 'pbl') return renderPbl(container, lesson, state, sim, wiringCheck);
     if (wiringCheck) return renderTerminalLayout(container, lesson, wiringCheck);
     var active = sim.loadActive || sim.relayEnergized || sim.sysState === 'ALARM';

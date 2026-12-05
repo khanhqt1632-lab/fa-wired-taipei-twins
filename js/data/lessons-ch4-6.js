@@ -134,42 +134,71 @@
     },
     {
       id: 14, slug: 'parking-fire-shutter', chapter: 4, chapterTitle: CH4,
-      title: { vi: '14. Cửa cuốn chống cháy tầng hầm 防火鐵捲門 (3 cấp EOL: 10k / 6.8k / 3.3k)', zh: '14. 停車場防火鐵捲門 (10kΩ / 6.8kΩ / 3.3kΩ 三種電阻)', en: '14. Parking Fire Shutter (10kΩ / 6.8kΩ / 3.3kΩ EOLs)' },
-      modules: ['4090-9118 IO', '4090-9101 MM', '3 EOLs'],
-      sourceRef: 'TT-2506068 #4 (p.6) · NCC FA p.16',
-      cableCode: 'L1', eolValue: 10000, sceneType: 'fire_shutter',
+      title: { vi: '14. Cửa cuốn chống cháy tầng hầm', zh: '14. 停車場防火鐵捲門', en: '14. Parking Fire Shutter' },
+      modules: ['4100ES FACP', '4090-9118 IO', '4090-9101 MM', '2 × Chung Mei', 'C1-A6-03-01'],
+      sourceRef: '2.SO DO DAU DAY CUA SAP.dwg · Chi tiết tầng hầm · Catalogue 5, 6, 7',
+      cableCode: 'L1', sceneType: 'fire_shutter',
       summary: {
-        vi: 'Mạch đặc biệt nhất trong TT-2506068: Kết hợp cùng lúc 3 giá trị điện trở cuối tuyến khác nhau: 10kΩ trên cặp kích hạ cửa (6-7 -> L+/L-), 6.8kΩ trên công tắc hành trình (1-2 -> 定位), và 3.3kΩ trên đầu báo tầng hầm (4090-9101 MM).',
-        zh: '台北雙星最具代表性之複合迴路：同時使用 10kΩ (6-7 下降點)、6.8kΩ (1-2 動作與定位) 與 3.3kΩ (MM 傳統探測器)。',
-        en: 'Most intricate TT-2506068 circuit using all three EOL values: 10kΩ on L+/L- trigger (6-7), 6.8kΩ on limit switch (1-2), and 3.3kΩ on MM zone.'
+        vi: 'Hai đầu báo thường qua MM báo cháy về 4100ES. Tủ phát lệnh qua IO để hạ cửa cuốn, rồi nhận tín hiệu vị trí từ công tắc hành trình.',
+        zh: '兩只傳統探測器經 MM 將火警送至 4100ES。IO 發出捲門下降命令，並接收定位開關回報。',
+        en: 'Two conventional detectors report through the MM to the 4100ES. The IO sends the shutter descent command and reads the limit switch.'
       },
-      defaults: { idnetOn: true, power24On: true, localDetectorAlarm: false, shutterDescendCmd: false, shutterClosedPos: false },
+      defaults: { idnetOn: true, power24On: true, localDetectorAlarm: false, shutterDescendCmd: false, shutterClosedPos: false, showDetectorTerminals: false },
       controls: [
-        { key: 'localDetectorAlarm', type: 'toggle', label: { vi: 'Đầu báo tầng hầm tác động (MM 3.3kΩ)', zh: '停車場探測器作動 (MM 3.3kΩ)', en: 'Parking Detector Trip (MM 3.3kΩ)' }, isAlarm: true },
-        { key: 'shutterDescendCmd', type: 'toggle', label: { vi: 'Lệnh hạ cửa cuốn (IO 6-7 + 10kΩ -> L+/L-)', zh: '鐵捲門下降觸發 (6-7 + 10kΩ)', en: 'Command Shutter Descent (6-7 + 10kΩ)' }, isAlarm: true },
-        { key: 'shutterClosedPos', type: 'toggle', label: { vi: 'Cửa chạm sàn đóng kín (Công tắc 定位 6.8kΩ)', zh: '鐵捲門降至定位回報 (6.8kΩ)', en: 'Shutter Limit Switch Reached (6.8kΩ)' } }
+        { key: 'facpOpen', type: 'toggle', label: { vi: 'Mở tủ 4100ES', zh: '開啟 4100ES', en: 'Open 4100ES' } },
+        { key: 'showDetectorTerminals', type: 'toggle', label: { vi: 'Tháo đầu báo để xem chân đế', zh: '拆下探測器查看底座', en: 'Expose detector bases' } },
+        { key: 'localDetectorAlarm', type: 'toggle', label: { vi: 'Thử báo cháy từ đầu báo tầng hầm', zh: '停車場探測器火警測試', en: 'Trip parking detector' }, isAlarm: true },
+        { key: 'shutterDescendCmd', type: 'toggle', label: { vi: 'Phát lệnh hạ cửa từ FACP', zh: 'FACP 發出下降命令', en: 'Send descent command from FACP' }, isAlarm: true },
+        { key: 'shutterClosedPos', type: 'toggle', label: { vi: 'Xác nhận cửa chạm công tắc hành trình', zh: '確認捲門到達定位', en: 'Confirm shutter at limit' } }
       ],
       terminalPairs: [
-        { id: 'w1', from: 'IO:6-7', to: 'SHUTTER:L+L-', code: 'L1', label: 'IO (6-7) + 10kΩ -> L+/L- tủ cửa' },
-        { id: 'w2', from: 'IO:1-2', to: 'SHUTTER:POS', code: 'L1', label: 'IO (1-2) -> 移報 + 定位 + 6.8kΩ' },
-        { id: 'w3', from: 'MM:7-8', to: 'DET:L1C1', code: 'L1', label: 'MM (7-8) -> Đầu báo + 3.3kΩ' }
-      ],
+        ['l1', 'FACP:IDNet+', 'IO:3', 'L', 'idnet'],
+        ['l2', 'FACP:IDNet-', 'IO:4', 'L', 'idnet'],
+        ['l3', 'FACP:IDNet+', 'MM:3', 'L', 'idnet'],
+        ['l4', 'FACP:IDNet-', 'MM:4', 'L', 'idnet'],
+        ['p1', 'FACP:P+', 'MM:1', 'P', 'power'],
+        ['p2', 'FACP:P-', 'MM:2', 'P', 'power'],
+        ['c1', 'IO:6', 'SHUTTER:L+', 'L1', 'command'],
+        ['c2', 'IO:7', 'SHUTTER:L-', 'L1', 'command'],
+        ['c3', 'IO:6', 'EOL10:A', 'L1', 'command'],
+        ['c4', 'IO:7', 'EOL10:B', 'L1', 'command'],
+        ['m1', 'SHUTTER:DOWN NO', 'MOTOR:DOWN', 'L1', 'motor'],
+        ['m2', 'SHUTTER:DOWN COM', 'MOTOR:COM', 'L1', 'motor'],
+        ['f1', 'IO:1', 'LIMIT:B', 'L1', 'feedback'],
+        ['f2', 'IO:2', 'LIMIT:A', 'L1', 'feedback'],
+        ['f3', 'LIMIT:A', 'EOL68:A', 'L1', 'feedback'],
+        ['f4', 'LIMIT:B', 'EOL68:B', 'L1', 'feedback'],
+        ['z1', 'MM:7', 'DET1:L1', 'L1', 'zone'],
+        ['z2', 'MM:8', 'DET1:C1', 'L1', 'zone'],
+        ['z3', 'DET1:L2', 'DET2:L1', 'L1', 'zone'],
+        ['z4', 'DET1:C2', 'DET2:C1', 'L1', 'zone'],
+        ['z5', 'DET2:L2', 'EOL33:A', 'L1', 'zone'],
+        ['z6', 'DET2:C2', 'EOL33:B', 'L1', 'zone']
+      ].map(function (row) {
+        return { id: row[0], from: row[1], to: row[2], code: row[3], branch: row[4], pole: ['c2', 'c4', 'm2', 'f1', 'f4'].indexOf(row[0]) >= 0 ? 1 : undefined, label: row[1] + ' → ' + row[2] };
+      }),
       specs: [
-        'Tủ cửa cuốn (AC 220V + Acquy dự phòng) tự giám sát dây kích L+/L- bằng trở 10kΩ đặt tại chân 6-7 của 4090-9118.',
-        'Chân 1-2 của 4090-9118 mắc nối tiếp/song song tiếp điểm 移報 tủ cửa và công tắc 定位 mô-tơ (EOL 6.8kΩ).',
-        '4090-9101 (MM) lấy nguồn 24V (P-Line) giám sát đầu báo cục bộ (EOL 3.3kΩ).'
+        '4100ES cấp IDNet cho chân 3 (+) và 4 (−) của IO và MM theo nhánh song song. Nguồn P 24 VDC cấp MM qua chân 1 (+) và 2 (−).',
+        '4090-9118 Relay IAM T-Sense · 1 địa chỉ IDNet · tầm dây ngõ vào tối đa 152 m · 105 × 105 × 35 mm · ngõ ra SPDT 5 NC / 6 COM / 7 NO. Catalogue nêu 2 A tại 30 VDC tải thuần trở, 1/2 A tại 120 VAC tải thuần trở.',
+        'Ngõ vào lệnh L+ / L− của tủ cửa nối IO 6 / 7, với 10 kΩ bắc qua 6–7 tại IO. Nhánh ĐỊNH VỊ dùng IO 2 → cọc trên, IO 1 → cọc dưới, 6,8 kΩ song song công tắc.',
+        '4090-9101 MM · 7 (+) / 8 (−) → đế đầu báo 1 → đế đầu báo 2 → 3,3 kΩ giữa L2 và C2. Dùng mô hình đế Chung Mei của bài 2–3. DWG cho phép chọn đầu báo khói hoặc nhiệt cho nhánh này.',
+        'Cửa cuốn 60A theo C1-A6-03-01 · hộp trục cuốn, ray đứng, lá thép mạ, mô-tơ và công tắc hành trình. Khối tủ thể hiện L+/L−, BATT, 移報 NO/COM, lệnh hạ NO/NC/COM và AC 220 V như trên DWG.',
+        'Relay tham chiếu Schneider Harmony RXM2LB1BD · 8 chân · cuộn 24 VDC A1/A2 · 2CO 5 A · 21 × 27 × 46 mm. COM 11/41, NC 12/42, NO 14/44.'
       ],
       sequence: [
-        '1. Đầu báo vùng hoặc tổng đài phát hiện cháy -> Xuất lệnh hạ cửa cuốn qua 4090-9118 (6-7).',
-        '2. Cửa cuốn hạ xuống hết hành trình, công tắc 定位 đóng báo về 4090-9118 (1-2).'
+        '1. Tác động một đầu báo thường để MM báo cháy về 4100ES, hoặc phát lệnh trực tiếp tại 4100ES.',
+        '2. IO đóng tiếp điểm 6–7. Tủ cửa nhận lệnh L+/L− và kích cặp tiếp điểm hạ NO–COM nối sang cụm cửa.',
+        '3. Xác nhận cửa đến vị trí cuối. Công tắc hành trình báo qua IO 1–2 về 4100ES.'
       ],
       notes: [
-        'Không quên lắp trở 10kΩ across chân 6-7 của 4090-9118, nếu thiếu tủ cửa cuốn tại chỗ sẽ báo lỗi đứt dây!'
+        'Mô phỏng theo chi tiết tầng hầm có ghi 4090-9118 và 4090-9101 trong DWG. Các cọc BATT, 移報, DOWN NC và AC 220 V được ghi nhãn theo hình, vì chi tiết này không vẽ dây tại các cọc đó.',
+        'Catalogue relay 8 chân dùng để nhận dạng RXM2LB1BD. DWG chi tiết tầng hầm thể hiện tiếp điểm hạ cửa nối trực tiếp vào cụm cửa, không chỉ định RXM2LB1BD trong tuyến.',
+        'Chế độ tự đấu dây dùng ba điện trở có sẵn theo từng vị trí. Nối cả hai chân của từng điện trở để hoàn thành mạch tương ứng.'
       ],
       goals: [
-        { id: 'g1', text: { vi: 'Kích hoạt đầu báo tầng hầm qua 4090-9101 (3.3kΩ)', zh: '觸發 MM 迴路停車場探測器', en: 'Trigger parking detector via 4090-9101 (3.3kΩ)' }, check: function (s) { return s.localDetectorAlarm; } },
-        { id: 'g2', text: { vi: 'Đóng lệnh hạ cửa cuốn qua 4090-9118 (6-7, 10kΩ)', zh: '觸發鐵捲門下降點 (6-7)', en: 'Command shutter descent via 4090-9118 (6-7)' }, check: function (s) { return s.shutterDescendCmd; } },
-        { id: 'g3', text: { vi: 'Xác nhận cửa cuốn hạ hết hành trình (定位 6.8kΩ)', zh: '確認鐵捲門降至定位回報', en: 'Confirm shutter closed limit feedback' }, check: function (s) { return s.shutterDescendCmd && s.shutterClosedPos; } }
+        { id: 'g1', text: { vi: 'Đầu báo tầng hầm báo về MM', zh: '停車場探測器經 MM 回報', en: 'Report detector alarm through MM' }, check: function (s, sim) { return sim.shutterState.detectorAlarm; } },
+        { id: 'g2', text: { vi: 'IO phát lệnh hạ cửa qua 6–7', zh: 'IO 由 6–7 發出下降命令', en: 'Command descent through IO 6–7' }, check: function (s, sim) { return sim.relayEnergized; } },
+        { id: 'g3', text: { vi: 'IO nhận tín hiệu cửa đã hạ qua 1–2', zh: 'IO 由 1–2 接收定位訊號', en: 'Read closed limit through IO 1–2' }, check: function (s, sim) { return sim.loadActive; } }
       ]
     },
     {

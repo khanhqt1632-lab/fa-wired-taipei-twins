@@ -483,6 +483,121 @@
       return m;
     }
 
+    function detector(config, configured) {
+      var item = new THREE.Group();
+      item.position.set(configured.x, configured.y, -0.08);
+      g.add(item);
+      var special = configured.id === 'ADDR2';
+      var sounder = special && !config.heat;
+      var coAssembly = special && config.heat;
+      var removed = (s.detectorExploded || '') === configured.id || !configured.fitted;
+      var showPins = removed || s.showDetectorTerminals;
+      var r = configured.addressed ? 0.47 : 0.39;
+      var baseRadius = sounder ? r * 164 / 124 : r;
+      var base = new THREE.Group();
+      base.name = 'detector-base-' + configured.id;
+      item.add(base);
+      var head = new THREE.Group();
+      head.name = 'detector-head-' + configured.id;
+      head.userData.clickAction = 'detector-base:' + configured.id;
+      if (removed) {
+        head.position.set(configured.id.endsWith('2') ? -0.96 : 0.96, 0.10, 0.36);
+        head.rotation.y = configured.id.endsWith('2') ? -0.32 : 0.32;
+      }
+      head.visible = !s.showDetectorTerminals || removed;
+      item.add(head);
+      function disk(parent, top, bottom, depth, center, color) {
+        var mesh = cyl(top, bottom, depth, 40, color);
+        mesh.rotation.x = Math.PI / 2;
+        mesh.position.z = center;
+        parent.add(mesh);
+        return mesh;
+      }
+      disk(base, baseRadius, baseRadius, 0.105, 0, 0xdedfd8);
+      disk(base, baseRadius * 0.92, baseRadius * 0.98, 0.035, 0.059, 0xd0d6d9);
+      var rim = new THREE.Mesh(new THREE.TorusGeometry(baseRadius * 0.93, 0.018, 8, 48), std(0xe5e8e4));
+      rim.position.z = 0.082;
+      base.add(rim);
+      var opening = disk(base, 0.11, 0.11, 0.006, 0.081, 0x465360);
+      opening.position.y = 0.075;
+      [-1, 1].forEach(function (side) {
+        mountedBox(base, [0.13, 0.024, 0.007], [side * r * 0.68, 0.011, 0.086], 0x56616d, false);
+        var lockTab = mountedBox(base, [0.092, 0.040, 0.025], [side * r * 0.73, side * 0.13, 0.093], 0xaeb8bc, false);
+        lockTab.rotation.z = side * 0.45;
+      });
+      if (configured.addressed && !coAssembly) {
+        var dip = mountedBox(base, [0.245, 0.084, 0.037], [0, r * 0.58, 0.083], 0x245842, false);
+        dip.userData.clickAction = 'detector-base:' + configured.id;
+        for (var i = 0; i < 8; i++) {
+          mountedBox(base, [0.014, 0.029, 0.013], [-0.093 + i * 0.0265, r * 0.58, 0.105], 0xf5f1d8, false);
+        }
+      }
+      if (sounder) {
+        for (var i = 0; i < 8; i++) {
+          mountedBox(base, [0.049, 0.016, 0.016], [-0.18 + i * 0.051, 0.49, 0.079], 0x536072, false);
+        }
+      }
+
+      var smoke = !config.heat;
+      var faceRadius = smoke ? r * 0.76 : r * 0.83;
+      disk(head, faceRadius, r * 0.89, 0.13, 0.15, 0xf4f4ed);
+      if (smoke) disk(head, r * 0.73, r * 0.73, 0.042, 0.21, 0x25313a);
+      disk(head, smoke ? r * 0.67 : configured.addressed ? r * 0.40 : r * 0.84,
+        smoke ? r * 0.71 : configured.addressed ? r * 0.56 : r * 0.88, 0.077, 0.244, 0xf5f5eb);
+      if (smoke || configured.addressed) {
+        for (var i = 0; i < 12; i++) {
+          var angle = i * Math.PI / 6;
+          var grille = mountedBox(head, [0.024, 0.084, 0.039], [Math.cos(angle) * r * (smoke ? 0.71 : 0.38),
+            Math.sin(angle) * r * (smoke ? 0.71 : 0.38), smoke ? 0.218 : 0.267], 0xdfe3e5, false);
+          grille.rotation.z = angle - Math.PI / 2;
+        }
+      }
+      var led = sphere(0.031, configured.alarm ? 0xff2929 : 0x84212a, configured.alarm);
+      led.position.set(0, 0.11, 0.286);
+      head.add(led);
+      if (coAssembly) {
+        mountedBox(head, [0.20, 0.15, 0.064], [0.23, 0.22, 0.20], 0xd7dce0, 0x64748b);
+        for (var i = 0; i < 4; i++) {
+          mountedBox(head, [0.11, 0.009, 0.012], [0.23, 0.19 + i * 0.020, 0.238], 0x465360, false);
+        }
+      }
+
+      var labels = configured.addressed ? (special ? ['COMM+', 'COMM−', coAssembly ? 'Z+' : '+V', coAssembly ? 'Z−' : '−V'] :
+        ['COMM+', 'COMM−']) : ['L1', 'C1', 'L2', 'C2'];
+      var contacts = configured.addressed ? [[-0.13, -0.19], [0.13, -0.19], [-0.13, 0.12], [0.13, 0.12]] :
+        [[-0.077, -0.23], [0.12, 0.23], [0.077, -0.23], [0.27, 0.15]];
+      configured.pins.forEach(function (pin, i) {
+        var xy = contacts[i], x = xy[0], y = xy[1];
+        mountedBox(base, [0.093, 0.088, 0.027], [x, y, 0.091], 0x394351, 0x18202c);
+        var key = configured.id + ':' + pin;
+        var terminal = screw(key, true);
+        terminal.scale.setScalar(0.52);
+        terminal.position.set(x, y, 0.122);
+        base.add(terminal);
+        screws.push({ key: key, mesh: terminal });
+        if (!showPins) {
+          var channel = new THREE.Object3D();
+          channel.position.set(x * 1.24, -baseRadius * 0.92, 0.014);
+          base.add(channel);
+          cableEntries.push({ key: key, mesh: channel });
+        } else {
+          var pinTag = label(labels[i], { h: 0.047, fontSize: 24 });
+          pinTag.position.set(x, y + 0.064, 0.15);
+          base.add(pinTag);
+        }
+      });
+
+      var baseName = coAssembly ? L('Đế COA · minh họa', 'COA 底座示意', 'COA base · illustrative')
+        : configured.addressed ? sounder ? '4098-9794' : config.heat ? '4098-9792E' : '4098-9792'
+        : L('Đế Chung Mei đi kèm', '中美通用底座', 'Chung Mei supplied base');
+      var title = label(showPins ? baseName : configured.title, { h: 0.064 });
+      title.position.set(0, baseRadius + 0.10, 0.17);
+      item.add(title);
+      if (removed) {
+        details['base-' + configured.id] = { part: base, anchor: head, name: baseName };
+      }
+    }
+
     switch (lesson.sceneType) {
       case 'pbl': {
         // Catalogue p. 3-56, 1 scene unit = 250 mm.
@@ -691,126 +806,12 @@
         g.add(dominoLabel);
         details.domino = { part: domino, anchor: built.cover, name: root.FAWired.PBL_DOMINO.model };
 
-        function detector(configured) {
-          var item = new THREE.Group();
-          item.position.set(configured.x, configured.y, -0.08);
-          g.add(item);
-          var special = configured.id === 'ADDR2';
-          var sounder = special && !config.heat;
-          var coAssembly = special && config.heat;
-          var removed = (s.detectorExploded || '') === configured.id || !configured.fitted;
-          var showPins = removed || s.showDetectorTerminals;
-          var r = configured.addressed ? 0.47 : 0.39;
-          var baseRadius = sounder ? r * 164 / 124 : r;
-          var base = new THREE.Group();
-          base.name = 'detector-base-' + configured.id;
-          item.add(base);
-          var head = new THREE.Group();
-          head.name = 'detector-head-' + configured.id;
-          head.userData.clickAction = 'detector-base:' + configured.id;
-          if (removed) {
-            head.position.set(configured.id.endsWith('2') ? -0.96 : 0.96, 0.10, 0.36);
-            head.rotation.y = configured.id.endsWith('2') ? -0.32 : 0.32;
-          }
-          head.visible = !s.showDetectorTerminals || removed;
-          item.add(head);
-          function disk(parent, top, bottom, depth, center, color) {
-            var mesh = cyl(top, bottom, depth, 40, color);
-            mesh.rotation.x = Math.PI / 2;
-            mesh.position.z = center;
-            parent.add(mesh);
-            return mesh;
-          }
-          disk(base, baseRadius, baseRadius, 0.105, 0, 0xdedfd8);
-          disk(base, baseRadius * 0.92, baseRadius * 0.98, 0.035, 0.059, 0xd0d6d9);
-          var rim = new THREE.Mesh(new THREE.TorusGeometry(baseRadius * 0.93, 0.018, 8, 48), std(0xe5e8e4));
-          rim.position.z = 0.082;
-          base.add(rim);
-          var opening = disk(base, 0.11, 0.11, 0.006, 0.081, 0x465360);
-          opening.position.y = 0.075;
-          [-1, 1].forEach(function (side) {
-            mountedBox(base, [0.13, 0.024, 0.007], [side * r * 0.68, 0.011, 0.086], 0x56616d, false);
-            var lockTab = mountedBox(base, [0.092, 0.040, 0.025], [side * r * 0.73, side * 0.13, 0.093], 0xaeb8bc, false);
-            lockTab.rotation.z = side * 0.45;
-          });
-          if (configured.addressed && !coAssembly) {
-            var dip = mountedBox(base, [0.245, 0.084, 0.037], [0, r * 0.58, 0.083], 0x245842, false);
-            dip.userData.clickAction = 'detector-base:' + configured.id;
-            for (var i = 0; i < 8; i++) {
-              mountedBox(base, [0.014, 0.029, 0.013], [-0.093 + i * 0.0265, r * 0.58, 0.105], 0xf5f1d8, false);
-            }
-          }
-          if (sounder) {
-            for (var i = 0; i < 8; i++) {
-              mountedBox(base, [0.049, 0.016, 0.016], [-0.18 + i * 0.051, 0.49, 0.079], 0x536072, false);
-            }
-          }
-
-          var smoke = !config.heat;
-          var faceRadius = smoke ? r * 0.76 : r * 0.83;
-          disk(head, faceRadius, r * 0.89, 0.13, 0.15, 0xf4f4ed);
-          if (smoke) disk(head, r * 0.73, r * 0.73, 0.042, 0.21, 0x25313a);
-          disk(head, smoke ? r * 0.67 : configured.addressed ? r * 0.40 : r * 0.84,
-            smoke ? r * 0.71 : configured.addressed ? r * 0.56 : r * 0.88, 0.077, 0.244, 0xf5f5eb);
-          if (smoke || configured.addressed) {
-            for (var i = 0; i < 12; i++) {
-              var angle = i * Math.PI / 6;
-              var grille = mountedBox(head, [0.024, 0.084, 0.039], [Math.cos(angle) * r * (smoke ? 0.71 : 0.38),
-                Math.sin(angle) * r * (smoke ? 0.71 : 0.38), smoke ? 0.218 : 0.267], 0xdfe3e5, false);
-              grille.rotation.z = angle - Math.PI / 2;
-            }
-          }
-          var led = sphere(0.031, configured.alarm ? 0xff2929 : 0x84212a, configured.alarm);
-          led.position.set(0, 0.11, 0.286);
-          head.add(led);
-          if (coAssembly) {
-            mountedBox(head, [0.20, 0.15, 0.064], [0.23, 0.22, 0.20], 0xd7dce0, 0x64748b);
-            for (var i = 0; i < 4; i++) {
-              mountedBox(head, [0.11, 0.009, 0.012], [0.23, 0.19 + i * 0.020, 0.238], 0x465360, false);
-            }
-          }
-
-          var labels = configured.addressed ? (special ? ['COMM+', 'COMM−', coAssembly ? 'Z+' : '+V', coAssembly ? 'Z−' : '−V'] :
-            ['COMM+', 'COMM−']) : ['L1', 'C1', 'L2', 'C2'];
-          var contacts = configured.addressed ? [[-0.13, -0.19], [0.13, -0.19], [-0.13, 0.12], [0.13, 0.12]] :
-            [[-0.077, -0.23], [0.12, 0.23], [0.077, -0.23], [0.27, 0.15]];
-          configured.pins.forEach(function (pin, i) {
-            var xy = contacts[i], x = xy[0], y = xy[1];
-            mountedBox(base, [0.093, 0.088, 0.027], [x, y, 0.091], 0x394351, 0x18202c);
-            var key = configured.id + ':' + pin;
-            var terminal = screw(key, true);
-            terminal.scale.setScalar(0.52);
-            terminal.position.set(x, y, 0.122);
-            base.add(terminal);
-            screws.push({ key: key, mesh: terminal });
-            if (!showPins) {
-              var channel = new THREE.Object3D();
-              channel.position.set(x * 1.24, -baseRadius * 0.92, 0.014);
-              base.add(channel);
-              cableEntries.push({ key: key, mesh: channel });
-            } else {
-              var pinTag = label(labels[i], { h: 0.047, fontSize: 24 });
-              pinTag.position.set(x, y + 0.064, 0.15);
-              base.add(pinTag);
-            }
-          });
-
-          var baseName = coAssembly ? L('Đế COA · minh họa', 'COA 底座示意', 'COA base · illustrative')
-            : configured.addressed ? sounder ? '4098-9794' : config.heat ? '4098-9792E' : '4098-9792'
-            : L('Đế Chung Mei đi kèm', '中美通用底座', 'Chung Mei supplied base');
-          var title = label(showPins ? baseName : configured.title, { h: 0.064 });
-          title.position.set(0, baseRadius + 0.10, 0.17);
-          item.add(title);
-          if (removed) {
-            details['base-' + configured.id] = { part: base, anchor: head, name: baseName };
-          }
-        }
-        detector({ id: 'ADDR1', x: 0.11, y: 2.22, addressed: true, fitted: s.headFitted, alarm: status.primaryAlarm, test: 'address',
+        detector(config, { id: 'ADDR1', x: 0.11, y: 2.22, addressed: true, fitted: s.headFitted, alarm: status.primaryAlarm, test: 'address',
           title: config.head + (config.heat ? ' / 9792E' : ' / 9792'), pins: ['IDNet+', 'IDNet-'] });
-        detector({ id: 'ADDR2', x: 1.89, y: 2.22, addressed: true, fitted: true, alarm: status.accessoryAlarm || status.sounder, test: 'accessory',
+        detector(config, { id: 'ADDR2', x: 1.89, y: 2.22, addressed: true, fitted: true, alarm: status.accessoryAlarm || status.sounder, test: 'accessory',
           title: config.heat ? 'COA · L + Z' : '4098-9714 / 9794', pins: ['IDNet+', 'IDNet-', 'Z+', 'Z-'] });
         [0.89, 2.29].forEach(function (x, i) {
-          detector({ id: 'DET' + (i + 1), x: x, y: 0.83, fitted: true, alarm: status.zoneAlarm, test: 'zone',
+          detector(config, { id: 'DET' + (i + 1), x: x, y: 0.83, fitted: true, alarm: status.zoneAlarm, test: 'zone',
             title: config.conventional + ' · ' + (i + 1), pins: ['L1', 'C1', 'L2', 'C2'] });
         });
         var eol = new THREE.Group();
@@ -1022,37 +1023,104 @@
         break;
       }
 
-      case 'fire_shutter':
+      case 'fire_shutter': {
+        var shutter = sim.shutterState;
+        function shutterLabel(text, x, y, z, size) {
+          var tag = label(text, { h: size || 0.064 });
+          tag.position.set(x, y, z);
+          g.add(tag);
+        }
+        function shutterPin(dev, pin, x, y, z, connected) {
+          var key = connected ? dev + ':' + pin : null;
+          var terminal = screw(key, connected);
+          terminal.scale.setScalar(0.56);
+          terminal.position.set(x, y, z);
+          g.add(terminal);
+          if (key) screws.push({ key: key, mesh: terminal });
+        }
+        var xDoor = 1.52;
+        mountedBox(g, [1.46, 0.24, 0.34], [xDoor, 2.28, 0.02], 0x727d85, 0x334155);
+        [-1, 1].forEach(function (side) {
+          mountedBox(g, [0.075, 1.99, 0.13], [xDoor + side * 0.68, 1.17, 0.02], 0x697784, 0x334155);
+        });
+        var slats = new THREE.Group();
+        g.add(slats);
+        for (var i = 0; i < 25; i++) {
+          mountedBox(slats, [1.31, 0.069, 0.045], [xDoor, -i * 0.075, 0.048], i % 2 ? 0xb5bcc2 : 0xa6afb6, 0x727d85);
+        }
+        anim.lerps.push({ key: 'fire-shutter-height', target: shutter.atLimit ? 25 : shutter.descending ? 17 : 2, apply: function (value) {
+          slats.position.y = 2.13;
+          slats.children.forEach(function (slat, index) { slat.visible = index < value; });
+        } });
+        shutterLabel('60A · C1-A6-03-01', xDoor, 2.50, 0.23);
+        mountedBox(g, [0.29, 0.24, 0.20], [2.45, 2.27, 0.02], 0x4b5563, 0x273343);
+        ['DOWN', 'COM'].forEach(function (pin, i) {
+          shutterPin('MOTOR', pin, 2.39 + i * 0.13, 2.24, 0.14, true);
+        });
+        shutterLabel(L('Mô-tơ', '馬達', 'Motor'), 2.45, 2.48, 0.20);
+        mountedBox(g, [0.30, 0.21, 0.14], [2.31, 0.30, 0.05], shutter.atLimit ? 0x387053 : 0x526273, 0x263549);
+        shutterPin('LIMIT', 'A', 2.26, 0.35, 0.13, true);
+        shutterPin('LIMIT', 'B', 2.26, 0.24, 0.13, true);
+        shutterLabel('定位 · LIMIT', 2.34, 0.49, 0.17);
+
+        mountedBox(g, [1.06, 0.42, 0.13], [-0.22, 2.04, 0.02], 0x405268, 0x1e293b);
+        shutterLabel(L('Tủ điều khiển cửa', '鐵捲門控制盤', 'Shutter control panel'), -0.22, 2.32, 0.12);
+        var p = ['L+', 'L-', 'BATT+', 'BATT-', 'FB NO', 'FB COM', 'DOWN NO', 'DOWN NC', 'DOWN COM', 'AC 1', 'AC 2'];
+        p.forEach(function (pin, i) {
+          var x = -0.65 + (i % 6) * 0.17;
+          var y = i < 6 ? 2.06 : 1.89;
+          shutterPin('SHUTTER', pin, x, y, 0.11, [0, 1, 6, 8].indexOf(i) >= 0);
+          shutterLabel(pin, x, y + 0.066, 0.148, 0.034);
+        });
+        [['EOL10', '10 kΩ', -0.46, 1.55], ['EOL68', '6.8 kΩ', 2.31, 0.83], ['EOL33', '3.3 kΩ', 1.90, 0.30]].forEach(function (r) {
+          var x = r[2], y = r[3];
+          mountedBox(g, [0.30, 0.17, 0.06], [x, y, 0.03], 0x536578, 0x243447);
+          var body = cyl(0.036, 0.036, 0.13, 18, 0xdbb580);
+          body.rotation.z = Math.PI / 2; body.position.set(x, y, 0.099); g.add(body);
+          shutterPin(r[0], 'A', x - 0.11, y, 0.092, true);
+          shutterPin(r[0], 'B', x + 0.11, y, 0.092, true);
+          shutterLabel(r[1], x, y + 0.12, 0.15, 0.047);
+        });
+        [-0.36, 0.52].forEach(function (x, i) {
+          detector({ heat: false }, { id: 'DET' + (i + 1), x: x, y: 0.45, fitted: true,
+            alarm: shutter.detectorAlarm && i === 0, pins: ['L1', 'C1', 'L2', 'C2'], title: 'Chung Mei · ' + (i + 1) });
+        });
+
+        // Reference relay from catalogue 6. The parking DWG does not wire this part.
+        var refX = -0.33, refY = 1.10;
+        mountedBox(g, [0.33, 0.40, 0.088], [refX, refY, 0.025], 0x273345, 0x111c27);
+        mountedBox(g, [0.20, 0.27, 0.21], [refX, refY, 0.16], 0x424b54, 0x252c32, { metal: 0.16 });
+        var relayCase = new THREE.Mesh(new THREE.BoxGeometry(0.237, 0.305, 0.245),
+          new THREE.MeshStandardMaterial({ color: 0xb6cad9, transparent: true, opacity: 0.46, roughness: 0.2, depthWrite: false }));
+        relayCase.position.set(refX, refY, 0.16); g.add(relayCase);
+        ['12', '14', '11', 'A1', '42', '44', '41', 'A2'].forEach(function (pin, i) {
+          var x = refX + (i < 4 ? -0.14 : 0.14);
+          var y = refY + 0.14 - (i % 4) * 0.093;
+          shutterPin('', pin, x, y, 0.086, false);
+          shutterLabel(pin, x + (i < 4 ? -0.067 : 0.067), y, 0.12, 0.036);
+        });
+        shutterLabel('RXM2LB1BD · ' + L('Tham chiếu', '參考', 'Reference'), refX, refY + 0.29, 0.16, 0.055);
+        break;
+      }
+
       case 'multi_shutter': {
-        var multi = lesson.sceneType === 'multi_shutter';
-        var nS = multi ? 4 : 1;
-        var down = multi ? !!(s.power24On && s.relayActive) : !!s.shutterDescendCmd;
-        for (var q = 0; q < nS; q++) {
-          var w = multi ? 0.32 : 1.2;
-          var ox2 = multi ? -0.54 + q * 0.36 : 0;
+        var down = !!(s.power24On && s.relayActive);
+        for (var q = 0; q < 4; q++) {
+          var w = 0.32;
+          var ox2 = -0.54 + q * 0.36;
           var hd = box(w + 0.06, 0.22, 0.3, 0x475569); hd.position.set(ox2, 1.85, 0); g.add(hd);
           var postL = box(0.04, 1.75, 0.08, 0x334155); postL.position.set(ox2 - w / 2, 0.88, 0); g.add(postL);
           var postR = box(0.04, 1.75, 0.08, 0x334155); postR.position.set(ox2 + w / 2, 0.88, 0); g.add(postR);
-          var curtain = box(w - 0.04, 1, 0.03, 0x9ca3af, 0x4b5563); curtain.userData = { clickAction: multi ? 'toggle:relayActive' : 'toggle:shutterDescendCmd' }; g.add(curtain);
+          var curtain = box(w - 0.04, 1, 0.03, 0x9ca3af, 0x4b5563); curtain.userData = { clickAction: 'toggle:relayActive' }; g.add(curtain);
           anim.lerps.push({
-            key: 'curtain' + q, target: down ? (multi ? 1.72 : (s.shutterClosedPos ? 1.72 : 1.25)) : 0.12,
+            key: 'curtain' + q, target: down ? 1.72 : 0.12,
             apply: (function (cm, x) { return function (v) { cm.scale.y = Math.max(0.02, v); cm.position.set(x, 1.74 - v / 2, 0.02); }; })(curtain, ox2)
           });
-          if (multi) {
-            var rly = box(0.14, 0.16, 0.08, down ? 0x22c55e : 0x1e293b, 0x0f172a, { emissive: down ? 0x16a34a : 0, ei: down ? 0.7 : 0 });
-            rly.position.set(ox2, 2.12, 0); g.add(rly);
-          }
+          var rly = box(0.14, 0.16, 0.08, down ? 0x22c55e : 0x1e293b, 0x0f172a, { emissive: down ? 0x16a34a : 0, ei: down ? 0.7 : 0 });
+          rly.position.set(ox2, 2.12, 0); g.add(rly);
         }
-        if (!multi) {
-          var det = cyl(0.14, 0.16, 0.1, 18, 0xf8fafc); det.position.set(-0.85, 1.9, 0.1);
-          det.userData = { clickAction: 'toggle:localDetectorAlarm' }; g.add(det);
-          var dl2 = glowLamp(0xef4444, !!s.localDetectorAlarm, 0.03); dl2.position.set(-0.75, 1.85, 0.15); g.add(dl2);
-          var lim = box(0.12, 0.1, 0.1, s.shutterClosedPos ? 0x22c55e : 0xfacc15); lim.position.set(0.68, 0.08, 0.05);
-          lim.userData = { clickAction: 'toggle:shutterClosedPos' }; g.add(lim);
-          var ll = label('定位 6.8kΩ', { h: 0.06 }); ll.position.set(0.68, 0.25, 0.1); g.add(ll);
-        }
-        var lb = label(multi ? '4× 防火鐵捲門 + 4× Relay DC24V' : '防火鐵捲門 L+/L- 10kΩ', { h: 0.08 });
-        lb.position.set(0, multi ? 2.35 : 2.12, 0); g.add(lb);
+        var lb = label('4× 防火鐵捲門 + 4× Relay DC24V', { h: 0.08 });
+        lb.position.set(0, 2.35, 0); g.add(lb);
         break;
       }
 

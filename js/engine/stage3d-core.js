@@ -294,6 +294,26 @@
     return path;
   }
 
+  function shutterRoute(start, end, connection, index) {
+    if (!start || !end) return null;
+    var z = 0.17 + (index % 4) * 0.034;
+    var points = [start, new THREE.Vector3(start.x, start.y, z)];
+    if (connection.branch === 'feedback' && connection.from.indexOf('IO:') === 0) {
+      var y = 2.75 + (index % 2) * 0.08;
+      points.push(new THREE.Vector3(start.x - 0.15, start.y, z), new THREE.Vector3(start.x - 0.15, y, z),
+        new THREE.Vector3(3.06 + (index % 2) * 0.07, y, z), new THREE.Vector3(3.06 + (index % 2) * 0.07, end.y, z));
+    } else if (connection.branch === 'zone' && connection.from.indexOf('MM:') === 0) {
+      var lowerY = 0.09 + (index % 2) * 0.09;
+      points.push(new THREE.Vector3(start.x, lowerY, z), new THREE.Vector3(end.x, lowerY, z));
+    } else {
+      var x = (start.x + end.x) / 2 + ((index % 2) - 0.5) * 0.08;
+      if (Math.abs(start.x - end.x) < 0.10) x = Math.max(start.x, end.x) + 0.09;
+      points.push(new THREE.Vector3(x, start.y, z), new THREE.Vector3(x, end.y, z));
+    }
+    points.push(new THREE.Vector3(end.x, end.y, z), end);
+    return points;
+  }
+
   function detectorRoute(start, end, connection, index) {
     if (!start || !end) return null;
     var a = connection.from.split(':')[0];
@@ -390,7 +410,7 @@
     var paired = /±/.test(connection.from + connection.to);
     var count = paired ? 2 : 1;
     for (var pole = 0; pole < count; pole++) {
-      var style = root.FAWired.getCableInsulation(connection, paired ? pole : null);
+      var style = root.FAWired.getCableInsulation(connection, paired ? pole : connection.pole);
       var shift = new THREE.Vector3(0, paired ? (pole ? -0.021 : 0.021) : 0, 0);
       var settings = Object.assign({}, options, { stripe: style.stripe ? Number('0x' + style.stripe.slice(1)) : 0 });
       if (paired) settings.radius = settings.radius || 0.016;
@@ -525,6 +545,7 @@
     cableEntries = {};
 
     var isPbl = lesson.sceneType === 'pbl';
+    var isShutter = lesson.sceneType === 'fire_shutter';
     detailTargets = {};
     detailCables = [];
     var M = root.FAWired.StageModels;
@@ -534,13 +555,15 @@
     var panelEndpoints = topo.sources.filter(function (ep) { return ep.dev === 'FACP' || ep.dev === 'FA'; });
     var otherEndpoints = topo.sources.filter(function (ep) { return ep.dev !== 'FACP' && ep.dev !== 'FA'; });
 
-    benchSlab.visible = !lesson.detector;
-    if (lesson.detector) {
+    benchSlab.visible = !lesson.detector && !isShutter;
+    if (lesson.detector || isShutter) {
       var board = new THREE.Mesh(new THREE.BoxGeometry(7.68, 3.42, 0.12),
         new THREE.MeshStandardMaterial({ color: 0xadb8c1, metalness: 0.32, roughness: 0.67 }));
       board.position.set(0.07, 1.51, -0.46);
       board.add(new THREE.LineSegments(new THREE.EdgesGeometry(board.geometry), new THREE.LineBasicMaterial({ color: 0x687784 })));
       benchGroup.add(board);
+    }
+    if (lesson.detector) {
       var order = ['LA+', 'LA-', 'LB+', 'LB-', 'Z+', 'Z-', 'P+', 'P-'];
       panelEndpoints.sort(function (a, b) {
         return order.indexOf(a.key.split(':')[1].replace('IDNet ', '')) -
@@ -584,7 +607,7 @@
         built.group.position.set(lesson.detector ? -0.47 : -0.12, 0.88, lesson.detector ? -0.382 : 0.2);
       } else if (mCount === 2) {
         built.group.scale.set(0.78, 0.78, 0.78);
-        built.group.position.set(-0.12, idx === 0 ? 1.48 : 0.52, 0.2);
+        built.group.position.set(isShutter ? -0.97 : -0.12, idx === 0 ? (isShutter ? 1.89 : 1.48) : 0.56, isShutter ? -0.06 : 0.2);
       } else {
         var col = idx % 2;
         var row = Math.floor(idx / 2);
@@ -596,7 +619,7 @@
     });
 
     // 4. Field Terminal Strip + 3D EOL Resistor
-    if (topo.fields.length > 0 && !isPbl && !lesson.detector) {
+    if (topo.fields.length > 0 && !isPbl && !isShutter && !lesson.detector) {
       var fStrip = M.buildStrip(topo.fields, 1, I18n ? I18n.t('stripField') : 'FIELD');
       fStrip.group.position.set(1.18, 0.05, 0.35);
       benchGroup.add(fStrip.group);
@@ -612,7 +635,7 @@
 
     // 5. Right Dedicated Field Hardware Model
     var field = M.buildFieldDevice(lesson, state, sim);
-    field.group.position.set(isPbl ? 1.86 : lesson.detector ? 0 : 2.55, 0, lesson.detector ? -0.267 : -0.08);
+    field.group.position.set(isPbl ? 1.86 : lesson.detector ? 0 : isShutter ? 0.41 : 2.55, 0, lesson.detector ? -0.267 : -0.08);
     rawScrews = rawScrews.concat(field.screws);
     benchGroup.add(field.group);
     animRefs = field.anim || { spinners: [], blinkers: [], lerps: [], pulses: [] };
@@ -694,13 +717,13 @@
         var k1 = M.parseEndpoint(p.from).key;
         var k2 = M.parseEndpoint(p.to).key;
         var direction = isPbl ? p.direction : 0;
-        var flow = lesson.detector ? sim.detectorState.branches[p.branch] : energized;
+        var flow = lesson.detector ? sim.detectorState.branches[p.branch] : isShutter ? sim.shutterState.branches[p.branch] : energized;
         if (isPbl && p.code === 'L') flow = state.idnetOn;
         if (p.code === 'F' && 'lampWireOn' in state) flow = isPbl && p.id === 'fb' ? state.phonePlugged : state.lampWireOn && state.power24On;
         if (p.code === 'B' && 'auxCoPowerOn' in state) flow = flow && state.auxCoPowerOn;
         var start = endpoint(k1, k2), end = endpoint(k2, k1);
-        var points = lesson.detector ? detectorRoute(start, end, p, idx) : null;
-        drawInsulatedCable(start, end, p, flow, idx, { direction: direction, radius: lesson.detector ? (state.traceWire ? 0.021 : 0.013) : isPbl ? 0.016 : 0.03,
+        var points = lesson.detector ? detectorRoute(start, end, p, idx) : isShutter ? shutterRoute(start, end, p, idx) : null;
+        drawInsulatedCable(start, end, p, flow, idx, { direction: direction, radius: lesson.detector ? (state.traceWire ? 0.021 : 0.013) : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
           compact: !!lesson.detector, points: points, orthogonal: !!points });
       });
     } else {
@@ -722,14 +745,16 @@
             reference = route;
           }
         }
-        var routeIndex = lesson.detector ? lesson.terminalPairs.findIndex(function (pair) {
+        var routeIndex = lesson.detector || isShutter ? lesson.terminalPairs.findIndex(function (pair) {
           return (pair.from === w.from && pair.to === w.to) || (pair.from === w.to && pair.to === w.from);
         }) : -1;
         var connection = routeIndex >= 0 ? lesson.terminalPairs[routeIndex] : w;
         var cable = Object.assign({}, connection, { code: w.code, id: reference ? reference.id : connection.id });
         var start = endpoint(connection.from, connection.to), end = endpoint(connection.to, connection.from);
-        var points = lesson.detector ? detectorRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx) : null;
-        drawInsulatedCable(start, end, cable, flow, idx, { direction: direction, radius: lesson.detector ? 0.0105 : isPbl ? 0.016 : 0.03,
+        if (isShutter) flow = !!(r && r.valid && !r.wrongCable && sim.shutterState.branches[connection.branch]);
+        var points = lesson.detector ? detectorRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx)
+          : isShutter ? shutterRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx) : null;
+        drawInsulatedCable(start, end, cable, flow, idx, { direction: direction, radius: lesson.detector ? 0.0105 : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
           compact: !!lesson.detector, points: points, orthogonal: !!points });
       });
     }
@@ -750,6 +775,11 @@
           calloutAnchors.push({ label: '② ' + root.FAWired.formatDetectorTerminal(lesson, trace.to), pos: to, offset: 47 });
         }
       }
+    }
+    if (isShutter) {
+      calloutAnchors.splice(1, 2,
+        { label: '4090-9118 IO', pos: new THREE.Vector3(-0.97, 2.43, -0.06) },
+        { label: '60A', pos: new THREE.Vector3(1.93, 2.57, 0.02) });
     }
     if (isPbl) {
       calloutAnchors.splice(1, 2, { label: 'PBL', pos: new THREE.Vector3(1.86, 1.62, -0.08) });
@@ -860,9 +890,10 @@
     detailId = null;
     if (onInspectCb) onInspectCb(null);
     var detectorView = currentLessonSlug === 'smoke-co-sensor' || currentLessonSlug === 'zam-conventional';
-    camYaw = detectorView ? 0.16 : 0.36;
-    camPitch = detectorView ? 0.12 : 0.44;
-    camDist = 7.8;
+    var shutterView = currentLessonSlug === 'parking-fire-shutter';
+    camYaw = shutterView ? 0.10 : detectorView ? 0.16 : 0.36;
+    camPitch = shutterView ? 0.19 : detectorView ? 0.12 : 0.44;
+    camDist = shutterView ? Math.max(9.4, 9.0 / camera.aspect) : 7.8;
     panOffset.set(0, 0, 0);
     updateDetailCables();
     updateCamera();

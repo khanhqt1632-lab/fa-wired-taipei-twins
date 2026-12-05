@@ -228,7 +228,7 @@
     var rawScore = totalChecks > 0 ? ((earnedPoints - wrongCount * 0.25) / totalChecks) * 100 : 100;
     var score = Math.max(0, Math.min(100, Math.round(rawScore)));
     var allComplete = matchedCount === reqs.length && wrongCount === 0 && eolOk;
-    if (lesson.sceneType === 'pbl' || lesson.detector) allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
+    if (lesson.sceneType === 'pbl' || lesson.sceneType === 'fire_shutter' || lesson.detector) allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
     var allPerfect = allComplete && (lesson.eolValue > 0 || eolNum === 0);
 
     if (allPerfect) {
@@ -254,6 +254,7 @@
     if ('wireNoOn' in (lesson.defaults || {})) overrides.wireNoOn = hornNoConnected;
     if ('peGroundOn' in (lesson.defaults || {})) overrides.peGroundOn = peConnected;
     if (lesson.eolValue > 0 && !eolOk) overrides.eolFault = 'open';
+    if (lesson.sceneType === 'fire_shutter') overrides.shutterMissing = missingBranches;
     if (lesson.detector) {
       if (missingBranches.bus || missingBranches.mm) overrides.idnetOn = false;
       if (missingBranches.mm) overrides.mmConnected = false;
@@ -302,7 +303,7 @@
       'Circuit normal · IDNet SLC & EOL supervision stable.'
     );
     var parts = [];
-    var detectorState = null;
+    var detectorState = null, shutterState = null;
     var relayEnergized = false;
     var loadActive = false;
 
@@ -525,23 +526,38 @@
         ];
         break;
 
-      case 'fire_shutter':
-        relayEnergized = !!s.shutterDescendCmd;
-        loadActive = !!s.shutterClosedPos;
-        if (s.localDetectorAlarm || s.shutterDescendCmd) {
-          sysState = 'ALARM'; bannerClass = 'alarm';
-          bannerText = s.shutterClosedPos
-            ? L('CỬA CUỐN ĐÃ ĐÓNG KÍN (定位 6.8kΩ)!', '防火鐵捲門已降至地面定位 (定位 6.8kΩ)！', 'FIRE SHUTTER CLOSED AT FLOOR LIMIT (定位 6.8kΩ)!')
-            : L('ĐANG HẠ CỬA CUỐN CHỐNG CHÁY (6-7 -> L+/L- 10kΩ)!', '防火鐵捲門下降中 (6-7 -> L+/L- 10kΩ)！', 'LOWERING FIRE SHUTTER (6-7 -> L+/L- 10kΩ)!');
-        } else {
-          bannerText = L('Cửa cuốn đang mở · 3 mạch EOL (10kΩ / 6.8kΩ / 3.3kΩ) giám sát bình thường.', '鐵捲門開啟待機 · 三組終端電阻 (10kΩ / 6.8kΩ / 3.3kΩ) 均正常。', 'Fire shutter open · All 3 EOL circuits (10kΩ / 6.8kΩ / 3.3kΩ) normal.');
-        }
+      case 'fire_shutter': {
+        var missing = s.shutterMissing || {};
+        eolText = '10 / 6.8 / 3.3 kΩ';
+        var online = s.idnetOn !== false && !missing.idnet;
+        var zoneReady = online && s.power24On !== false && !missing.power && !missing.zone;
+        var detectorAlarm = zoneReady && !!s.localDetectorAlarm;
+        relayEnergized = online && !!(detectorAlarm || s.shutterDescendCmd);
+        var descending = relayEnergized && !missing.command && !missing.motor;
+        var atLimit = descending && !!s.shutterClosedPos;
+        loadActive = atLimit && !missing.feedback;
+        shutterState = {
+          detectorAlarm: detectorAlarm, descending: descending, atLimit: atLimit,
+          branches: { idnet: online, power: s.power24On !== false && !missing.power,
+            command: relayEnergized && !missing.command, motor: descending, feedback: loadActive, zone: detectorAlarm }
+        };
+        var fault = !zoneReady || missing.command || missing.motor || missing.feedback;
+        sysState = detectorAlarm || descending ? 'ALARM' : fault ? 'TROUBLE' : 'NORMAL';
+        bannerClass = sysState.toLowerCase();
+        bannerText = loadActive
+          ? L('Cửa đã hạ hết. IO 1–2 nhận tín hiệu công tắc hành trình.', '捲門已到位，IO 1–2 收到定位訊號。', 'Shutter closed. IO 1–2 confirms the limit switch.')
+          : descending
+            ? L('Tủ cửa nhận lệnh hạ. Đang chờ tín hiệu vị trí từ IO 1–2.', '捲門正在下降，等待 IO 1–2 定位回報。', 'Shutter descending. Waiting for IO 1–2 limit feedback.')
+            : fault
+              ? L('Kiểm tra các nhánh IDNet, nguồn, lệnh hạ, phản hồi và đầu báo.', '檢查 IDNet、電源、下降命令、回報與探測器。', 'Check IDNet, power, descent, feedback and detector wiring.')
+              : L('Cửa đang mở. Ba mạch 10 kΩ, 6,8 kΩ và 3,3 kΩ sẵn sàng.', '捲門開啟。10、6.8、3.3 kΩ 迴路就緒。', 'Shutter open. The 10, 6.8 and 3.3 kΩ circuits are ready.');
         parts = [
-          { name: '4090-9101 (MM)', detail: s.localDetectorAlarm ? 'ALARM (3.3kΩ)' : '3.3kΩ EOL OK', status: s.localDetectorAlarm ? 'ALARM' : 'OK', cls: s.localDetectorAlarm ? 'alarm' : 'ok' },
-          { name: '4090-9118 (IO)', detail: s.shutterDescendCmd ? L('Đóng 6-7 (10kΩ)', '閉合 6-7 (10kΩ)', 'Closed 6-7 (10kΩ)') : '10kΩ L+/L- OK', status: s.shutterDescendCmd ? 'ALARM' : 'OK', cls: s.shutterDescendCmd ? 'alarm' : 'ok' },
-          { name: L('Công tắc 定位', '馬達箱定位開關', 'Limit Switch 定位'), detail: s.shutterClosedPos ? L('Đã chạm sàn (Đóng kín)', '已壓合定位 (全閉)', 'Floor Limit Reached') : L('Đang mở (6.8kΩ)', '開啟中 (6.8kΩ)', 'Up / Open (6.8kΩ)'), status: s.shutterClosedPos ? 'LIVE' : 'OK', cls: s.shutterClosedPos ? 'live' : 'ok' }
+          { name: '4090-9101 MM', detail: '7–8 · 3.3 kΩ', status: detectorAlarm ? 'ALARM' : zoneReady ? 'OK' : 'TROUBLE', cls: detectorAlarm ? 'alarm' : zoneReady ? 'ok' : 'trouble' },
+          { name: '4090-9118 IO', detail: '6–7 · L+/L− · 10 kΩ', status: descending ? 'ACTIVE' : missing.command || !online ? 'TROUBLE' : 'OK', cls: descending ? 'live' : missing.command || !online ? 'trouble' : 'ok' },
+          { name: 'Limit / 定位', detail: 'IO 1–2 · 6.8 kΩ', status: loadActive ? 'CLOSED' : missing.feedback ? 'TROUBLE' : 'OPEN', cls: loadActive ? 'live' : missing.feedback ? 'trouble' : 'ok' }
         ];
         break;
+      }
 
       case 'multi_shutter':
         relayEnergized = !!(s.power24On && s.relayActive);
@@ -726,7 +742,7 @@
     return {
       idnetV: idnetV, idnetMa: idnetMa, dcV: dcV, dcMa: dcMa,
       eolText: eolText, sysState: sysState, bannerClass: bannerClass, bannerText: bannerText,
-      parts: parts, maths: maths, detectorState: detectorState, relayEnergized: relayEnergized, loadActive: loadActive,
+      parts: parts, maths: maths, detectorState: detectorState, shutterState: shutterState, relayEnergized: relayEnergized, loadActive: loadActive,
       cable: cable
     };
   }
