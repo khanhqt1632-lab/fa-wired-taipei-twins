@@ -299,14 +299,10 @@
     var z = 0.17 + (index % 4) * 0.034;
     var points = [start, new THREE.Vector3(start.x, start.y, z)];
     if (connection.branch === 'feedback' && connection.to.startsWith('IO:')) {
-      var y = 2.95 + (index % 2) * 0.09;
-      var exitX = start.x - 0.50 - (index % 2) * 0.07;
+      var y = 0.025 + (index % 2) * 0.054;
       var ioX = end.x - 0.13 - (index % 2) * 0.08;
-      points.push(new THREE.Vector3(exitX, start.y, z), new THREE.Vector3(exitX, y, z),
+      points.push(new THREE.Vector3(start.x, y, z),
         new THREE.Vector3(ioX, y, z), new THREE.Vector3(ioX, end.y, z));
-    } else if (connection.from.startsWith('BUTTON:')) {
-      var buttonLane = 2.88 + (index % 4) * 0.055;
-      points.push(new THREE.Vector3(buttonLane, start.y, z), new THREE.Vector3(buttonLane, end.y, z));
     } else if (connection.from.startsWith('IO:') && connection.to.startsWith('MM:')) {
       var ioLane = -1.42 - (index % 2) * 0.075;
       points.push(new THREE.Vector3(ioLane, start.y, z), new THREE.Vector3(ioLane, end.y, z));
@@ -441,11 +437,13 @@
     detailId = id;
     if (onInspectCb) onInspectCb(id);
     var detectorBase = id.indexOf('base-') === 0;
-    var shutterRelay = id === 'shutter-relay';
-    camYaw = id === 'domino' ? 0.24 : detectorBase ? 0.15 : shutterRelay ? -0.81 : 0.80;
+    var pblRelay = id === 'pbl-relay';
+    var shutterLimit = id === 'shutter-limit';
+    camYaw = id === 'domino' ? 0.24 : detectorBase || shutterLimit ? 0.15 : pblRelay ? -0.81 : 0.80;
     camPitch = id === 'domino' || detectorBase ? 0.19 : 0.31;
     camDist = id === 'domino' ? Math.max(1.66, 0.8 / camera.aspect)
-      : shutterRelay ? Math.max(1.24, 0.9 / camera.aspect)
+      : pblRelay ? Math.max(1.24, 0.9 / camera.aspect)
+        : shutterLimit ? Math.max(1.53, 0.96 / camera.aspect)
         : Math.max(detectorBase ? (currentLessonSlug === 'parking-fire-shutter' ? 1.1 : 2.85) : 3.0, detail.span / Math.min(0.53, 0.54 * camera.aspect));
     panOffset.set(0, 0, 0);
     updateDetailCables();

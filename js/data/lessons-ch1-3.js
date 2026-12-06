@@ -95,8 +95,8 @@
     {
       id: 1, slug: 'light-a-lamp', chapter: 1, chapterTitle: CH1,
       title: { vi: '1. Hộp báo cháy tổng hợp PBL', zh: '1. PBL 火警綜合盤', en: '1. PBL Fire Alarm Combination Box' },
-      modules: ['PBL', '4100ES', '4099-9004', 'CM-FL1'],
-      sourceRef: '1. EQIUP 4100ES FACP · 1. EQIUP PBL · 3. DOMINO (3-37) · 1. so do dau day PBL.dwg',
+      modules: ['PBL', '4100ES', '4099-9004', 'CM-FL1', 'LY2NJ / PYF08A'],
+      sourceRef: '1. EQIUP 4100ES FACP · 1. EQIUP PBL · 3. DOMINO (3-37) · 1. so do dau day PBL.dwg · 6. RELAY 8 CHÂN.pdf',
       cableCode: 'F', sceneType: 'pbl',
       summary: {
         vi: 'Đấu cặp tín hiệu IDNet và cặp nguồn đèn qua domino GD40-25A-12P. Mở mặt hộp để xem cầu đấu và các đường dây bên trong.',
@@ -123,7 +123,8 @@
         'FACP Simplex 4100ES · tủ ba khoang, CPU/ES-PS ở trên, khung card PDI và ngăn ắc quy dưới · IDNet 2 tối đa 250 địa chỉ/SLC.',
         'Hộp âm tường bằng thép tấm 1,6 mm · thân 550 × 250 × 120 mm · mặt 580 × 280 mm.',
         'Tấm đế 450 × 170 mm · domino GD40-25A-12P có nắp trong suốt, 12 cực, 2 vít mỗi cực · 25 A / 300 VAC · bước 12 mm.',
-        'Tay kéo một tác động Simplex 4099-9004 dùng IDNet · đèn Chung Mei CM-FL1 24 VDC / 12 mA · ổ cắm điện thoại PCCC.'
+        'Tay kéo một tác động Simplex 4099-9004 dùng IDNet · đèn Chung Mei CM-FL1 24 VDC / 12 mA · ổ cắm điện thoại PCCC.',
+        'Mẫu rơ-le LY2NJ 24 VDC có 8 chân và hai bộ tiếp điểm chuyển đổi. Chọn LY2NJ / PYF08A trong mô hình 3D để xem rơ-le cùng đế cắm.'
       ],
       sequence: [
         'Line L theo hướng minh họa: LB từ FACP đến PBL, LA từ PBL về FACP. Giữ đúng cực +/−.',

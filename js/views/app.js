@@ -17,6 +17,7 @@
   var selectedCableCode = 'L';
   var wireEol = 0;
   var cableLengthM = 120;
+  var shutterTravelTimer = null;
   var completedGoals = {};
   try {
     completedGoals = JSON.parse(localStorage.getItem('fawired_goals_v1') || '{}');
@@ -34,6 +35,8 @@
   }
 
   function selectLesson(slug, pushUrl) {
+    clearTimeout(shutterTravelTimer);
+    shutterTravelTimer = null;
     currentLesson = getLessonBySlug(slug);
     if (schematicViewport) schematicViewport.reset();
     state = Object.assign({ facpOpen: false, detectorTrace: 'bus', traceWire: '' }, currentLesson.defaults);
@@ -325,9 +328,17 @@
     }
 
     var sim = Sim.evaluate(currentLesson, state, cableLengthM, wiringCheck);
-    if (sim.shutterState && sim.shutterState.raising) {
-      state.shutterClosedPos = false;
-      effectiveState.shutterClosedPos = false;
+    if (sim.shutterState && sim.shutterState.descending) {
+      if (shutterTravelTimer === null) {
+        shutterTravelTimer = setTimeout(function () {
+          shutterTravelTimer = null;
+          state.shutterClosedPos = true;
+          renderAll();
+        }, 850);
+      }
+    } else {
+      clearTimeout(shutterTravelTimer);
+      shutterTravelTimer = null;
     }
     var goalsDone = evaluateGoals(effectiveState, sim);
 
@@ -464,12 +475,6 @@
           else if (currentLesson.detector) state.headFitted = true;
           renderAll();
           if (state.detectorExploded) Stage3D.inspectPart('base-' + id);
-          return;
-        }
-        if (currentLesson.sceneType === 'fire_shutter' && action.indexOf('shutter-button:') === 0) {
-          state.shutterLocal = action.slice('shutter-button:'.length);
-          AudioFX.relay();
-          renderAll();
           return;
         }
         if (action && action.indexOf('toggle:') === 0) {

@@ -172,22 +172,20 @@
   }
 
   function renderShutter(container, lesson, sim, wiring) {
-    var pins = {}, oppositePins = {};
-    var domino = [['LA+', 'L+'], ['LA-', 'L−'], ['LB+', 'L+'], ['LB-', 'L−'], 'P+', 'P-', 'S+', 'S-'];
+    var pins = {};
     var boxes = [
-      ['FACP', '4100ES FACP', 18, 165, 119, 194, [],
-        [['IDNet LA+', 'LA+'], ['IDNet LA-', 'LA−'], ['IDNet LB+', 'LB+'], ['IDNet LB-', 'LB−'], 'P+', 'P-']],
-      ['DOM', 'GD40-25A-12P', 205, 165, 112, 240, domino, domino],
-      ['IO', '4090-9118 · IO', 419, 70, 151, 150, [['1', '1 MON+'], ['2', '2 MON−'], ['3', '3 IDNet+'], ['4', '4 IDNet−']], [['5', '5 NC'], ['6', '6 COM'], ['7', '7 NO']]],
-      ['MM', '4090-9101 · MM', 419, 316, 151, 150, [['1', '1 +24 V'], ['2', '2 0 V'], ['3', '3 IDNet+'], ['4', '4 IDNet−']], [['5', '5'], ['6', '6'], ['7', '7 IDC+'], ['8', '8 IDC−']]],
-      ['SHUTTER', L('Tủ điều khiển cửa', '鐵捲門控制盤', 'Shutter control panel'), 714, 70, 162, 264,
-        ['L+', 'L-', 'BATT+', 'BATT-', 'FB NO', 'FB COM'], ['DOWN NO', 'DOWN COM', 'DOWN NC', 'AC 1', 'AC 2', 'PB UP', 'PB STOP', 'PB DOWN', 'PB COM']],
-      ['MOTOR', L('Cụm cửa 60A', '60A 捲門', '60A shutter'), 924, 70, 115, 95, ['DOWN', 'COM'], []],
-      ['BUTTON', L('Nút nhấn cửa cuốn', '捲門現場按鈕', 'Local shutter buttons'), 966, 203, 134, 140, ['UP', 'STOP', 'DOWN', 'COM'], []],
+      ['FACP', '4100ES FACP', 24, 201, 151, 141, [], ['IDNet+', 'IDNet-', 'P+', 'P-']],
+      ['IO', '4090-9118 · IO', 323, 56, 151, 140, [['1', '1 MON+'], ['2', '2 MON−'], ['3', '3 IDNet+'], ['4', '4 IDNet−']], [['5', '5 NC'], ['6', '6 COM'], ['7', '7 NO']]],
+      ['MM', '4090-9101 · MM', 323, 359, 151, 140, [['1', '1 +24 V'], ['2', '2 0 V'], ['3', '3 IDNet+'], ['4', '4 IDNet−']], [['5', '5'], ['6', '6'], ['7', '7 IDC+'], ['8', '8 IDC−']]],
+      ['SHUTTER', L('Tủ điều khiển cửa', '鐵捲門控制盤', 'Shutter control panel'), 693, 56, 171, 194,
+        ['L+', 'L-', 'BATT+', 'BATT-', 'FB NO', 'FB COM'], ['DOWN NO', 'DOWN NC', 'DOWN COM', 'AC 1', 'AC 2']],
+      ['MOTOR', L('Cụm cửa 60A', '60A 捲門', '60A shutter'), 941, 56, 150, 95, ['DOWN', 'COM'], []],
+      ['LIMIT', 'Schneider XCKD2118N12', 929, 203, 171, 95, [['13', '13 NO'], ['14', '14 NO']], []],
+      ['BUTTON', L('Nút nhấn tại cửa', '現場按鈕', 'Local buttons'), 929, 360, 171, 79, [], []],
       ['DET1', L('Đầu nhiệt 1', '感熱探測器 1', 'Heat detector 1'), 629, 473, 111, 111, ['L1', 'C1'], ['L2', 'C2']],
       ['DET2', L('Đầu nhiệt 2', '感熱探測器 2', 'Heat detector 2'), 779, 473, 111, 111, ['L1', 'C1'], ['L2', 'C2']],
-      ['EOL10', '10 kΩ', 606, 24, 74, 93, ['A', 'B'], []],
-      ['EOL68', '6.8 kΩ', 714, 356, 90, 93, ['A', 'B'], []],
+      ['EOL10', '10 kΩ', 549, 10, 85, 93, ['A', 'B'], []],
+      ['EOL68', '6.8 kΩ', 793, 360, 85, 93, [], ['B', 'A']],
       ['EOL33', '3.3 kΩ', 929, 473, 85, 93, ['A', 'B'], []]
     ];
     var required = new Set(lesson.terminalPairs.flatMap(function (wire) { return [wire.from, wire.to]; }));
@@ -200,33 +198,34 @@
           var key = id + ':' + (Array.isArray(pin) ? pin[0] : pin);
           var name = Array.isArray(pin) ? pin[1] : pin;
           var px = side ? x + w : x, py = y + 43 + i * 25;
-          if (required.has(key)) (id === 'DOM' && side ? oppositePins : pins)[key] = [px, py];
+          if (required.has(key)) pins[key] = [px, py];
           else art += '<circle cx="' + px + '" cy="' + py + '" r="3" fill="#627287"/>';
           art += '<text x="' + (px + (side ? -11 : 11)) + '" y="' + (py + 4) + '" text-anchor="' +
             (side ? 'end' : 'start') + '" font-size="11">' + escapeXml(name) + '</text>';
         });
       });
-      if (id === 'DOM') {
-        for (var i = 0; i < domino.length; i++) {
-          art += '<path d="M ' + (x + 37) + ' ' + (y + 43 + i * 25) + ' h ' + (w - 74) + '" stroke="#71839b"/>';
-        }
-      }
       if (id.indexOf('EOL') === 0) {
-        art += '<path d="M ' + (x + 37) + ' ' + (y + 42) + ' h 16 v 3 l -4 2 l 8 3 l -8 3 l 8 3 l -8 3 l 4 2 v 7 h -16" fill="none" stroke="#e2e8f0" stroke-width="1.5"/>';
+        var resistor = id === 'EOL68' ? ' h -16 v 3 l -4 2 l 8 3 l -8 3 l 8 3 l -8 3 l 4 2 v 7 h 16' :
+          ' h 16 v 3 l -4 2 l 8 3 l -8 3 l 8 3 l -8 3 l 4 2 v 7 h -16';
+        art += '<path d="M ' + (x + (id === 'EOL68' ? w - 26 : 26)) + ' ' + (y + 43) + resistor + '" fill="none" stroke="#e2e8f0" stroke-width="1.5"/>';
       }
-      if (id === 'SHUTTER') {
-        art += '<path d="M 767 213 h 16 l 14 ' + (sim.shutterState.atLimit ? '25' : '18') +
-          ' M 767 238 h 28" fill="none" stroke="#e2e8f0" stroke-width="1.6"/>';
+      if (id === 'LIMIT') {
+        var closed = sim.shutterState.atLimit;
+        art += '<path d="M 984 246 h 30 l ' + (closed ? '0 25' : '12 21') +
+          ' M 984 271 h 30" fill="none" stroke="' + (closed ? '#4ade80' : '#e2e8f0') + '" stroke-width="1.8"/>';
+      }
+      if (id === 'BUTTON') {
+        art += '<text x="1014.5" y="403" text-anchor="middle" font-size="11">' +
+          L('▲ Lên · ■ Dừng · ▼ Xuống', '▲ 上升 · ■ 停止 · ▼ 下降', '▲ Up · ■ Stop · ▼ Down') + '</text>' +
+          '<text x="1014.5" y="422" text-anchor="middle" font-size="10" fill="#94a3b8">' +
+          L('Chưa đấu dây', '未接線', 'Unwired') + '</text>';
       }
       return art;
     }).join('');
 
-    var lanes = { la3: 337, la4: 349, l1: 399, l2: 387, lb1: 363, lb2: 351,
-      p3: 375, p4: 387, c1: 593, c2: 584, c3: 693, c4: 703,
-      m1: 889, m2: 906, b1: 894, b2: 908, b3: 926, b4: 942, f3: 700, f4: 688, z1: 598, z2: 612 };
-    function pinFor(key, other) {
-      return oppositePins[key] && !other.startsWith('FACP:') ? oppositePins[key] : pins[key];
-    }
+    var lanes = { la1: 217, la2: 236, l1: 267, l2: 281,
+      p1: 216, p2: 228, c1: 657, c2: 677, c3: 498, c4: 515,
+      m1: 888, m2: 906, f3: 908, f4: 894, z1: 597, z2: 612 };
     function referenceFor(wire) {
       return lesson.terminalPairs.find(function (pair) {
         return (wire.from === pair.from && wire.to === pair.to) || (wire.from === pair.to && wire.to === pair.from);
@@ -235,22 +234,13 @@
     function route(wire) {
       var spec = referenceFor(wire);
       if (!spec) return '';
-      var from = pinFor(spec.from, spec.to), to = pinFor(spec.to, spec.from);
+      var from = pins[spec.from], to = pins[spec.to];
       var lane = lanes[spec.id] || (from[0] + to[0]) / 2;
       if (spec.id === 'f1' || spec.id === 'f2') {
-        var x = spec.id === 'f1' ? 410 : 404;
-        var y = spec.id === 'f1' ? 254 : 273;
-        var approach = spec.id === 'f1' ? 679 : 665;
+        var x = spec.id === 'f1' ? 295 : 307;
+        var y = spec.id === 'f1' ? 325 : 305;
+        var approach = spec.id === 'f1' ? 879 : 865;
         return 'M ' + from.join(' ') + ' H ' + approach + ' V ' + y + ' H ' + x + ' V ' + to[1] + ' H ' + to[0];
-      }
-      if (spec.id === 'c1' || spec.id === 'c2') {
-        var y = spec.id === 'c1' ? 177 : 191;
-        return 'M ' + from.join(' ') + ' H ' + lane + ' V ' + y + ' H ' + (spec.id === 'c1' ? 693 : 703) + ' V ' + to[1] + ' H ' + to[0];
-      }
-      if (spec.id === 'c3' || spec.id === 'c4') {
-        var top = spec.id === 'c3' ? 14 : 8;
-        var left = spec.id === 'c3' ? 598 : 589;
-        return 'M ' + from.join(' ') + ' H ' + lane + ' V ' + top + ' H ' + left + ' V ' + to[1] + ' H ' + to[0];
       }
       return 'M ' + from.join(' ') + ' H ' + lane + ' V ' + to[1] + ' H ' + to[0];
     }
@@ -264,8 +254,7 @@
     container.innerHTML = '<svg class="hiw-schematic hiw-shutter-schematic" viewBox="0 0 1120 605" role="group" aria-label="' +
       L('Sơ đồ đấu dây cửa cuốn tầng hầm', '停車場捲門接線圖', 'Parking shutter wiring diagram') +
       '" xmlns="http://www.w3.org/2000/svg"><g fill="#e2e8f0" font-family="system-ui">' + deviceArt + wires +
-      Object.keys(pins).map(function (key) { return wireTerminal(key, pins[key][0], pins[key][1], 5); }).join('') +
-      Object.keys(oppositePins).map(function (key) { return wireTerminal(key, oppositePins[key][0], oppositePins[key][1], 5); }).join('') + '</g></svg>';
+      Object.keys(pins).map(function (key) { return wireTerminal(key, pins[key][0], pins[key][1], 5); }).join('') + '</g></svg>';
   }
 
   var pblPaired = false;

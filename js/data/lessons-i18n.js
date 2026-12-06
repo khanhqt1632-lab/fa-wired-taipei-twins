@@ -5,8 +5,8 @@
   root.FAWired.LESSON_I18N = {
     'light-a-lamp': {
       specs: {
-        zh: ['Simplex 4100ES 三機架：上部 CPU/ES-PS、PDI 擴充及底部電池隔間。IDNet 2 每 SLC 可達 250 點。', '1.6 mm 鋼板埋入式箱體：550 × 250 × 120 mm，面板：580 × 280 mm。', '450 × 170 mm 底板及 GD40-25A-12P 透明蓋端子台：12 極、每極兩螺絲、25 A / 300 VAC、間距 12 mm。', 'Simplex 4099-9004 單動手動發信機、CM-FL1 24 VDC / 12 mA 標示燈及消防電話插孔。'],
-        en: ['Three-bay Simplex 4100ES with upper CPU/ES-PS, PDI expansion and a bottom battery compartment. IDNet 2 supports up to 250 points/SLC.', 'Recessed 1.6 mm steel enclosure: 550 × 250 × 120 mm body and 580 × 280 mm faceplate.', '450 × 170 mm mounting plate and GD40-25A-12P clear-cover block: 12 poles, two screws per pole, 25 A / 300 VAC, 12 mm pitch.', 'Simplex 4099-9004 single-action pull station, CM-FL1 24 VDC / 12 mA lamp and firefighter phone jack.']
+        zh: ['Simplex 4100ES 三機架：上部 CPU/ES-PS、PDI 擴充及底部電池隔間。IDNet 2 每 SLC 可達 250 點。', '1.6 mm 鋼板埋入式箱體：550 × 250 × 120 mm，面板：580 × 280 mm。', '450 × 170 mm 底板及 GD40-25A-12P 透明蓋端子台：12 極、每極兩螺絲、25 A / 300 VAC、間距 12 mm。', 'Simplex 4099-9004 單動手動發信機、CM-FL1 24 VDC / 12 mA 標示燈及消防電話插孔。', '選擇 3D 模型中的 LY2NJ / PYF08A，可檢視 24 VDC 八腳雙換向繼電器及插座。'],
+        en: ['Three-bay Simplex 4100ES with upper CPU/ES-PS, PDI expansion and a bottom battery compartment. IDNet 2 supports up to 250 points/SLC.', 'Recessed 1.6 mm steel enclosure: 550 × 250 × 120 mm body and 580 × 280 mm faceplate.', '450 × 170 mm mounting plate and GD40-25A-12P clear-cover block: 12 poles, two screws per pole, 25 A / 300 VAC, 12 mm pitch.', 'Simplex 4099-9004 single-action pull station, CM-FL1 24 VDC / 12 mA lamp and firefighter phone jack.', 'Select LY2NJ / PYF08A in the 3D model to inspect the 24 VDC eight-pin DPDT relay and socket.']
       },
       sequence: {
         zh: ['L 線示意方向：LB 由總機至 PBL，LA 由 PBL 返回總機；保持極性。', 'F+/F− 供電給 CM-FL1。拉下 4099-9004 後，火警經 IDNet 回報。', '斷開 IDNet 以觀察故障狀態。'],
@@ -357,33 +357,33 @@
     'parking-fire-shutter': {
       specs: {
         zh: [
-          '鐵捲門控制盤 (AC 220V 附預備電池) 以 10kΩ 電阻自監視 L+/L- 觸發線 (裝於 4090-9118 端子 6-7)。',
-          '4090-9118 端子 1-2 串聯監視鐵捲門「移報」與馬達箱「定位」接點 (末端 6.8kΩ)。',
-          '4090-9101 (MM) 接 P 線 24VDC 監視停車場局部傳統探測器 (末端 3.3kΩ)。'
+          '4100ES 的 IDNet 接至 IO 3–4 與 MM 3–4；P 線 24 VDC 接至 MM 1–2。',
+          'IO 6（COM）和 7（NO）接至控制盤 L+ 和 L−，10 kΩ 電阻跨接於 IO 6–7。下降 NO/COM 接至捲門組件。',
+          'IO 1–2 直接監視定位開關常開接點 13–14，6.8 kΩ 電阻跨接在開關兩端。',
+          'Schneider XCKD2118N12：30 × 30 × 73 mm 金屬本體、塑膠滾輪搖臂、13–14 常開和 21–22 常閉接點。',
+          'MM 7–8 監視兩只 CM-WS25L；3.3 kΩ 電阻跨接在第二只探測器 L2–C2。'
         ],
         en: [
-          'Fire Shutter Controller (AC 220V + battery) supervises its L+/L- trigger input via a 10kΩ EOL across IO Pins 6-7.',
-          '4090-9118 Pins 1-2 monitor shutter activation (移報) + motor limit switch (定位) with a 6.8kΩ EOL.',
-          '4090-9101 (MM) powered by 24V P-Line monitors local parking conventional detectors with a 3.3kΩ EOL.'
+          '4100ES IDNet goes to IO 3–4 and MM 3–4. The 24 VDC P line supplies MM 1–2.',
+          'IO 6 (COM) and 7 (NO) go to panel L+ and L−. The 10 kΩ resistor bridges IO 6–7. Descent NO/COM goes to the shutter assembly.',
+          'IO 1–2 monitors the normally open limit contact 13–14 directly. The 6.8 kΩ resistor bridges 13–14 at the switch.',
+          'Schneider XCKD2118N12 uses a 30 × 30 × 73 mm metal body, a plastic roller lever, 13–14 NO and 21–22 NC contacts.',
+          'MM 7–8 monitors two CM-WS25L detectors. The 3.3 kΩ resistor bridges L2–C2 at the second detector.'
         ]
       },
       sequence: {
         zh: [
-          '1. 停車場探測器或總機確認火警 -> 4090-9118 閉合 6-7 觸發鐵捲門 L+/L- 下降。',
-          '2. 鐵捲門捲簾降至地面壓合「定位」開關，閉合迴路回報至 4090-9118 (1-2)。'
+          '1. 停車場探測器或總機確認火警，IO 6–7 閉合並觸發捲門下降。',
+          '2. 捲門到達下限後停止，定位開關 13–14 閉合並回報 IO 1–2。'
         ],
         en: [
-          '1. Parking detector or FACP fire alarm -> 4090-9118 closes 6-7 into L+/L- to lower the shutter.',
-          '2. Curtain reaches floor limit switch (定位), closing the 6.8kΩ loop into 4090-9118 (1-2).'
+          '1. An alarm or command from the FACP closes IO 6–7 to lower the shutter.',
+          '2. At the lower limit the curtain stops. Contact 13–14 closes and reports to IO 1–2.'
         ]
       },
       notes: {
-        zh: [
-          '請勿遺漏 4090-9118 端子 6-7 上的 10kΩ 電阻，否則鐵捲門控制盤本身會亮斷線故障燈！'
-        ],
-        en: [
-          'Do not omit the 10kΩ resistor across 4090-9118 Pins 6-7, or the local shutter controller will report open-wire fault!'
-        ]
+        zh: ['門旁的上升／停止／下降按鈕及控制盤 FB NO/COM 端子留空。', 'DWG 標示定位功能。3D 外觀與接點編號採用型錄中的 XCKD2118N12 作為示例。'],
+        en: ['The local Up/Stop/Down station and the panel FB NO/COM terminals are unwired.', 'The DWG identifies the position function. The 3D model and contact numbering use XCKD2118N12 from the catalogue as a reference.']
       }
     },
 
