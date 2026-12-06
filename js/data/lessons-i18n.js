@@ -389,32 +389,16 @@
 
     'multi-shutter-relays': {
       specs: {
-        zh: [
-          '4 顆 DC24V 中繼繼電器安裝於模組收納箱內，各自提供獨立無電壓 A 接點 (常開) 至 4 台鐵捲門盤。',
-          '選擇 3D 模型中的 LY2NJ / PYF08A，可檢視 24 VDC 八腳雙換向繼電器及插座。'
-        ],
-        en: [
-          '4 × DC24V interposing relays mounted inside the module enclosure provide 4 isolated Form-A NO dry contacts.',
-          'Select LY2NJ / PYF08A in the 3D model to inspect the 24 VDC eight-pin DPDT relay and socket.'
-        ]
+        en: ['4100ES LA/LB pass through the GD40-25A-12P block to IO 3/4. EPS supplies 24 VDC to S+/S−.', 'IO COM/NO switches S+ to parallel K1/K2 coils. The LY2NJ reference draws 36.9 mA per coil.', 'Each cabinet has 10 kΩ across L+/L− and DOWN NO/COM to its shutter. Each local limit contact has 6.8 kΩ.'],
+        zh: ['4100ES LA/LB 經 GD40-25A-12P 端子台接 IO 3/4。EPS 供應 S+/S− 24 VDC。', 'IO COM/NO 切換 S+ 至 K1、K2 並聯線圈。LY2NJ 參考線圈每只 36.9 mA。', '各盤 L+/L− 跨接 10 kΩ，DOWN NO/COM 連接各捲門。各定位接點跨接 6.8 kΩ。']
       },
       sequence: {
-        zh: [
-          '4090-9118 閉合端子 6-7，將 SS 線 DC24V 同時送入 4 顆中繼繼電器線圈。',
-          '4 組獨立 A 接點同步閉合，安全觸發 4 樘鐵捲門下降而不會造成各門盤電源互串。'
-        ],
-        en: [
-          '4090-9118 closes 6-7, energizing all 4 parallel DC24V relay coils from the SS-Line.',
-          'All 4 isolated Form-A contacts close simultaneously to drop 4 shutters without cross-feeding panel voltages.'
-        ]
+        en: ['Enable S and command descent. Observe K1, K2 and both shutters.', 'Observe each local limit at full descent. Switch off S before commanding descent to test loss of supply.', 'Reset the lesson to reopen both shutters.'],
+        zh: ['開啟 S 電源並發出下降命令，觀察 K1、K2 及雙門。', '觀察各門到位接點。切斷 S 電源後測試下降命令。', '重設課程以回到雙門開啟狀態。']
       },
       notes: {
-        zh: [
-          '當單一模組需連動多台獨立供電之鐵捲門或風機盤時，必須加裝中繼繼電器隔離電位。'
-        ],
-        en: [
-          'Always use interposing relays when one addressable module triggers multiple independently powered controllers.'
-        ]
+        en: ['Drawing 2.1 shows two shutters. This exercise starts at the FACP. Lessons 2 and 3 cover separate detection circuits.', 'Relay-to-cabinet operation is a functional representation. The drawing gives no contact pin numbers for this link. Practice covers the drawn conductors.', 'Position is local to each shutter. IO 1–2 have no drawn return. LY2NJ and Schneider limit switches are catalogue references for the models.'],
+        zh: ['圖 2.1 顯示兩樘捲門。本課從總機命令開始，第 2、3 課說明獨立偵測迴路。', '繼電器至控制盤為功能示意。圖中未標此段接點腳號，練習僅計入圖示線路。', '各門顯示就地定位，圖上未畫返回 IO 1–2 的線路。LY2NJ 與 Schneider 定位開關為 3D 參考型號。']
       }
     },
 

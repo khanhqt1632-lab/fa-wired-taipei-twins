@@ -18,6 +18,7 @@
   var wireEol = 0;
   var cableLengthM = 120;
   var shutterTravelTimer = null;
+  var towerTimers = [null, null];
   var completedGoals = {};
   try {
     completedGoals = JSON.parse(localStorage.getItem('fawired_goals_v1') || '{}');
@@ -37,6 +38,8 @@
   function selectLesson(slug, pushUrl) {
     clearTimeout(shutterTravelTimer);
     shutterTravelTimer = null;
+    towerTimers.forEach(clearTimeout);
+    towerTimers = [null, null];
     currentLesson = getLessonBySlug(slug);
     if (schematicViewport) schematicViewport.reset();
     state = Object.assign({ facpOpen: false, detectorTrace: 'bus', traceWire: '' }, currentLesson.defaults);
@@ -72,6 +75,11 @@
     return doneCount;
   }
 
+  function completedGoalCount(lesson) {
+    var saved = completedGoals[lesson.slug] || {};
+    return lesson.goals.filter(function (goal) { return saved[goal.id]; }).length;
+  }
+
   function renderSidebar() {
     var listEl = document.getElementById('lesson-list');
     var q = (document.getElementById('lesson-search') && document.getElementById('lesson-search').value || '').toLowerCase();
@@ -87,8 +95,7 @@
     Object.keys(chapters).forEach(function (ch) {
       html += '<div class="hiw-chapter-group"><div class="hiw-chapter-title">' + chapters[ch].title + '</div>';
       chapters[ch].items.forEach(function (l) {
-        var gObj = completedGoals[l.slug] || {};
-        var isDone = Object.keys(gObj).length >= 3;
+        var isDone = completedGoalCount(l) === l.goals.length;
         var isActive = l.slug === currentLesson.slug;
         html += '<button class="hiw-lesson-item ' + (isActive ? 'active ' : '') + (isDone ? 'completed' : '') + '" data-slug="' + l.slug + '">';
         html += '<span class="hiw-lesson-num">' + (isDone ? '✓' : l.id) + '</span>';
@@ -112,7 +119,7 @@
     var totalGoalsDone = 0;
     var lessonsDone = 0;
     LESSONS.forEach(function (l) {
-      var c = Object.keys(completedGoals[l.slug] || {}).length;
+      var c = completedGoalCount(l);
       totalGoalsDone += Math.min(3, c);
       if (c >= 3) lessonsDone++;
     });
@@ -226,12 +233,12 @@
         '<div class="hiw-quick-group"><label>' + I18n.t('cableTypeLabel') + '</label><select id="wire-cable-select" class="hiw-select-sm">' +
         codes.map(function (c) { return '<option value="' + c + '" ' + (c === selectedCableCode ? 'selected' : '') + '>Line ' + c + '</option>'; }).join('') +
         '</select></div>',
-        currentLesson.sceneType === 'fire_shutter' ? '' : '<div class="hiw-quick-group"><label>' + I18n.t('eolSelectLabel') + '</label><select id="wire-eol-select" class="hiw-select-sm">' +
+        (currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter') ? '' : '<div class="hiw-quick-group"><label>' + I18n.t('eolSelectLabel') + '</label><select id="wire-eol-select" class="hiw-select-sm">' +
         eols.map(function (eo) { return '<option value="' + eo.val + '" ' + (Number(wireEol) === eo.val ? 'selected' : '') + '>' + eo.text + '</option>'; }).join('') +
         '</select></div>',
         '<button class="hiw-action-btn" id="btn-auto-wire">⚡ ' + I18n.t('autoWire') + '</button>',
         '<button class="hiw-action-btn danger" id="btn-clear-wire">✕ ' + I18n.t('clearWires') + '</button>',
-        '<span style="font-size:11.5px;color:var(--text-secondary)"><strong>' + I18n.t('wiringHint') + '</strong> ' + (currentLesson.detector || currentLesson.sceneType === 'fire_shutter' ? currentLesson.sourceRef : reqPairs.map(function (p) { return p.from + '↔' + p.to + ' (' + p.code + ')'; }).join(' · ')) + '</span>'
+        '<span style="font-size:11.5px;color:var(--text-secondary)"><strong>' + I18n.t('wiringHint') + '</strong> ' + (currentLesson.detector || currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter' ? currentLesson.sourceRef : reqPairs.map(function (p) { return p.from + '↔' + p.to + ' (' + p.code + ')'; }).join(' · ')) + '</span>'
       ].join('');
 
       document.getElementById('wire-cable-select').addEventListener('change', function (e) {
@@ -340,6 +347,18 @@
       clearTimeout(shutterTravelTimer);
       shutterTravelTimer = null;
     }
+    if (sim.tower) sim.tower.doors.forEach(function (door, i) {
+      if (!door.moving) {
+        clearTimeout(towerTimers[i]);
+        towerTimers[i] = null;
+      } else if (towerTimers[i] === null) {
+        towerTimers[i] = setTimeout(function () {
+          towerTimers[i] = null;
+          state['closed' + (i + 1)] = true;
+          renderAll();
+        }, 850);
+      }
+    });
     var goalsDone = evaluateGoals(effectiveState, sim);
 
     if (sim.sysState === 'ALARM') {
@@ -533,7 +552,7 @@
         wireEol = 0;
         state.facpOpen = true;
         if (currentLesson.sceneType === 'pbl') state.coverOpen = true;
-        if (currentLesson.sceneType === 'fire_shutter') state.shutterPanelOpen = true;
+        if (currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter') state.shutterPanelOpen = true;
       }
       this.classList.toggle('active', wireMode);
       selectedCableCode = currentLesson.cableCode || 'L';

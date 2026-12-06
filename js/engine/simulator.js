@@ -141,9 +141,9 @@
           diagnostics.push({
             cls: 'err',
             text: L(
-              '❌ Dây đấu sai sơ đồ: ' + w.from + ' ↔ ' + w.to + ' (không khớp bản vẽ TT-2506068).',
-              '❌ 接線不符圖說：' + w.from + ' ↔ ' + w.to + ' (與 TT-2506068 標準圖不符)。',
-              '❌ Incorrect connection: ' + w.from + ' ↔ ' + w.to + ' (does not match TT-2506068).'
+              '❌ Dây đấu sai sơ đồ: ' + w.from + ' ↔ ' + w.to + ' (' + lesson.sourceRef + ').',
+              '❌ 接線不符圖說：' + w.from + ' ↔ ' + w.to + ' (' + lesson.sourceRef + ')。',
+              '❌ Incorrect connection: ' + w.from + ' ↔ ' + w.to + ' (' + lesson.sourceRef + ').'
             )
           });
         }
@@ -228,7 +228,7 @@
     var rawScore = totalChecks > 0 ? ((earnedPoints - wrongCount * 0.25) / totalChecks) * 100 : 100;
     var score = Math.max(0, Math.min(100, Math.round(rawScore)));
     var allComplete = matchedCount === reqs.length && wrongCount === 0 && eolOk;
-    if (lesson.sceneType === 'pbl' || lesson.sceneType === 'fire_shutter' || lesson.detector) allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
+    if (lesson.sceneType === 'pbl' || lesson.sceneType === 'fire_shutter' || lesson.sceneType === 'multi_shutter' || lesson.detector) allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
     var allPerfect = allComplete && (lesson.eolValue > 0 || eolNum === 0);
 
     if (allPerfect) {
@@ -244,7 +244,7 @@
 
     // Derived live state overrides so custom wiring genuinely drives simulation
     var overrides = {};
-    if (idnetMissing) overrides.idnetOn = false;
+    if (idnetMissing && lesson.sceneType !== 'multi_shutter') overrides.idnetOn = false;
     if (powerMissing) {
       if ('acMainsOn' in (lesson.defaults || {})) overrides.acMainsOn = false;
       else overrides.power24On = false;
@@ -255,6 +255,7 @@
     if ('peGroundOn' in (lesson.defaults || {})) overrides.peGroundOn = peConnected;
     if (lesson.eolValue > 0 && !eolOk) overrides.eolFault = 'open';
     if (lesson.sceneType === 'fire_shutter') overrides.shutterMissing = missingBranches;
+    if (lesson.sceneType === 'multi_shutter') overrides.towerMissing = missingBranches;
     if (lesson.detector) {
       if (missingBranches.bus || missingBranches.mm) overrides.idnetOn = false;
       if (missingBranches.mm) overrides.mmConnected = false;
@@ -303,7 +304,7 @@
       'Circuit normal · IDNet SLC & EOL supervision stable.'
     );
     var parts = [];
-    var detectorState = null, shutterState = null;
+    var detectorState = null, shutterState = null, tower = null;
     var relayEnergized = false;
     var loadActive = false;
 
@@ -564,20 +565,42 @@
         break;
       }
 
-      case 'multi_shutter':
-        relayEnergized = !!(s.power24On && s.relayActive);
-        loadActive = relayEnergized;
-        if (loadActive) dcMa += 160;
-        sysState = loadActive ? 'ALARM' : 'NORMAL';
-        bannerClass = loadActive ? 'alarm' : 'normal';
-        bannerText = loadActive
-          ? L('ĐÃ ĐÓNG 4 RƠ-LE TRUNG GIAN DC24V -> Hạ đồng thời 4 cửa cuốn!', '4 顆 DC24V 中繼繼電器同步吸合 -> 同時降下 4 樘鐵捲門！', 'ALL 4 DC24V INTERPOSING RELAYS ENERGIZED -> Lowering 4 shutters!')
-          : L('4 Rơ-le trung gian đang nghỉ · Giám sát vị trí 6.8kΩ bình thường.', '4 顆中繼繼電器待機中 · 6.8kΩ 定位迴路正常。', '4 interposing relays de-energized · 6.8kΩ position loop normal.');
-        parts = [
-          { name: '4090-9118 (IO)', detail: loadActive ? L('Cấp 24V (6-7)', '6-7 輸出 24V', '24V Out (6-7)') : L('Chờ', '待機', 'Standby'), status: loadActive ? 'ALARM' : 'OK', cls: loadActive ? 'alarm' : 'ok' },
-          { name: L('4× Rơ-le DC24V', '4× DC24V 繼電器', '4× DC24V Relays'), detail: loadActive ? L('4 tiếp điểm A ĐÓNG', '4 組 A 接點閉合', '4 Form-A CLOSED') : L('4 tiếp điểm A Hở', '4 組 A 接點開路', '4 Form-A Open'), status: loadActive ? 'ALARM' : 'OK', cls: loadActive ? 'alarm' : 'ok' }
-        ];
+      case 'multi_shutter': {
+        var gaps = s.towerMissing || {};
+        var network = s.idnetOn && (!gaps.LA || !gaps.LB);
+        var supply = s.power24On && !gaps.supply;
+        var feed = network && supply && s.relayActive && !gaps.feed;
+        var branches = { LA: s.idnetOn && !gaps.LA, LB: s.idnetOn && !gaps.LB, supply: supply, feed: feed, extension: feed && !gaps.extension };
+        var doors = [1, 2].map(function (i) {
+          var coil = i === 1 ? feed : branches.extension;
+          var closed = !!s['closed' + i];
+          var command = coil && !gaps['input' + i];
+          var drive = command && !gaps['motor' + i];
+          branches['input' + i] = command;
+          branches['motor' + i] = drive && !closed;
+          branches['limit' + i] = closed && !gaps['limit' + i];
+          return { coil: coil, closed: closed, moving: drive && !closed, command: command };
+        });
+        tower = { doors: doors, branches: branches };
+        idnetV = network ? 35 : 0;
+        idnetMa = network ? 0.8 : 0;
+        dcMa = doors.filter(function (d) { return d.coil; }).length * 36.9;
+        eolText = '2 × (10 / 6.8 kΩ)';
+        relayEnergized = doors.some(function (d) { return d.coil; });
+        loadActive = doors.some(function (d) { return d.moving; });
+        sysState = !network || !supply ? 'TROUBLE' : relayEnergized ? 'ALARM' : 'NORMAL';
+        bannerClass = sysState.toLowerCase();
+        bannerText = !network ? L('IO mất liên lạc IDNet.', 'IO 與 IDNet 通訊中斷。', 'IO is offline.')
+          : !supply ? L('Mất nguồn Line S. Hai cuộn rơ-le nhả.', 'S 線失電，兩只線圈釋放。', 'S supply off. Both relay coils are released.')
+          : loadActive ? L('Cửa đang hạ. Theo dõi tiếp điểm định vị tại từng cửa.', '捲門下降中，請觀察各門定位接點。', 'Descent in progress. Observe each local limit.')
+          : doors.every(function (d) { return d.closed; }) ? L('Hai cửa đã hạ hết hành trình.', '兩樘捲門均已到位。', 'Both shutters reached their lower limits.')
+          : L('Tủ cửa chờ lệnh hạ từ 4100ES.', '捲門盤等待總機下降命令。', 'Shutter cabinets await the FACP command.');
+        parts = doors.map(function (d, i) {
+          return { name: 'K' + (i + 1) + ' · LY2NJ', detail: d.coil ? '24 VDC · 36.9 mA' : '0 mA',
+            status: d.closed ? 'LIMIT' : d.moving ? '↓' : d.coil ? 'ON' : 'OFF', cls: d.coil ? 'live' : 'ok' };
+        });
         break;
+      }
 
       case 'atrium_panel':
         relayEnergized = !!s.startTrigger;
@@ -715,7 +738,7 @@
     }
 
     // Real cable voltage drop calculation using catalogue ohm/km
-    var currentA = (dcMa / 1000) || 0.05;
+    var currentA = tower ? dcMa / 1000 : (dcMa / 1000) || 0.05;
     var rLoop = 2 * lenKm * cable.ohmPerKm;
     var dropV = rLoop * currentA;
     var eolMa = (lesson.eolValue && dcV > 0) ? ((24 / lesson.eolValue) * 1000) : 0;
@@ -744,8 +767,13 @@
       }
     ];
 
+    if (tower) {
+      maths[1].formula = 'L+/L− · 10 kΩ × 2 | 13–14 · 6.8 kΩ × 2';
+      maths[1].note = L('Mỗi trị số thuộc một nhánh cục bộ của từng cửa.', '各阻值分屬各門之就地支路。', 'Each value belongs to its own local shutter circuit.');
+    }
+
     return {
-      idnetV: idnetV, idnetMa: idnetMa, dcV: dcV, dcMa: dcMa,
+      tower: tower, idnetV: idnetV, idnetMa: idnetMa, dcV: dcV, dcMa: dcMa,
       eolText: eolText, sysState: sysState, bannerClass: bannerClass, bannerText: bannerText,
       parts: parts, maths: maths, detectorState: detectorState, shutterState: shutterState, relayEnergized: relayEnergized, loadActive: loadActive,
       cable: cable

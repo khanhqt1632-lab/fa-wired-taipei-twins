@@ -443,8 +443,8 @@
     detailId = id;
     if (onInspectCb) onInspectCb(id);
     var detectorBase = id.indexOf('base-') === 0;
-    var relaySample = id === 'relay-sample';
-    var shutterLimit = id === 'shutter-limit';
+    var relaySample = id === 'relay-sample' || id === 'relay-k2';
+    var shutterLimit = id.indexOf('shutter-limit') === 0;
     camYaw = id === 'domino' ? 0.24 : detectorBase || shutterLimit ? 0.15 : relaySample ? -0.81 : 0.80;
     camPitch = id === 'domino' || detectorBase ? 0.19 : 0.31;
     camDist = id === 'domino' ? Math.max(1.66, 0.8 / camera.aspect)
@@ -559,7 +559,8 @@
     cableEntries = {};
 
     var isPbl = lesson.sceneType === 'pbl';
-    var isShutter = lesson.sceneType === 'fire_shutter';
+    var tower = sim.tower;
+    var isShutter = lesson.sceneType === 'fire_shutter' || !!tower;
     detailTargets = {};
     detailCables = [];
     var M = root.FAWired.StageModels;
@@ -597,15 +598,15 @@
       rawScrews = rawScrews.concat(facp.screws);
       entries = entries.concat(facp.cableEntries);
       if (/^(P|S|SS|R|G|B|SCN)$/.test(lesson.cableCode || '')) {
-        var eps = M.buildEPS(sim.dcV);
+        var eps = M.buildEPS(sim.dcV, tower ? otherEndpoints : null, rawScrews);
         eps.scale.set(0.68, 0.68, 0.68);
-        eps.position.set(-2.75, 0, 0.95);
+        eps.position.set(tower ? -1.55 : -2.75, 0, tower ? -0.04 : 0.95);
         benchGroup.add(eps);
       }
     }
 
     // 2. Source Terminal Strip
-    if (otherEndpoints.length > 0) {
+    if (otherEndpoints.length > 0 && !tower) {
       var sStrip = M.buildStrip(otherEndpoints, -1, I18n ? I18n.t('stripSource') : 'SOURCE');
       sStrip.group.position.set(lesson.detector ? -2.19 : -1.52, 0.05, 0.35);
       if (lesson.detector) sStrip.group.scale.setScalar(0.88);
@@ -617,7 +618,10 @@
     var mCount = topo.modules.length;
     topo.modules.forEach(function (mInfo, idx) {
       var built = M.buildModule(mInfo.dev, mInfo.type, sim, isShutter);
-      if (mCount === 1) {
+      if (tower) {
+        built.group.scale.setScalar(0.77);
+        built.group.position.set(-0.71, 1.03, -0.06);
+      } else if (mCount === 1) {
         built.group.position.set(lesson.detector ? -0.47 : -0.12, 0.88, lesson.detector ? -0.382 : 0.2);
       } else if (mCount === 2) {
         built.group.scale.set(0.78, 0.78, 0.78);
@@ -649,7 +653,7 @@
 
     // 5. Right Dedicated Field Hardware Model
     var field = M.buildFieldDevice(lesson, state, sim);
-    field.group.position.set(isPbl ? 1.86 : lesson.detector ? 0 : isShutter ? 0.41 : 2.55, 0, lesson.detector ? -0.267 : -0.08);
+    field.group.position.set(isPbl ? 1.86 : lesson.detector || tower ? 0 : isShutter ? 0.41 : 2.55, 0, lesson.detector ? -0.267 : -0.08);
     rawScrews = rawScrews.concat(field.screws);
     benchGroup.add(field.group);
     animRefs = field.anim || { spinners: [], blinkers: [], lerps: [], pulses: [] };
@@ -710,11 +714,11 @@
 
     function endpoint(key, peer) {
       var oppositeSide = field.terminalSides[key];
-      if (oppositeSide && !/^(FACP|FA):/.test(peer)) return oppositeSide.getWorldPosition(new THREE.Vector3());
+      if (oppositeSide && !/^(FACP|FA|EPS):/.test(peer)) return oppositeSide.getWorldPosition(new THREE.Vector3());
       return cableEntries[key] || screwMap[key];
     }
     function touchesCabinetResistor(connection) {
-      return isShutter && (connection.from.startsWith('EOL10:') || connection.to.startsWith('EOL10:'));
+      return isShutter && (connection.from.startsWith('EOL10:') || connection.to.startsWith('EOL10:') || /^R10_/.test(connection.to) || /^R10_/.test(connection.from));
     }
     // 6. Route 3D Cables
     var energized = !!(sim.loadActive || sim.relayEnergized || sim.sysState === 'ALARM' || sim.idnetV > 0);
@@ -736,7 +740,7 @@
         var k1 = M.parseEndpoint(p.from).key;
         var k2 = M.parseEndpoint(p.to).key;
         var direction = isPbl ? p.direction : isShutter && p.branch === 'idnet' ? 1 : 0;
-        var flow = lesson.detector ? sim.detectorState.branches[p.branch] : isShutter ? sim.shutterState.branches[p.branch] : energized;
+        var flow = lesson.detector ? sim.detectorState.branches[p.branch] : tower ? tower.branches[p.branch] : isShutter ? sim.shutterState.branches[p.branch] : energized;
         if (isPbl && p.code === 'L') flow = state.idnetOn;
         if (p.code === 'F' && 'lampWireOn' in state) flow = isPbl && p.id === 'fb' ? state.phonePlugged : state.lampWireOn && state.power24On;
         if (p.code === 'B' && 'auxCoPowerOn' in state) flow = flow && state.auxCoPowerOn;
@@ -773,7 +777,7 @@
         var cable = Object.assign({}, connection, { code: w.code, id: reference ? reference.id : connection.id });
         var start = endpoint(connection.from, connection.to), end = endpoint(connection.to, connection.from);
         if (isShutter) {
-          flow = !!(r && r.valid && !r.wrongCable && sim.shutterState.branches[connection.branch]);
+          flow = !!(r && r.valid && !r.wrongCable && (tower || sim.shutterState).branches[connection.branch]);
           direction = connection.branch === 'idnet' ? 1 : 0;
         }
         var points = cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx)
@@ -800,7 +804,11 @@
         }
       }
     }
-    if (isShutter) {
+    if (tower) {
+      calloutAnchors.splice(1, 2,
+        { label: '4090-9118 IO', pos: new THREE.Vector3(-0.71, 1.62, 0.12) },
+        { label: 'GD40-25A-12P', pos: new THREE.Vector3(-1.60, 2.23, 0.12) });
+    } else if (isShutter) {
       calloutAnchors.splice(1, 2,
         { label: '4090-9118 IO', pos: new THREE.Vector3(-0.97, 2.43, -0.06) },
         { label: '60A', pos: new THREE.Vector3(1.38, 2.48, 0.02) });
@@ -918,8 +926,9 @@
     var shutterView = currentLessonSlug === 'parking-fire-shutter';
     var multiShutterView = currentLessonSlug === 'multi-shutter-relays';
     camYaw = shutterView || multiShutterView ? 0.10 : detectorView ? 0.16 : 0.36;
-    camPitch = shutterView ? 0.19 : detectorView ? 0.12 : 0.44;
-    camDist = shutterView || multiShutterView ? Math.max(9.4, 9.0 / camera.aspect) : 7.8;
+    camPitch = shutterView || multiShutterView ? 0.19 : detectorView ? 0.12 : 0.44;
+    camDist = multiShutterView ? Math.max(9.8, 11.1 / camera.aspect)
+      : shutterView ? Math.max(9.4, 9.0 / camera.aspect) : 7.8;
     panOffset.set(0, 0, 0);
     updateDetailCables();
     updateCamera();

@@ -171,6 +171,96 @@
       Object.keys(pins).map(function (key) { return wireTerminal(key, pins[key][0], pins[key][1]); }).join('') + '</g></svg>';
   }
 
+  function renderTower(container, lesson, sim, wiring) {
+    var art = [], pins = {}, domOut = {};
+    function caption(x, y, value, size, anchor) {
+      art.push('<text x="' + x + '" y="' + y + '" font-size="' + size + '" text-anchor="' + (anchor || 'start') + '">' + escapeXml(value) + '</text>');
+    }
+    function box(x, y, w, h, title) {
+      art.push('<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" fill="#16243a" stroke="#64748b"/>');
+      caption(x + w / 2, y + 19, title, 13, 'middle');
+    }
+    function pin(key, x, y, name, right) {
+      pins[key] = [x, y];
+      var inside = /^(PANEL[12]:L|LIMIT)/.test(key);
+      caption(x + (right ? -10 : 10), y + (inside ? -4 : 4), name, 11, right ? 'end' : 'start');
+    }
+    function resistor(id, x, y, value) {
+      pins[id + ':A'] = [x, y];
+      pins[id + ':B'] = [x, y + 22];
+      art.push('<path d="M ' + x + ' ' + y + ' h 15 v 3 l -4 2 8 3 -8 3 8 3 -8 3 4 2 v 3 h -15" fill="none" stroke="#cbd5e1"/>');
+      caption(x + 25, y + 15, value, 11);
+    }
+    box(24, 18, 145, 133, '4100ES');
+    box(24, 161, 145, 78, 'EPS · 24 VDC');
+    box(249, 18, 147, 221, 'GD40-25A-12P');
+    box(476, 18, 148, 140, '4090-9118 IO');
+    ['LA+', 'LA-', 'LB+', 'LB-', 'S+', 'S-'].forEach(function (name, i) {
+      var y = i < 4 ? 53 + i * 24 : 201 + (i - 4) * 23;
+      pin(i < 4 ? 'FACP:IDNet ' + name : 'EPS:' + name, 169, y, name, true);
+      pin('DOM:' + name, 249, y, name, false);
+      domOut['DOM:' + name] = [396, y];
+      art.push('<path d="M 292 ' + y + ' H 396" stroke="#64748b"/>');
+    });
+    pin('IO:3', 476, 53, '3 IDNet+', false);
+    pin('IO:4', 476, 77, '4 IDNet−', false);
+    pin('IO:6', 624, 96, '6 COM', true);
+    pin('IO:7', 624, 123, '7 NO', true);
+    caption(485, 145, '1 / 2 / 5  —', 10);
+    [1, 2].forEach(function (i) {
+      var y = 270 + (i - 1) * 153;
+      var door = sim.tower.doors[i - 1];
+      box(194, y, 160, 105, 'K' + i + ' · LY2NJ');
+      pin('K' + i + ':A+', 194, y + 47, 'A+ · 24 VDC', false);
+      pin('K' + i + ':A-', 194, y + 72, 'A−', false);
+      caption(341, y + 92, door.coil ? 'ON' : 'OFF', 11, 'end');
+      art.push('<path d="M 354 ' + (y + 60) + ' H 470" stroke="#94a3b8" stroke-dasharray="4 5"/>');
+      caption(412, y + 51, L('Liên động', '功能連動', 'Interlock'), 10, 'middle');
+      box(470, y, 210, 111, L('Tủ cửa ', '捲門盤 ', 'Cabinet ') + i);
+      pin('PANEL' + i + ':L+', 482, y + 44, 'L+', false);
+      pin('PANEL' + i + ':L-', 482, y + 66, 'L−', false);
+      resistor('R10_' + i, 520, y + 44, '10 kΩ');
+      pin('PANEL' + i + ':DOWN NO', 680, y + 44, 'DN NO', true);
+      pin('PANEL' + i + ':DOWN COM', 680, y + 66, 'DN COM', true);
+      box(760, y, 242, 116, L('Cụm cửa ', '捲門 ', 'Shutter ') + i);
+      pin('MOTOR' + i + ':DOWN', 760, y + 44, 'DOWN', false);
+      pin('MOTOR' + i + ':COM', 760, y + 66, 'COM', false);
+      pin('LIMIT' + i + ':14', 838, y + 44, '14', false);
+      pin('LIMIT' + i + ':13', 838, y + 66, '13', false);
+      resistor('R68_' + i, 911, y + 44, '6.8 kΩ');
+      art.push('<path d="M 838 ' + (y + 44) + ' h -12 l ' + (door.closed ? '0 22' : '-8 17') + ' M 826 ' + (y + 66) + ' h 12" fill="none" stroke="#e2e8f0"/>');
+      caption(881, y + 99, 'XCKD2118N12', 11, 'middle');
+    });
+    function reference(w) {
+      return lesson.terminalPairs.find(function (p) {
+        return (p.from === w.from && p.to === w.to) || (p.from === w.to && p.to === w.from);
+      });
+    }
+    function route(w) {
+      var p = reference(w);
+      if (!p) return '';
+      var a = domOut[p.from] || pins[p.from], b = pins[p.to];
+      var path = 'M ' + a.join(' ');
+      if (p.id === 'common') return path + ' H 650 V ' + b[1] + ' H ' + b[0];
+      if (p.id === 'k1+' || p.id === 'k1-') {
+        var pos = p.id === 'k1+';
+        return path + ' H ' + (pos ? 671 : 410) + ' V ' + (pos ? 249 : 258) + ' H ' + (pos ? 140 : 155) + ' V ' + b[1] + ' H ' + b[0];
+      }
+      var lane = p.branch === 'extension' ? (p.pole ? 162 : 130) : (a[0] + b[0]) / 2 + (p.pole ? 4 : -4);
+      return path + ' H ' + lane + ' V ' + b[1] + ' H ' + b[0];
+    }
+    var wires = wiring ? drawUserWires(wiring, pins, route, reference) : lesson.terminalPairs.map(function (wire) {
+      return '<path data-guide-wire="' + wire.id + '" d="' + route(wire) + '" stroke="' + root.FAWired.getCableInsulation(wire, wire.pole).color +
+        '" stroke-width="2.3" fill="none" class="' + (sim.tower.branches[wire.branch] ? 'hiw-wire-flow' : '') + '"><title>' + escapeXml(wire.label) + '</title></path>';
+    }).join('');
+    // Text and terminal markings stay legible above the conductors inside each cabinet.
+    container.innerHTML = '<svg class="hiw-schematic hiw-tower-schematic" viewBox="0 0 1024 558" role="group" aria-label="' +
+      escapeXml(lesson.title[root.FAWired.I18n.lang] || lesson.title.vi) + '"><g fill="#e2e8f0" font-family="system-ui">' +
+      art.join('') + wires + [pins, domOut].map(function (ports) {
+        return Object.keys(ports).map(function (key) { return wireTerminal(key, ports[key][0], ports[key][1], 4.5); }).join('');
+      }).join('') + '</g></svg>';
+  }
+
   function renderShutter(container, lesson, sim, wiring) {
     var pins = {};
     var boxes = [
@@ -512,6 +602,7 @@
   function renderContent(container, lesson, state, sim, wiringCheck) {
     if (!container) return;
     if (lesson.detector) return renderDetector(container, lesson, state, sim, wiringCheck);
+    if (lesson.sceneType === 'multi_shutter') return renderTower(container, lesson, sim, wiringCheck);
     if (lesson.sceneType === 'fire_shutter') return renderShutter(container, lesson, sim, wiringCheck);
     if (lesson.sceneType === 'pbl') return renderPbl(container, lesson, state, sim, wiringCheck);
     if (wiringCheck) return renderTerminalLayout(container, lesson, wiringCheck);
