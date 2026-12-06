@@ -298,7 +298,11 @@
     if (!start || !end) return null;
     var z = 0.17 + (index % 4) * 0.034;
     var points = [start, new THREE.Vector3(start.x, start.y, z)];
-    if (connection.branch === 'feedback' && connection.to.startsWith('IO:')) {
+    if (connection.branch === 'extension') {
+      var above = Math.max(start.y, end.y) + (connection.pole ? 0.31 : 0.38);
+      points.push(new THREE.Vector3(start.x - 0.04, start.y, z), new THREE.Vector3(start.x - 0.04, above, z),
+        new THREE.Vector3(end.x - 0.04, above, z), new THREE.Vector3(end.x - 0.04, end.y, z));
+    } else if (connection.branch === 'feedback' && connection.to.startsWith('IO:')) {
       var y = 0.025 + (index % 2) * 0.054;
       var ioX = end.x - 0.13 - (index % 2) * 0.08;
       points.push(new THREE.Vector3(start.x, y, z),
@@ -445,10 +449,10 @@
     var detectorBase = id.indexOf('base-') === 0;
     var relaySample = id === 'relay-sample' || id === 'relay-k2';
     var shutterLimit = id.indexOf('shutter-limit') === 0;
-    camYaw = id === 'domino' ? 0.24 : detectorBase || shutterLimit ? 0.15 : relaySample ? -0.81 : 0.80;
-    camPitch = id === 'domino' || detectorBase ? 0.19 : 0.31;
+    camYaw = id === 'domino' ? 0.24 : detectorBase || shutterLimit ? 0.15 : relaySample ? 0.25 : 0.80;
+    camPitch = relaySample ? 0.14 : id === 'domino' || detectorBase ? 0.19 : 0.31;
     camDist = id === 'domino' ? Math.max(1.66, 0.8 / camera.aspect)
-      : relaySample ? Math.max(1.24, 0.9 / camera.aspect)
+      : relaySample ? Math.max(0.91, 0.74 / camera.aspect)
         : shutterLimit ? Math.max(1.53, 0.96 / camera.aspect)
         : Math.max(detectorBase ? (currentLessonSlug === 'parking-fire-shutter' ? 1.1 : 2.85) : 3.0, detail.span / Math.min(0.53, 0.54 * camera.aspect));
     panOffset.set(0, 0, 0);
@@ -702,7 +706,8 @@
         }
       });
     }
-    (wireMode ? [] : field.internalWires).forEach(function (wire, i) {
+    field.internalWires.forEach(function (wire, i) {
+      if (wireMode && (!wire.terminal || !customWires.some(function (w) { return w.from === wire.terminal || w.to === wire.terminal; }))) return;
       var points = wire.points.map(function (point) {
         return point.space.localToWorld(new THREE.Vector3().fromArray(point.at));
       });
@@ -746,7 +751,7 @@
         if (p.code === 'B' && 'auxCoPowerOn' in state) flow = flow && state.auxCoPowerOn;
         var start = endpoint(k1, k2), end = endpoint(k2, k1);
         var points = cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, p, idx) : isShutter ? shutterRoute(start, end, p, idx) : null;
-        drawInsulatedCable(start, end, p, flow, idx, { direction: direction, radius: cabinetWire ? 0.004 : lesson.detector ? (state.traceWire ? 0.021 : 0.013) : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
+        drawInsulatedCable(start, end, p, flow, idx, { direction: direction, radius: cabinetWire ? 0.004 : lesson.detector ? (state.traceWire ? 0.021 : 0.013) : tower ? 0.006 : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
           compact: isShutter || !!lesson.detector, points: points, orthogonal: !!points });
       });
     } else {
@@ -782,7 +787,7 @@
         }
         var points = cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx)
           : isShutter ? shutterRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx) : null;
-        drawInsulatedCable(start, end, cable, flow, idx, { direction: direction, radius: cabinetWire ? 0.004 : lesson.detector ? 0.0105 : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
+        drawInsulatedCable(start, end, cable, flow, idx, { direction: direction, radius: cabinetWire ? 0.004 : lesson.detector ? 0.0105 : tower ? 0.006 : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
           compact: isShutter || !!lesson.detector, points: points, orthogonal: !!points });
       });
     }

@@ -569,36 +569,42 @@
         var gaps = s.towerMissing || {};
         var network = s.idnetOn && (!gaps.LA || !gaps.LB);
         var supply = s.power24On && !gaps.supply;
-        var feed = network && supply && s.relayActive && !gaps.feed;
+        var alarmCommand = network && s.relayActive;
+        var feed = supply && !alarmCommand && !gaps.feed;
         var branches = { LA: s.idnetOn && !gaps.LA, LB: s.idnetOn && !gaps.LB, supply: supply, feed: feed, extension: feed && !gaps.extension };
         var doors = [1, 2].map(function (i) {
           var coil = i === 1 ? feed : branches.extension;
           var closed = !!s['closed' + i];
-          var command = coil && !gaps['input' + i];
+          var command = !coil && !gaps['contact' + i];
+          branches['contact' + i] = command;
           var drive = command && !gaps['motor' + i];
-          branches['input' + i] = command;
+          branches['input' + i] = !command && !gaps['input' + i];
           branches['motor' + i] = drive && !closed;
           branches['limit' + i] = closed && !gaps['limit' + i];
           return { coil: coil, closed: closed, moving: drive && !closed, command: command };
         });
-        tower = { doors: doors, branches: branches };
+        branches.feedback = network && doors[0].closed && !gaps.feedback;
+        tower = { doors: doors, branches: branches, reported: branches.feedback, alarmCommand: alarmCommand };
         idnetV = network ? 35 : 0;
         idnetMa = network ? 0.8 : 0;
         dcMa = doors.filter(function (d) { return d.coil; }).length * 36.9;
         eolText = '2 × (10 / 6.8 kΩ)';
         relayEnergized = doors.some(function (d) { return d.coil; });
         loadActive = doors.some(function (d) { return d.moving; });
-        sysState = !network || !supply ? 'TROUBLE' : relayEnergized ? 'ALARM' : 'NORMAL';
+        sysState = !network || !supply ? 'TROUBLE' : alarmCommand ? 'ALARM' : 'NORMAL';
         bannerClass = sysState.toLowerCase();
         bannerText = !network ? L('IO mất liên lạc IDNet.', 'IO 與 IDNet 通訊中斷。', 'IO is offline.')
           : !supply ? L('Mất nguồn Line S. Hai cuộn rơ-le nhả.', 'S 線失電，兩只線圈釋放。', 'S supply off. Both relay coils are released.')
           : loadActive ? L('Cửa đang hạ. Theo dõi tiếp điểm định vị tại từng cửa.', '捲門下降中，請觀察各門定位接點。', 'Descent in progress. Observe each local limit.')
-          : doors.every(function (d) { return d.closed; }) ? L('Hai cửa đã hạ hết hành trình.', '兩樘捲門均已到位。', 'Both shutters reached their lower limits.')
+          : doors.every(function (d) { return d.closed; }) ? (tower.reported ? L('Hai cửa đã hạ. 4100ES nhận phản hồi cửa 1 qua IO 1–2.', '雙門已下降。總機經 IO 1–2 收到門一定位。', 'Both shutters closed. Shutter 1 reported to the FACP via IO 1–2.')
+              : L('Hai cửa đã hạ. 4100ES đang chờ phản hồi IO 1–2.', '雙門已下降，等待 IO 回報。', 'Both shutters closed. Awaiting IO 1–2 feedback.'))
           : L('Tủ cửa chờ lệnh hạ từ 4100ES.', '捲門盤等待總機下降命令。', 'Shutter cabinets await the FACP command.');
         parts = doors.map(function (d, i) {
-          return { name: 'K' + (i + 1) + ' · LY2NJ', detail: d.coil ? '24 VDC · 36.9 mA' : '0 mA',
+          return { name: 'K' + (i + 1) + ' · LY2NJ', detail: d.coil ? '13–14 · 24 VDC · 4–12 ✓' : '13–14 · 0 V · 8–12 ✓',
             status: d.closed ? 'LIMIT' : d.moving ? '↓' : d.coil ? 'ON' : 'OFF', cls: d.coil ? 'live' : 'ok' };
         });
+        parts.push({ name: 'IO 1–2 → 4100ES', detail: L('Định vị cửa 1', '門一定位', 'Shutter 1 limit'),
+          status: tower.reported ? 'CLOSED' : '—', cls: tower.reported ? 'live' : 'ok' });
         break;
       }
 

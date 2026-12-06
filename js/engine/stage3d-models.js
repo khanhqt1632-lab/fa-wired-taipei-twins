@@ -248,7 +248,7 @@
       terminal.scale.setScalar(0.66);
       terminal.position.set(x, y, 0.341);
       group.add(terminal); screws.push({ key: key, mesh: terminal });
-      var pinTag = label(pin + ' ' + definition.pins[pin], { h: 0.045, fontSize: 24 });
+      var pinTag = label(sim.tower && pin >= 5 ? String(pin) : pin + ' ' + definition.pins[pin], { h: 0.045, fontSize: 24 });
       pinTag.position.set(x * 1.6, y, 0.355); group.add(pinTag);
     }
     return { group: group, screws: screws, height: 1.04 };
@@ -531,23 +531,46 @@
    * anim = { spinners:[{obj,axis,speed}], blinkers:[{mat,hi,lo,freq}],
    *          lerps:[{key,target,apply(v)}], pulses:[{mat,base,amp}] }
    * ------------------------------------------------------------------ */
-  function buildRelaySample(g, details, screws, index, x, energized) {
-    // Transparent LY2NJ and a separate PYF08A socket, shown as in the product reference.
+  function buildRelaySample(g, details, screws, cableEntries, internalWires, index, energized, open) {
+    var id = index === 1 ? 'relay-sample' : 'relay-k2';
+    var action = 'toggle:relayOpen' + index;
+    var enclosure = new THREE.Group();
+    enclosure.name = 'K' + index + ' enclosure';
+    enclosure.position.set(1.51, 2.28, 0.195);
+    g.add(enclosure);
+    var shell = 0xd5dbd9, rim = 0x657479;
+    mountedBox(enclosure, [0.46, 0.29, 0.022], [0, 0, 0.012], shell, rim);
+    [-1, 1].forEach(function (side) {
+      mountedBox(enclosure, [0.012, 0.29, 0.26], [0.224 * side, 0, 0.14], shell, rim);
+      mountedBox(enclosure, [0.44, 0.012, 0.26], [0, 0.139 * side, 0.14], shell, rim);
+    });
+    var lid = new THREE.Group();
+    lid.name = 'K' + index + ' lid';
+    lid.position.set(-0.23, 0, 0.279);
+    lid.rotation.y = open ? -1.83 : 0;
+    lid.userData.clickAction = action;
+    enclosure.add(lid);
+    var windowPanel = mountedBox(lid, [0.46, 0.29, 0.012], [0.23, 0, 0], 0xc8dfe4, rim, { opacity: 0.19 });
+    windowPanel.material.depthWrite = false;
+    mountedBox(lid, [0.025, 0.044, 0.017], [0.436, 0, 0.012], 0x575f61, rim);
     var relay = new THREE.Group();
     relay.name = 'LY2NJ relay assembly';
-    relay.position.set(x, 2.42, 0.15);
-    var id = index === 1 ? 'relay-sample' : 'relay-k2';
-    relay.userData.inspect = id;
-    g.add(relay);
+    relay.position.set(0.052, 0, 0.042);
+    relay.scale.setScalar(0.43);
+    relay.userData.clickAction = action;
+    enclosure.add(relay);
     var plug = new THREE.Group();
-    plug.position.set(-0.18, -0.01, 0.03);
-    plug.rotation.y = -0.37;
+    plug.name = 'K' + index + ' plug';
+    // The blades enter the socket along its front normal. Only the plug moves in inspection view.
+    plug.position.set(open ? -0.34 : 0, open ? -0.01 : 0.014, open ? 0.31 : 0.269);
+    plug.rotation.set(open ? 0 : Math.PI / 2, open ? -0.37 : 0, 0);
     relay.add(plug);
     mountedBox(plug, [0.245, 0.036, 0.189], [0, -0.166, 0], 0x1f2528, 0x11181d);
     var relayCase = new THREE.Mesh(new THREE.BoxGeometry(0.239, 0.344, 0.184),
       new THREE.MeshStandardMaterial({ color: 0xe1eff1, transparent: true, opacity: 0.26, roughness: 0.16, depthWrite: false }));
     relayCase.position.y = 0.012;
     plug.add(relayCase);
+    relayCase.add(new THREE.LineSegments(new THREE.EdgesGeometry(relayCase.geometry), new THREE.LineBasicMaterial({ color: 0x879a9f })));
     mountedBox(plug, [0.164, 0.212, 0.025], [-0.018, -0.022, 0.052], 0xc6c2b3, 0x767e7f, { metal: 0.45 });
     mountedBox(plug, [0.035, 0.024, 0.028], [-0.020, 0.001, 0.069], 0xd7cfad, 0x77776b);
     var coil = cyl(0.06, 0.06, 0.093, 28, 0xb57639, { metal: 0.43 });
@@ -555,18 +578,18 @@
     [-1, 1].forEach(function (side) {
       mountedBox(plug, [0.015, 0.18, 0.026], [side * 0.078, 0.044, -0.042], 0xbfa86d, 0x77633f, { metal: 0.6 });
       for (var row = 0; row < 4; row++) {
-        var blade = mountedBox(plug, [0.024, 0.061, 0.010], [side * 0.074, -0.208, -0.064 + row * 0.042],
+        var blade = mountedBox(plug, [0.024, 0.061, 0.010], [side * 0.046, -0.208, 0.072 - row * 0.049],
           0xc2c9cb, 0x6c7378, { metal: 0.68 });
         blade.name = 'LY2NJ blade ' + ((side < 0 ? 0 : 4) + row + 1);
       }
     });
     var sticker = mountedBox(plug, [0.206, 0.008, 0.152], [0, 0.186, 0], 0xdedfd6, 0x929894);
     var relayTag = label('LY2NJ', { h: 0.045, fontSize: 32, color: '#242b2e', bg: '#dedfd6' });
-    relayTag.position.set(0, 0.13, 0.098); plug.add(relayTag);
+    relayTag.position.set(0, open ? 0.13 : 0.193, open ? 0.098 : 0); plug.add(relayTag);
 
     var socket = new THREE.Group();
     socket.name = 'PYF08A socket';
-    socket.position.set(0.16, 0, 0);
+    socket.position.set(0, 0, 0);
     relay.add(socket);
     mountedBox(socket, [0.20, 0.53, 0.10], [0, 0, 0], 0x24272a, 0x101518);
     mountedBox(socket, [0.18, 0.195, 0.044], [0, 0.013, 0.061], 0x292e31, 0x151b1e);
@@ -575,9 +598,37 @@
         mountedBox(socket, [0.042, 0.014, 0.008], [side * 0.046, -0.058 + slot * 0.049, 0.087], 0x111519, 0x111519);
       }
       [-0.209, -0.141, 0.151, 0.218].forEach(function (y, row) {
-        var coilPin = row === 0 ? 'K' + index + (side < 0 ? ':A+' : ':A-') : null;
-        var terminal = screw(coilPin, !!coilPin);
-        if (coilPin) screws.push({ key: coilPin, mesh: terminal });
+        var number = (side < 0 ? [13, 9, 5, 1] : [14, 12, 8, 4])[row];
+        var key = 'K' + index + ':' + number;
+        var wired = [13, 14, 8, 12].indexOf(number) >= 0;
+        var terminal = screw(key, wired);
+        screws.push({ key: key, mesh: terminal });
+        if (open) {
+          var numberLabel = label(String(number), { h: 0.030, fontSize: 27 });
+          numberLabel.position.set(side * 0.098, y, 0.094);
+          socket.add(numberLabel);
+        }
+        if (wired) {
+          var entry = cyl(0.008, 0.008, 0.017, 12, 0x30363b);
+          var coilTerminal = number === 13 || number === 14;
+          entry.rotation.z = Math.PI / 2;
+          entry.position.set(coilTerminal ? -0.233 : 0.233, number === 13 || number === 8 ? 0.065 : -0.065, 0.105);
+          enclosure.add(entry);
+          cableEntries.push({ key: key, mesh: entry });
+          if (open) {
+            var pole = number === 14 || number === 12 ? 1 : 0;
+            var edgeX = coilTerminal ? -0.17 : 0.18;
+            internalWires.push({
+              terminal: key, part: id, circuit: { from: key, to: key, code: coilTerminal ? 'S' : 'L1' }, pole: pole, radius: 0.0028,
+              points: [
+                { space: enclosure, at: entry.position.toArray() },
+                { space: enclosure, at: [edgeX, entry.position.y, 0.085] },
+                { space: enclosure, at: [edgeX, y * 0.43, 0.085] },
+                { space: socket, at: [side * 0.050, y, 0.084] }
+              ]
+            });
+          }
+        }
         terminal.scale.setScalar(0.48);
         terminal.position.set(side * 0.050, y, 0.070);
         socket.add(terminal);
@@ -588,7 +639,7 @@
     socketTag.position.set(0, -0.105, 0.089); socket.add(socketTag);
     details[id] = { part: relay, anchor: sticker, name: 'K' + index + ' · LY2NJ / PYF08A' };
     var tag = label('K' + index + ' · LY2NJ', { h: 0.075, color: energized ? '#86efac' : '#ffffff' });
-    tag.position.set(0, 0.38, 0.10);
+    tag.position.set(-0.10, 0.41, 0.11);
     relay.add(tag);
   }
 
@@ -1185,28 +1236,28 @@
             cam.position.y = slats.position.y - (Math.ceil(value) - 1) * 0.075;
           } });
           shutterLabel(suffix ? L('Cửa ', '捲門 ', 'Shutter ') + suffix : '60A · C1-A6-03-01', xDoor, 2.50, 0.23);
-          mountedBox(g, [0.29, 0.24, 0.20], [2.60, 2.27, 0.02], 0x4b5563, 0x273343);
-          ['DOWN', 'COM'].forEach(function (pin, i) {
-            shutterPin('MOTOR', pin, 2.54 + i * 0.13, 2.24, 0.14, true);
-          });
-          shutterLabel(L('Mô-tơ', '馬達', 'Motor'), 2.60, 2.48, 0.20);
           if (!suffix) {
-            var buttonX = 2.63, buttonY = 1.08;
-            var station = new THREE.Group();
-            station.name = 'Local shutter button station';
-            station.position.set(buttonX, buttonY, 0.015);
-            g.add(station);
-            mountedBox(station, [0.19, 0.34, 0.13], [0, 0, 0.035], 0xc5c9c7, 0x414e54);
-            mountedBox(station, [0.145, 0.295, 0.025], [0, 0, 0.106], 0x403d39, 0x222926);
-            [['up', '▲', 0x487751], ['stop', '■', 0xb3362e], ['down', '▼', 0x456884]].forEach(function (entry, i) {
-              var y = 0.088 - i * 0.088;
-              var key = mountedBox(station, [0.094, 0.056, 0.044], [0, y, 0.136], entry[2], 0x1c2326);
-              key.name = 'Shutter button ' + entry[0];
-              var icon = label(entry[1], { h: 0.037, fontSize: 35, bg: 'rgba(0,0,0,0)' });
-              icon.position.set(0, y, 0.162); station.add(icon);
+            mountedBox(g, [0.29, 0.24, 0.20], [2.60, 2.27, 0.02], 0x4b5563, 0x273343);
+            ['DOWN', 'COM'].forEach(function (pin, i) {
+              shutterPin('MOTOR', pin, 2.54 + i * 0.13, 2.24, 0.14, true);
             });
-            shutterLabel(L('Nút nhấn · chưa đấu', '現場按鈕 · 未接線', 'Local buttons · unwired'), buttonX, buttonY + 0.23, 0.17, 0.050);
+            shutterLabel(L('Mô-tơ', '馬達', 'Motor'), 2.60, 2.48, 0.20);
           }
+          var buttonX = 2.63, buttonY = 1.08;
+          var station = new THREE.Group();
+          station.name = 'Local shutter button station';
+          station.position.set(buttonX, buttonY, 0.015);
+          g.add(station);
+          mountedBox(station, [0.19, 0.34, 0.13], [0, 0, 0.035], 0xc5c9c7, 0x414e54);
+          mountedBox(station, [0.145, 0.295, 0.025], [0, 0, 0.106], 0x403d39, 0x222926);
+          [['up', '▲', 0x487751], ['stop', '■', 0xb3362e], ['down', '▼', 0x456884]].forEach(function (entry, i) {
+            var y = 0.088 - i * 0.088;
+            var key = mountedBox(station, [0.094, 0.056, 0.044], [0, y, 0.136], entry[2], 0x1c2326);
+            key.name = 'Shutter button ' + entry[0];
+            var icon = label(entry[1], { h: 0.037, fontSize: 35, bg: 'rgba(0,0,0,0)' });
+            icon.position.set(0, y, 0.162); station.add(icon);
+          });
+          shutterLabel(L('Nút nhấn · chưa đấu', '現場按鈕 · 未接線', 'Local buttons · unwired'), buttonX, buttonY + 0.23, 0.17, 0.050);
 
           // XCKD2118N12, Schneider catalogue 21-14: metal housing and plastic roller lever.
           var limit = new THREE.Group();
@@ -1241,6 +1292,19 @@
           gland.rotation.z = Math.PI / 2;
           gland.position.set(0.080, -0.094, 0.010);
           limit.add(gland);
+          if (suffix) {
+            // Cutaway of the limit enclosure, with distinct command and position terminals.
+            mountedBox(g, [0.41, 0.32, 0.06], [2.74, 0.205, 0.023], 0x899aa3, 0x3b4c55);
+            [-1, 1].forEach(function (side) {
+              mountedBox(g, [0.014, 0.32, 0.11], [2.74 + side * 0.20, 0.205, 0.071], 0x60737f, 0x344554);
+              mountedBox(g, [0.40, 0.014, 0.11], [2.74, 0.205 + side * 0.155, 0.071], 0x60737f, 0x344554);
+            });
+            ['IN1', 'IN2'].forEach(function (pin, i) {
+              var x = 2.66 + 0.13 * i;
+              shutterPin('LIMIT', pin, x, 0.309, 0.124, true);
+              shutterLabel(pin, x, 0.342, 0.148, 0.030);
+            });
+          }
           var breakout = mountedBox(g, [0.203, 0.064, 0.052], [2.747, 0.16, 0.098], 0x334b5c, 0x243549);
           var leadPath = new THREE.CatmullRomCurve3([
             new THREE.Vector3(2.608, 0.036, 0.070), new THREE.Vector3(2.670, 0.036, 0.070),
@@ -1322,18 +1386,19 @@
             }
           });
 
-          var resistors = [['EOL68', '6.8 kΩ', 2.77, 0.56]];
+          var resistors = [['EOL68', '6.8 kΩ', 2.77, suffix ? 0.238 : 0.56]];
           if (!suffix) resistors.push(['EOL33', '3.3 kΩ', -0.11, 0.99]);
           resistors.forEach(function (r) {
             var x = r[2], y = r[3];
+            var depth = suffix ? 0.072 : 0;
             var widthScale = r[0] === 'EOL33' ? 1.65 : 1;
-            mountedBox(g, [0.185 * widthScale, 0.101 * widthScale, 0.04], [x, y, 0.03], 0x536578, 0x243447);
+            mountedBox(g, [0.185 * widthScale, 0.101 * widthScale, 0.04], [x, y, 0.03 + depth], 0x536578, 0x243447);
             var body = cyl(0.021, 0.021, 0.088, 18, 0xdbb580);
             body.scale.y = widthScale;
-            body.rotation.z = Math.PI / 2; body.position.set(x, y, 0.076); g.add(body);
-            shutterPin(r[0], 'A', x - 0.072 * widthScale, y, 0.073, true);
-            shutterPin(r[0], 'B', x + 0.072 * widthScale, y, 0.073, true);
-            shutterLabel(r[1], x, y + 0.095 * widthScale, 0.13, 0.042);
+            body.rotation.z = Math.PI / 2; body.position.set(x, y, 0.076 + depth); g.add(body);
+            shutterPin(r[0], 'A', x - 0.072 * widthScale, y, 0.073 + depth, true);
+            shutterPin(r[0], 'B', x + 0.072 * widthScale, y, 0.073 + depth, true);
+            shutterLabel(r[1], x, y + (suffix ? 0.033 : 0.095) * widthScale, 0.13 + depth, 0.042);
           });
         }
         if (sim.tower) {
@@ -1357,7 +1422,7 @@
             group.scale.setScalar(0.77);
             g.add(group);
             assembly(group, { atLimit: doorState.closed, descending: doorState.moving, branches: { command: doorState.command } }, String(i + 1));
-            buildRelaySample(g, details, screws, i + 1, 0.43 + 2.08 * i, doorState.coil);
+            buildRelaySample(group, details, screws, cableEntries, internalWires, i + 1, doorState.coil, s['relayOpen' + (i + 1)]);
           });
         } else {
           var shutter = sim.shutterState;

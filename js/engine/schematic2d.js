@@ -204,27 +204,30 @@
     });
     pin('IO:3', 476, 53, '3 IDNet+', false);
     pin('IO:4', 476, 77, '4 IDNet−', false);
-    pin('IO:6', 624, 96, '6 COM', true);
-    pin('IO:7', 624, 123, '7 NO', true);
-    caption(485, 145, '1 / 2 / 5  —', 10);
+    pin('IO:6', 624, 96, '6', true);
+    pin('IO:7', 624, 123, '7', true);
+    pin('IO:1', 624, 49, '1 MON+', true);
+    pin('IO:2', 624, 71, '2 MON−', true);
+    caption(487, 147, sim.tower.alarmCommand ? '5–7 ✓' : '6–7 ✓', 11);
     [1, 2].forEach(function (i) {
       var y = 270 + (i - 1) * 153;
       var door = sim.tower.doors[i - 1];
       box(194, y, 160, 105, 'K' + i + ' · LY2NJ');
-      pin('K' + i + ':A+', 194, y + 47, 'A+ · 24 VDC', false);
-      pin('K' + i + ':A-', 194, y + 72, 'A−', false);
+      pin('K' + i + ':13', 194, y + 47, '13 (+)', false);
+      pin('K' + i + ':14', 194, y + 72, '14 (−)', false);
       caption(341, y + 92, door.coil ? 'ON' : 'OFF', 11, 'end');
-      art.push('<path d="M 354 ' + (y + 60) + ' H 470" stroke="#94a3b8" stroke-dasharray="4 5"/>');
-      caption(412, y + 51, L('Liên động', '功能連動', 'Interlock'), 10, 'middle');
+      pin('K' + i + ':8', 354, y + 44, '8', true);
+      pin('K' + i + ':12', 354, y + 66, '12', true);
+      caption(252, y + 93, door.coil ? '4–12 ✓' : '8–12 ✓', 10);
       box(470, y, 210, 111, L('Tủ cửa ', '捲門盤 ', 'Cabinet ') + i);
       pin('PANEL' + i + ':L+', 482, y + 44, 'L+', false);
       pin('PANEL' + i + ':L-', 482, y + 66, 'L−', false);
       resistor('R10_' + i, 520, y + 44, '10 kΩ');
       pin('PANEL' + i + ':DOWN NO', 680, y + 44, 'DN NO', true);
       pin('PANEL' + i + ':DOWN COM', 680, y + 66, 'DN COM', true);
-      box(760, y, 242, 116, L('Cụm cửa ', '捲門 ', 'Shutter ') + i);
-      pin('MOTOR' + i + ':DOWN', 760, y + 44, 'DOWN', false);
-      pin('MOTOR' + i + ':COM', 760, y + 66, 'COM', false);
+      box(760, y, 242, 116, L('Hộp hành trình ', '定位盒 ', 'Limit box ') + i);
+      pin('LIMIT' + i + ':IN1', 760, y + 44, 'IN1', false);
+      pin('LIMIT' + i + ':IN2', 760, y + 66, 'IN2', false);
       pin('LIMIT' + i + ':14', 838, y + 44, '14', false);
       pin('LIMIT' + i + ':13', 838, y + 66, '13', false);
       resistor('R68_' + i, 911, y + 44, '6.8 kΩ');
@@ -241,6 +244,10 @@
       if (!p) return '';
       var a = domOut[p.from] || pins[p.from], b = pins[p.to];
       var path = 'M ' + a.join(' ');
+      if (p.branch === 'feedback') {
+        var exitY = p.pole ? 407 : 398, outer = p.pole ? 1036 : 1020;
+        return path + ' V ' + exitY + ' H ' + outer + ' V ' + b[1] + ' H ' + b[0];
+      }
       if (p.id === 'common') return path + ' H 650 V ' + b[1] + ' H ' + b[0];
       if (p.id === 'k1+' || p.id === 'k1-') {
         var pos = p.id === 'k1+';
@@ -254,7 +261,7 @@
         '" stroke-width="2.3" fill="none" class="' + (sim.tower.branches[wire.branch] ? 'hiw-wire-flow' : '') + '"><title>' + escapeXml(wire.label) + '</title></path>';
     }).join('');
     // Text and terminal markings stay legible above the conductors inside each cabinet.
-    container.innerHTML = '<svg class="hiw-schematic hiw-tower-schematic" viewBox="0 0 1024 558" role="group" aria-label="' +
+    container.innerHTML = '<svg class="hiw-schematic hiw-tower-schematic" viewBox="0 0 1050 558" role="group" aria-label="' +
       escapeXml(lesson.title[root.FAWired.I18n.lang] || lesson.title.vi) + '"><g fill="#e2e8f0" font-family="system-ui">' +
       art.join('') + wires + [pins, domOut].map(function (ports) {
         return Object.keys(ports).map(function (key) { return wireTerminal(key, ports[key][0], ports[key][1], 4.5); }).join('');

@@ -164,6 +164,7 @@
         if (key === 'headFitted' && currentLesson.detector) state.detectorExploded = state[key] ? '' : 'ADDR1';
         AudioFX.relay();
         renderAll();
+        if (state[key] && (key === 'relayOpen1' || key === 'relayOpen2')) Stage3D.inspectPart(key === 'relayOpen1' ? 'relay-sample' : 'relay-k2');
       });
     });
     container.querySelectorAll('.hiw-select-sm').forEach(function (sel) {
@@ -502,6 +503,7 @@
             state[key] = !state[key];
             AudioFX.relay();
             renderAll();
+            if (state[key] && (key === 'relayOpen1' || key === 'relayOpen2')) Stage3D.inspectPart(key === 'relayOpen1' ? 'relay-sample' : 'relay-k2');
           }
         }
       },

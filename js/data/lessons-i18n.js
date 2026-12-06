@@ -389,16 +389,16 @@
 
     'multi-shutter-relays': {
       specs: {
-        en: ['4100ES LA/LB pass through the GD40-25A-12P block to IO 3/4. EPS supplies 24 VDC to S+/S−.', 'IO COM/NO switches S+ to parallel K1/K2 coils. The LY2NJ reference draws 36.9 mA per coil.', 'Each cabinet has 10 kΩ across L+/L− and DOWN NO/COM to its shutter. Each local limit contact has 6.8 kΩ.'],
-        zh: ['4100ES LA/LB 經 GD40-25A-12P 端子台接 IO 3/4。EPS 供應 S+/S− 24 VDC。', 'IO COM/NO 切換 S+ 至 K1、K2 並聯線圈。LY2NJ 參考線圈每只 36.9 mA。', '各盤 L+/L− 跨接 10 kΩ，DOWN NO/COM 連接各捲門。各定位接點跨接 6.8 kΩ。']
+        en: ['Standby supply runs from S+ through IO 6–7 to K1 and K2 pin 13. S− goes to pin 14 on both sockets.', 'Each relay connects pin 8 to L+ and 12 to L−. A 10 kΩ resistor bridges the cabinet input.', 'DOWN NO/COM terminate at the spare input pair in each limit enclosure. Each has a 6.8 kΩ resistor. Drawing 2.1 returns the first enclosure to IO 1–2.'],
+        zh: ['待機時 S+ 經 IO 6–7 送到 K1、K2 的 13，S− 接兩只底座的 14。', '各繼電器 8 接 L+、12 接 L−，盤內跨接 10 kΩ。', '下降 NO/COM 接定位盒內兩個預留端子。各盒內有 6.8 kΩ，圖 2.1 由門一回接 IO 1–2。']
       },
       sequence: {
-        en: ['Enable S and command descent. Observe K1, K2 and both shutters.', 'Observe each local limit at full descent. Switch off S before commanding descent to test loss of supply.', 'Reset the lesson to reopen both shutters.'],
-        zh: ['開啟 S 電源並發出下降命令，觀察 K1、K2 及雙門。', '觀察各門到位接點。切斷 S 電源後測試下降命令。', '重設課程以回到雙門開啟狀態。']
+        en: ['Standby: IO 6–7 closed, both coils energized, 4–12 closed and 8–12 open.', 'On fire alarm the IO switches to 5–7. Both coils release and 8–12 closes, commanding both shutters to descend.', 'Each shutter operates its local limit. The IO reports shutter 1 to the FACP.'],
+        zh: ['待機時 IO 6–7 導通、雙線圈帶電、4–12 閉合、8–12 斷開。', '火警時 IO 切至 5–7，雙線圈失電、8–12 閉合，雙門同時下降。', '各門觸動定位開關，IO 將門一到位訊號送至總機。']
       },
       notes: {
-        en: ['Drawing 2.1 shows two shutters. This exercise starts at the FACP. Lessons 2 and 3 cover separate detection circuits.', 'Relay-to-cabinet operation is a functional representation. The drawing gives no contact pin numbers for this link. Practice covers the drawn conductors.', 'Position is local to each shutter. IO 1–2 have no drawn return. LY2NJ and Schneider limit switches are catalogue references for the models.'],
-        zh: ['圖 2.1 顯示兩樘捲門。本課從總機命令開始，第 2、3 課說明獨立偵測迴路。', '繼電器至控制盤為功能示意。圖中未標此段接點腳號，練習僅計入圖示線路。', '各門顯示就地定位，圖上未畫返回 IO 1–2 的線路。LY2NJ 與 Schneider 定位開關為 3D 參考型號。']
+        en: ['Terminal states follow the operating sequence in section 5 of the project response.', 'Open either relay box to inspect the separated body, wired socket and terminals. The local button stations are unwired.'],
+        zh: ['端子狀態依專案回覆第 5 項的動作順序顯示。', '開啟各繼電器盒可分開檢視本體、底座及接線。就地按鈕未接線。']
       }
     },
 

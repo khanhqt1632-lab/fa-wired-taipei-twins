@@ -22,18 +22,22 @@
     pair('eps+', 'EPS:S+', 'DOM:S+', 'S', 'supply', 0);
     pair('eps-', 'EPS:S-', 'DOM:S-', 'S', 'supply', 1);
     pair('common', 'DOM:S+', 'IO:6', 'S', 'feed', 0);
-    pair('k1+', 'IO:7', 'K1:A+', 'S', 'feed', 0);
-    pair('k1-', 'DOM:S-', 'K1:A-', 'S', 'feed', 1);
-    pair('k2+', 'K1:A+', 'K2:A+', 'S', 'extension', 0);
-    pair('k2-', 'K1:A-', 'K2:A-', 'S', 'extension', 1);
+    pair('k1+', 'IO:7', 'K1:13', 'S', 'feed', 0);
+    pair('k1-', 'DOM:S-', 'K1:14', 'S', 'feed', 1);
+    pair('k2+', 'K1:13', 'K2:13', 'S', 'extension', 0);
+    pair('k2-', 'K1:14', 'K2:14', 'S', 'extension', 1);
     [1, 2].forEach(function (i) {
+      pair('dryA' + i, 'K' + i + ':8', 'PANEL' + i + ':L+', 'L1', 'contact' + i, 0);
+      pair('dryB' + i, 'K' + i + ':12', 'PANEL' + i + ':L-', 'L1', 'contact' + i, 1);
       pair('r10a' + i, 'PANEL' + i + ':L+', 'R10_' + i + ':A', 'L1', 'input' + i, 0);
       pair('r10b' + i, 'PANEL' + i + ':L-', 'R10_' + i + ':B', 'L1', 'input' + i, 1);
-      pair('down' + i, 'PANEL' + i + ':DOWN NO', 'MOTOR' + i + ':DOWN', 'L1', 'motor' + i, 0);
-      pair('com' + i, 'PANEL' + i + ':DOWN COM', 'MOTOR' + i + ':COM', 'L1', 'motor' + i, 1);
+      pair('down' + i, 'PANEL' + i + ':DOWN NO', 'LIMIT' + i + ':IN1', 'L1', 'motor' + i, 0);
+      pair('com' + i, 'PANEL' + i + ':DOWN COM', 'LIMIT' + i + ':IN2', 'L1', 'motor' + i, 1);
       pair('posA' + i, 'LIMIT' + i + ':14', 'R68_' + i + ':A', 'L1', 'limit' + i, 0);
       pair('posB' + i, 'LIMIT' + i + ':13', 'R68_' + i + ':B', 'L1', 'limit' + i, 1);
     });
+    pair('return1', 'LIMIT1:14', 'IO:1', 'L1', 'feedback', 0);
+    pair('return2', 'LIMIT1:13', 'IO:2', 'L1', 'feedback', 1);
     return wires;
   }
 
@@ -242,33 +246,34 @@
         zh: '追蹤 4100ES 經端子台至 IO 的 IDNet 迴路。IO 接點切換 EPS 的 S 線，驅動兩只並聯線圈。每樘門各有下降輸出及定位接點。',
         en: 'Trace the 4100ES IDNet loop through the terminal block to the IO. The IO switches the EPS S supply to two parallel relay coils. Each shutter has its own descent output and position contact.'
       },
-      defaults: { idnetOn: true, power24On: true, relayActive: false, shutterPanelOpen: false, closed1: false, closed2: false },
+      defaults: { idnetOn: true, power24On: true, relayActive: false, shutterPanelOpen: false, relayOpen1: false, relayOpen2: false, closed1: false, closed2: false },
       controls: [
         { key: 'facpOpen', type: 'toggle', label: { vi: 'Mở tủ 4100ES', zh: '開啟 4100ES', en: 'Open 4100ES' } },
         { key: 'shutterPanelOpen', type: 'toggle', label: { vi: 'Mở hai tủ điều khiển cửa', zh: '開啟兩只捲門盤', en: 'Open both shutter cabinets' } },
+        { key: 'relayOpen1', type: 'toggle', label: { vi: 'Mở hộp và tách rơ-le K1', zh: '打開 K1 盒並拆看繼電器', en: 'Open K1 and separate relay from socket' } },
+        { key: 'relayOpen2', type: 'toggle', label: { vi: 'Mở hộp và tách rơ-le K2', zh: '打開 K2 盒並拆看繼電器', en: 'Open K2 and separate relay from socket' } },
         { key: 'power24On', type: 'toggle', label: { vi: 'Nguồn EPS 24 VDC · Line S', zh: 'EPS 24 VDC · S 線', en: 'EPS 24 VDC · S line' } },
-        { key: 'relayActive', type: 'toggle', label: { vi: 'Phát lệnh hạ hai cửa từ 4100ES', zh: '總機連動雙門下降', en: 'Send both shutters a descent command' }, isAlarm: true }
+        { key: 'relayActive', type: 'toggle', label: { vi: 'Thử báo cháy tại 4100ES', zh: '總機連動雙門下降', en: 'Test fire alarm at the 4100ES' }, isAlarm: true }
       ],
       terminalPairs: towerWires(),
       specs: [
-        '4100ES đưa hai cặp LA/LB qua domino GD40-25A-12P về IO 3 (+) và 4 (−). Hai cực S của domino nhận nguồn 24 VDC từ EPS.',
-        'IO chuyển S+ qua COM/NO tới cuộn K1 và K2. S− về EPS qua domino. Mô hình dùng rơ-le tham chiếu LY2NJ 24 VDC, dòng danh định 36,9 mA mỗi cuộn.',
-        'Tại mỗi cửa, điện trở 10 kΩ bắc qua L+/L− trong tủ. Cặp DOWN NO/COM đi tới cụm cửa. Điện trở 6,8 kΩ nằm tại tiếp điểm định vị.'
+        'Nguồn chờ đi từ S+ qua IO 6–7 tới chân 13 của K1 rồi K2. S− đi thẳng tới chân 14 của K1 rồi K2.',
+        'Ở mỗi tủ cửa, K:8 nối L+, K:12 nối L−. Điện trở 10 kΩ nằm trong tủ, bắc qua L+/L−.',
+        'DOWN NO/COM nối hai cọc chờ của hộp 定位. Mỗi hộp chứa công tắc hành trình và điện trở 6,8 kΩ. Bản vẽ 2.1 kéo cặp phản hồi từ hộp cửa 1 về IO 1–2.'
       ],
       sequence: [
-        'Bật Line S và phát lệnh tại 4100ES. Quan sát hai cuộn K1, K2 hút và hai cửa hạ.',
-        'Khi mỗi cửa hạ hết, quan sát tiếp điểm định vị tại cửa đó. Ngắt Line S trước khi phát lệnh để thử điều kiện mất nguồn.',
-        'Chọn Đặt lại để đưa cả hai cửa về vị trí mở ban đầu.'
+        'Chờ: IO thông 6–7, hai cuộn 13–14 có điện. Cặp 4–12 đóng, 8–12 hở.',
+        'Báo cháy: FACP ra lệnh, IO chuyển sang 5–7. K1/K2 mất điện, 8–12 đóng vào L+/L− và hai cửa hạ đồng thời.',
+        'Cuối hành trình: từng cửa tác động công tắc tại ray. IO nhận phản hồi cửa 1 và truyền về FACP.'
       ],
       notes: [
-        'Bản vẽ 2.1 thể hiện hai cửa. Tín hiệu khởi phát ở bài này là lệnh tại FACP. Các đầu báo ở bài 2 và 3 thuộc mạch phát hiện riêng.',
-        'Mô phỏng diễn giải tác động của rơ-le lên tủ cửa theo chức năng. Bản vẽ không ghi số chân cho liên kết này. Bài thực hành chỉ chấm các dây thể hiện trên sơ đồ.',
-        'Tiếp điểm vị trí hiển thị tại từng cửa. IO 1–2 để trống theo đường dây thể hiện trên bản vẽ. LY2NJ và công tắc Schneider là mẫu dựng 3D theo catalogue.'
+        'Số chân và trạng thái đóng/hở trong bài thể hiện trình tự vận hành ở mục 5 của phiếu trả lời.',
+        'Nhấn mở từng hộp K để xem thân, đế và các dây. Thao tác tách là chế độ quan sát. Nút Lên/Dừng/Xuống đặt bên mỗi cửa và để trống dây.'
       ],
       goals: [
-        { id: 'tower-coils', text: { vi: 'Cấp Line S và kích cả K1, K2', zh: '送電並吸合 K1、K2', en: 'Energize both K1 and K2' }, check: function (s, sim) { return sim.tower.doors.every(function (d) { return d.coil; }); } },
-        { id: 'tower-limits', text: { vi: 'Quan sát hai cửa hạ hết hành trình', zh: '觀察雙門下降到位', en: 'Observe both shutters at their lower limits' }, check: function (s, sim) { return sim.tower.doors.every(function (d) { return d.closed; }); } },
-        { id: 'tower-supply', text: { vi: 'Thử phát lệnh khi mất nguồn Line S', zh: '切斷 S 線後測試下降命令', en: 'Test the command with the S supply off' }, check: function (s, sim) { return s.relayActive && !s.power24On && !sim.relayEnergized; } }
+        { id: 'tower-standby', text: { vi: 'Kiểm tra K1/K2 có điện ở chế độ chờ', zh: '確認待機時兩線圈帶電', en: 'Verify both coils energized in standby' }, check: function (s, sim) { return sim.tower.doors.every(function (d) { return d.coil; }); } },
+        { id: 'tower-release', text: { vi: 'Báo cháy và hạ đồng thời hai cửa qua 8–12', zh: '火警釋放繼電器並連動雙門', en: 'Release both relays on alarm to lower both doors' }, check: function (s, sim) { return s.relayActive && sim.tower.doors.every(function (d) { return d.command && (d.moving || d.closed); }); } },
+        { id: 'tower-return', text: { vi: 'Nhận phản hồi cửa 1 tại 4100ES qua IO 1–2', zh: '確認總機接收門一定位回報', en: 'Receive shutter 1 feedback at 4100ES via IO 1–2' }, check: function (s, sim) { return sim.tower.reported; } }
       ]
     },
     {
