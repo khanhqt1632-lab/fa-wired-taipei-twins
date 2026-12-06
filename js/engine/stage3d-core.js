@@ -437,12 +437,12 @@
     detailId = id;
     if (onInspectCb) onInspectCb(id);
     var detectorBase = id.indexOf('base-') === 0;
-    var pblRelay = id === 'pbl-relay';
+    var relaySample = id === 'relay-sample';
     var shutterLimit = id === 'shutter-limit';
-    camYaw = id === 'domino' ? 0.24 : detectorBase || shutterLimit ? 0.15 : pblRelay ? -0.81 : 0.80;
+    camYaw = id === 'domino' ? 0.24 : detectorBase || shutterLimit ? 0.15 : relaySample ? -0.81 : 0.80;
     camPitch = id === 'domino' || detectorBase ? 0.19 : 0.31;
     camDist = id === 'domino' ? Math.max(1.66, 0.8 / camera.aspect)
-      : pblRelay ? Math.max(1.24, 0.9 / camera.aspect)
+      : relaySample ? Math.max(1.24, 0.9 / camera.aspect)
         : shutterLimit ? Math.max(1.53, 0.96 / camera.aspect)
         : Math.max(detectorBase ? (currentLessonSlug === 'parking-fire-shutter' ? 1.1 : 2.85) : 3.0, detail.span / Math.min(0.53, 0.54 * camera.aspect));
     panOffset.set(0, 0, 0);
@@ -707,6 +707,9 @@
       if (oppositeSide && !/^(FACP|FA):/.test(peer)) return oppositeSide.getWorldPosition(new THREE.Vector3());
       return cableEntries[key] || screwMap[key];
     }
+    function touchesCabinetResistor(connection) {
+      return isShutter && (connection.from.startsWith('EOL10:') || connection.to.startsWith('EOL10:'));
+    }
     // 6. Route 3D Cables
     var energized = !!(sim.loadActive || sim.relayEnergized || sim.sysState === 'ALARM' || sim.idnetV > 0);
     if (!wireMode) {
@@ -722,6 +725,8 @@
       }
       allGuided.forEach(function (p, idx) {
         if (lesson.detector && !root.FAWired.isDetectorWireVisible(state, p)) return;
+        var cabinetWire = touchesCabinetResistor(p);
+        if (cabinetWire && !state.shutterPanelOpen) return;
         var k1 = M.parseEndpoint(p.from).key;
         var k2 = M.parseEndpoint(p.to).key;
         var direction = isPbl ? p.direction : isShutter && p.branch === 'idnet' ? 1 : 0;
@@ -730,8 +735,8 @@
         if (p.code === 'F' && 'lampWireOn' in state) flow = isPbl && p.id === 'fb' ? state.phonePlugged : state.lampWireOn && state.power24On;
         if (p.code === 'B' && 'auxCoPowerOn' in state) flow = flow && state.auxCoPowerOn;
         var start = endpoint(k1, k2), end = endpoint(k2, k1);
-        var points = lesson.detector ? detectorRoute(start, end, p, idx) : isShutter ? shutterRoute(start, end, p, idx) : null;
-        drawInsulatedCable(start, end, p, flow, idx, { direction: direction, radius: lesson.detector ? (state.traceWire ? 0.021 : 0.013) : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
+        var points = cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, p, idx) : isShutter ? shutterRoute(start, end, p, idx) : null;
+        drawInsulatedCable(start, end, p, flow, idx, { direction: direction, radius: cabinetWire ? 0.004 : lesson.detector ? (state.traceWire ? 0.021 : 0.013) : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
           compact: isShutter || !!lesson.detector, points: points, orthogonal: !!points });
       });
     } else {
@@ -757,15 +762,17 @@
           return (pair.from === w.from && pair.to === w.to) || (pair.from === w.to && pair.to === w.from);
         }) : -1;
         var connection = routeIndex >= 0 ? lesson.terminalPairs[routeIndex] : w;
+        var cabinetWire = touchesCabinetResistor(connection);
+        if (cabinetWire && !state.shutterPanelOpen) return;
         var cable = Object.assign({}, connection, { code: w.code, id: reference ? reference.id : connection.id });
         var start = endpoint(connection.from, connection.to), end = endpoint(connection.to, connection.from);
         if (isShutter) {
           flow = !!(r && r.valid && !r.wrongCable && sim.shutterState.branches[connection.branch]);
           direction = connection.branch === 'idnet' ? 1 : 0;
         }
-        var points = lesson.detector ? detectorRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx)
+        var points = cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx)
           : isShutter ? shutterRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx) : null;
-        drawInsulatedCable(start, end, cable, flow, idx, { direction: direction, radius: lesson.detector ? 0.0105 : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
+        drawInsulatedCable(start, end, cable, flow, idx, { direction: direction, radius: cabinetWire ? 0.004 : lesson.detector ? 0.0105 : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
           compact: isShutter || !!lesson.detector, points: points, orthogonal: !!points });
       });
     }
@@ -903,9 +910,10 @@
     if (onInspectCb) onInspectCb(null);
     var detectorView = currentLessonSlug === 'smoke-co-sensor' || currentLessonSlug === 'zam-conventional';
     var shutterView = currentLessonSlug === 'parking-fire-shutter';
-    camYaw = shutterView ? 0.10 : detectorView ? 0.16 : 0.36;
+    var multiShutterView = currentLessonSlug === 'multi-shutter-relays';
+    camYaw = shutterView || multiShutterView ? 0.10 : detectorView ? 0.16 : 0.36;
     camPitch = shutterView ? 0.19 : detectorView ? 0.12 : 0.44;
-    camDist = shutterView ? Math.max(9.4, 9.0 / camera.aspect) : 7.8;
+    camDist = shutterView || multiShutterView ? Math.max(9.4, 9.0 / camera.aspect) : 7.8;
     panOffset.set(0, 0, 0);
     updateDetailCables();
     updateCamera();

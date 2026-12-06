@@ -533,6 +533,7 @@
         wireEol = 0;
         state.facpOpen = true;
         if (currentLesson.sceneType === 'pbl') state.coverOpen = true;
+        if (currentLesson.sceneType === 'fire_shutter') state.shutterPanelOpen = true;
       }
       this.classList.toggle('active', wireMode);
       selectedCableCode = currentLesson.cableCode || 'L';

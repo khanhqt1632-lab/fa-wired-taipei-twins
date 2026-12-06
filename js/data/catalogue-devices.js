@@ -135,7 +135,7 @@
         zh: '1: MON+ | 2: MON- (6.8kΩ) | 3: +IDNET | 4: -IDNET | 5: N.C. | 6: COM | 7: N.O. | 8: 空腳',
         en: '1: MON+ | 2: MON- (6.8kΩ) | 3: +IDNET | 4: -IDNET | 5: N.C. | 6: COM | 7: N.O. | 8: Empty'
       },
-      eol: { vi: '6.8 kΩ (TT-2506068) hoặc 4.7kΩ+1.8kΩ · 10 kΩ (chân 6-7 cửa cuốn)', zh: '6.8 kΩ (TT-2506068) · 鐵捲門 6-7 端加裝 10 kΩ', en: '6.8 kΩ (TT-2506068) · 10 kΩ across 6-7 on fire shutter' },
+      eol: { vi: '6,8 kΩ (TT-2506068) hoặc 4,7 kΩ + 1,8 kΩ · Bài 14 đặt 10 kΩ giữa L+ và L− trong tủ cửa', zh: '6.8 kΩ (TT-2506068) · 第14課在捲門控制盤內 L+ 與 L− 之間加裝 10 kΩ', en: '6.8 kΩ (TT-2506068) · Lesson 14 places 10 kΩ across L+ and L− inside the shutter panel' },
       source: '5. SIMPLEX-Datasheet / 4090-0007.pdf',
       lessonSlug: 'indoor-smoke-damper'
     },

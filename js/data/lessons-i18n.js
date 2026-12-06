@@ -5,8 +5,8 @@
   root.FAWired.LESSON_I18N = {
     'light-a-lamp': {
       specs: {
-        zh: ['Simplex 4100ES 三機架：上部 CPU/ES-PS、PDI 擴充及底部電池隔間。IDNet 2 每 SLC 可達 250 點。', '1.6 mm 鋼板埋入式箱體：550 × 250 × 120 mm，面板：580 × 280 mm。', '450 × 170 mm 底板及 GD40-25A-12P 透明蓋端子台：12 極、每極兩螺絲、25 A / 300 VAC、間距 12 mm。', 'Simplex 4099-9004 單動手動發信機、CM-FL1 24 VDC / 12 mA 標示燈及消防電話插孔。', '選擇 3D 模型中的 LY2NJ / PYF08A，可檢視 24 VDC 八腳雙換向繼電器及插座。'],
-        en: ['Three-bay Simplex 4100ES with upper CPU/ES-PS, PDI expansion and a bottom battery compartment. IDNet 2 supports up to 250 points/SLC.', 'Recessed 1.6 mm steel enclosure: 550 × 250 × 120 mm body and 580 × 280 mm faceplate.', '450 × 170 mm mounting plate and GD40-25A-12P clear-cover block: 12 poles, two screws per pole, 25 A / 300 VAC, 12 mm pitch.', 'Simplex 4099-9004 single-action pull station, CM-FL1 24 VDC / 12 mA lamp and firefighter phone jack.', 'Select LY2NJ / PYF08A in the 3D model to inspect the 24 VDC eight-pin DPDT relay and socket.']
+        zh: ['Simplex 4100ES 三機架：上部 CPU/ES-PS、PDI 擴充及底部電池隔間。IDNet 2 每 SLC 可達 250 點。', '1.6 mm 鋼板埋入式箱體：550 × 250 × 120 mm，面板：580 × 280 mm。', '450 × 170 mm 底板及 GD40-25A-12P 透明蓋端子台：12 極、每極兩螺絲、25 A / 300 VAC、間距 12 mm。', 'Simplex 4099-9004 單動手動發信機、CM-FL1 24 VDC / 12 mA 標示燈及消防電話插孔。'],
+        en: ['Three-bay Simplex 4100ES with upper CPU/ES-PS, PDI expansion and a bottom battery compartment. IDNet 2 supports up to 250 points/SLC.', 'Recessed 1.6 mm steel enclosure: 550 × 250 × 120 mm body and 580 × 280 mm faceplate.', '450 × 170 mm mounting plate and GD40-25A-12P clear-cover block: 12 poles, two screws per pole, 25 A / 300 VAC, 12 mm pitch.', 'Simplex 4099-9004 single-action pull station, CM-FL1 24 VDC / 12 mA lamp and firefighter phone jack.']
       },
       sequence: {
         zh: ['L 線示意方向：LB 由總機至 PBL，LA 由 PBL 返回總機；保持極性。', 'F+/F− 供電給 CM-FL1。拉下 4099-9004 後，火警經 IDNet 回報。', '斷開 IDNet 以觀察故障狀態。'],
@@ -358,14 +358,14 @@
       specs: {
         zh: [
           '4100ES 的 IDNet 接至 IO 3–4 與 MM 3–4；P 線 24 VDC 接至 MM 1–2。',
-          'IO 6（COM）和 7（NO）接至控制盤 L+ 和 L−，10 kΩ 電阻跨接於 IO 6–7。下降 NO/COM 接至捲門組件。',
+          'IO 6（COM）和 7（NO）接至控制盤 L+ 和 L−，10 kΩ 電阻跨接於控制盤內的 L+ 和 L−。下降 NO/COM 接至捲門組件。',
           'IO 1–2 直接監視定位開關常開接點 13–14，6.8 kΩ 電阻跨接在開關兩端。',
           'Schneider XCKD2118N12：30 × 30 × 73 mm 金屬本體、塑膠滾輪搖臂、13–14 常開和 21–22 常閉接點。',
           'MM 7–8 監視兩只 CM-WS25L；3.3 kΩ 電阻跨接在第二只探測器 L2–C2。'
         ],
         en: [
           '4100ES IDNet goes to IO 3–4 and MM 3–4. The 24 VDC P line supplies MM 1–2.',
-          'IO 6 (COM) and 7 (NO) go to panel L+ and L−. The 10 kΩ resistor bridges IO 6–7. Descent NO/COM goes to the shutter assembly.',
+          'IO 6 (COM) and 7 (NO) go to panel L+ and L−. The 10 kΩ resistor bridges L+ and L− inside the shutter panel. Descent NO/COM goes to the shutter assembly.',
           'IO 1–2 monitors the normally open limit contact 13–14 directly. The 6.8 kΩ resistor bridges 13–14 at the switch.',
           'Schneider XCKD2118N12 uses a 30 × 30 × 73 mm metal body, a plastic roller lever, 13–14 NO and 21–22 NC contacts.',
           'MM 7–8 monitors two CM-WS25L detectors. The 3.3 kΩ resistor bridges L2–C2 at the second detector.'
@@ -390,10 +390,12 @@
     'multi-shutter-relays': {
       specs: {
         zh: [
-          '4 顆 DC24V 中繼繼電器安裝於模組收納箱內，各自提供獨立無電壓 A 接點 (常開) 至 4 台鐵捲門盤。'
+          '4 顆 DC24V 中繼繼電器安裝於模組收納箱內，各自提供獨立無電壓 A 接點 (常開) 至 4 台鐵捲門盤。',
+          '選擇 3D 模型中的 LY2NJ / PYF08A，可檢視 24 VDC 八腳雙換向繼電器及插座。'
         ],
         en: [
-          '4 × DC24V interposing relays mounted inside the module enclosure provide 4 isolated Form-A NO dry contacts.'
+          '4 × DC24V interposing relays mounted inside the module enclosure provide 4 isolated Form-A NO dry contacts.',
+          'Select LY2NJ / PYF08A in the 3D model to inspect the 24 VDC eight-pin DPDT relay and socket.'
         ]
       },
       sequence: {

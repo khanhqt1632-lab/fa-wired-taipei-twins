@@ -558,7 +558,7 @@
         }
         parts = [
           { name: '4090-9101 MM', detail: '7–8 · 3.3 kΩ', status: detectorAlarm ? 'ALARM' : zoneReady ? 'OK' : 'TROUBLE', cls: detectorAlarm ? 'alarm' : zoneReady ? 'ok' : 'trouble' },
-          { name: '4090-9118 IO', detail: '6–7 · L+/L− · 10 kΩ', status: fireCommand ? 'ACTIVE' : missing.command || !online ? 'TROUBLE' : 'OK', cls: fireCommand ? 'live' : missing.command || !online ? 'trouble' : 'ok' },
+          { name: '4090-9118 IO', detail: '6–7 → L+/L−', status: fireCommand ? 'ACTIVE' : missing.command || !online ? 'TROUBLE' : 'OK', cls: fireCommand ? 'live' : missing.command || !online ? 'trouble' : 'ok' },
           { name: 'Schneider XCKD2118N12', detail: '13–14 NO · IO 1–2 · 6.8 kΩ', status: loadActive ? 'CLOSED' : missing.feedback || !online ? 'TROUBLE' : 'OPEN', cls: loadActive ? 'live' : missing.feedback || !online ? 'trouble' : 'ok' }
         ];
         break;

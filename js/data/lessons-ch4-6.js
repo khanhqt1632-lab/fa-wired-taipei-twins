@@ -161,8 +161,8 @@
         ['p2', 'FACP:P-', 'MM:2', 'P', 'power'],
         ['c1', 'IO:6', 'SHUTTER:L+', 'L1', 'command'],
         ['c2', 'IO:7', 'SHUTTER:L-', 'L1', 'command'],
-        ['c3', 'IO:6', 'EOL10:A', 'L1', 'command'],
-        ['c4', 'IO:7', 'EOL10:B', 'L1', 'command'],
+        ['c3', 'SHUTTER:L+', 'EOL10:A', 'L1', 'command'],
+        ['c4', 'SHUTTER:L-', 'EOL10:B', 'L1', 'command'],
         ['m1', 'SHUTTER:DOWN NO', 'MOTOR:DOWN', 'L1', 'motor'],
         ['m2', 'SHUTTER:DOWN COM', 'MOTOR:COM', 'L1', 'motor'],
         ['f1', 'LIMIT:14', 'IO:1', 'L1', 'feedback'],
@@ -180,7 +180,7 @@
       }),
       specs: [
         'IDNet đi từ 4100ES đến IO 3/4 và MM 3/4. Nguồn 24 VDC Line P cấp cho MM 1/2.',
-        'IO 6 (COM) / 7 (NO) nối L+ / L− của tủ cửa. Điện trở 10 kΩ bắc qua cọc 6–7 tại IO. Ngõ Hạ NO/COM nối cụm cửa.',
+        'IO 6 (COM) / 7 (NO) nối L+ / L− của tủ cửa. Điện trở 10 kΩ đấu song song trực tiếp vào L+ / L− bên trong tủ cửa. Ngõ Hạ NO/COM nối cụm cửa.',
         'IO 1–2 giám sát tiếp điểm thường mở 13–14 của công tắc hành trình. Điện trở 6,8 kΩ bắc qua 13–14 tại công tắc.',
         'Schneider XCKD2118N12 · thân kim loại 30 × 30 × 73 mm · cần gạt con lăn nhựa · một tiếp điểm NO 13–14 và một tiếp điểm NC 21–22.',
         'MM 7–8 giám sát hai đầu báo nhiệt CM-WS25L. Điện trở 3,3 kΩ bắc qua L2–C2 ở đầu báo thứ hai.'
@@ -193,7 +193,7 @@
       notes: [
         'Cụm nút Lên / Dừng / Xuống đặt bên hông cửa và để trống dây. Cọc FB NO/COM trên tủ cửa cũng để trống theo DWG.',
         'DWG thể hiện chức năng vị trí. XCKD2118N12 là mẫu tham chiếu từ catalogue để dựng mô hình 3D và minh họa ký hiệu cọc.',
-        'Chế độ tự đấu dây có ba điện trở đặt cạnh IO, công tắc hành trình và đầu báo thứ hai.'
+        'Mở tủ cửa để xem điện trở 10 kΩ. Hai điện trở còn lại nằm cạnh công tắc hành trình và đầu báo thứ hai.'
       ],
       goals: [
         { id: 'g1', text: { vi: 'Đầu báo tầng hầm báo về MM', zh: '停車場探測器經 MM 回報', en: 'Report detector alarm through MM' }, check: function (s, sim) { return sim.shutterState.detectorAlarm; } },
@@ -204,8 +204,8 @@
     {
       id: 15, slug: 'multi-shutter-relays', chapter: 4, chapterTitle: CH4,
       title: { vi: '15. Điều khiển nhóm 4 Cửa cuốn qua 4 Rơ-le trung gian DC24V', zh: '15. 多樘鐵捲門連動：4090-9118 + 4組 DC24V 中繼繼電器', en: '15. Multi-Shutter Group via 4× 24VDC Interposing Relays' },
-      modules: ['4090-9118 IO', '4× DC24V Relay'],
-      sourceRef: 'TT-2506068 #21 (p.23)',
+      modules: ['4090-9118 IO', '4× DC24V Relay', 'LY2NJ / PYF08A'],
+      sourceRef: 'TT-2506068 #21 (p.23) · 6. RELAY 8 CHÂN.pdf',
       cableCode: 'SS', eolValue: 6800, sceneType: 'multi_shutter',
       summary: {
         vi: 'Khi 1 vùng cháy cần hạ đồng thời 4 cửa cuốn khác nhau, dùng 4090-9118 (6-7) cấp nguồn 24VDC (SS Line) kích song song 4 cuộn hút Rơ-le trung gian để xuất 4 tiếp điểm khô A độc lập (tránh chập điện áp giữa các tủ cửa).',
@@ -224,7 +224,8 @@
         { id: 'w3', from: 'RELAYS:A1..A4', to: 'SHUTTERS:1..4', code: 'SS', label: '4 Tiếp điểm A -> 4 Cửa cuốn' }
       ],
       specs: [
-        '4 Rơ-le DC24V gắn trong hộp đấu nối (模組收納箱), mỗi rơ-le xuất 1 cặp tiếp điểm A (NO) cách ly hoàn toàn.'
+        '4 Rơ-le DC24V gắn trong hộp đấu nối (模組收納箱), mỗi rơ-le xuất 1 cặp tiếp điểm A (NO) cách ly hoàn toàn.',
+        'Chọn LY2NJ / PYF08A trong mô hình 3D để xem mẫu rơ-le 24 VDC, tám chân, với hai bộ tiếp điểm chuyển đổi và đế cắm.'
       ],
       sequence: [
         '4090-9118 đóng chân 6-7 cấp 24VDC vào 4 cuộn hút song song.',

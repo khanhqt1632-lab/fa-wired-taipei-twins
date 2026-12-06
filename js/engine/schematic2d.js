@@ -177,14 +177,13 @@
       ['FACP', '4100ES FACP', 24, 201, 151, 141, [], ['IDNet+', 'IDNet-', 'P+', 'P-']],
       ['IO', '4090-9118 · IO', 323, 56, 151, 140, [['1', '1 MON+'], ['2', '2 MON−'], ['3', '3 IDNet+'], ['4', '4 IDNet−']], [['5', '5 NC'], ['6', '6 COM'], ['7', '7 NO']]],
       ['MM', '4090-9101 · MM', 323, 359, 151, 140, [['1', '1 +24 V'], ['2', '2 0 V'], ['3', '3 IDNet+'], ['4', '4 IDNet−']], [['5', '5'], ['6', '6'], ['7', '7 IDC+'], ['8', '8 IDC−']]],
-      ['SHUTTER', L('Tủ điều khiển cửa', '鐵捲門控制盤', 'Shutter control panel'), 693, 56, 171, 194,
+      ['SHUTTER', L('Tủ điều khiển cửa', '鐵捲門控制盤', 'Shutter control panel'), 693, 56, 185, 194,
         ['L+', 'L-', 'BATT+', 'BATT-', 'FB NO', 'FB COM'], ['DOWN NO', 'DOWN NC', 'DOWN COM', 'AC 1', 'AC 2']],
       ['MOTOR', L('Cụm cửa 60A', '60A 捲門', '60A shutter'), 941, 56, 150, 95, ['DOWN', 'COM'], []],
       ['LIMIT', 'Schneider XCKD2118N12', 929, 203, 171, 95, [['13', '13 NO'], ['14', '14 NO']], []],
       ['BUTTON', L('Nút nhấn tại cửa', '現場按鈕', 'Local buttons'), 929, 360, 171, 79, [], []],
       ['DET1', L('Đầu nhiệt 1', '感熱探測器 1', 'Heat detector 1'), 629, 473, 111, 111, ['L1', 'C1'], ['L2', 'C2']],
       ['DET2', L('Đầu nhiệt 2', '感熱探測器 2', 'Heat detector 2'), 779, 473, 111, 111, ['L1', 'C1'], ['L2', 'C2']],
-      ['EOL10', '10 kΩ', 549, 10, 85, 93, ['A', 'B'], []],
       ['EOL68', '6.8 kΩ', 793, 360, 85, 93, [], ['B', 'A']],
       ['EOL33', '3.3 kΩ', 929, 473, 85, 93, ['A', 'B'], []]
     ];
@@ -209,6 +208,12 @@
           ' h 16 v 3 l -4 2 l 8 3 l -8 3 l 8 3 l -8 3 l 4 2 v 7 h -16';
         art += '<path d="M ' + (x + (id === 'EOL68' ? w - 26 : 26)) + ' ' + (y + 43) + resistor + '" fill="none" stroke="#e2e8f0" stroke-width="1.5"/>';
       }
+      if (id === 'SHUTTER') {
+        var a = pins['EOL10:A'] = [x + 48, y + 43];
+        pins['EOL10:B'] = [a[0], a[1] + 25];
+        art += '<text x="' + (a[0] + 29) + '" y="' + (a[1] + 16) + '" font-size="10">10 kΩ</text>' +
+          '<path d="M ' + a.join(' ') + ' h 21 v 3 l -4 2 l 8 3 l -8 3 l 8 3 l -8 3 l 4 2 v 6 h -21" fill="none" stroke="#e2e8f0" stroke-width="1.5"/>';
+      }
       if (id === 'LIMIT') {
         var closed = sim.shutterState.atLimit;
         art += '<path d="M 984 246 h 30 l ' + (closed ? '0 25' : '12 21') +
@@ -224,7 +229,7 @@
     }).join('');
 
     var lanes = { la1: 217, la2: 236, l1: 267, l2: 281,
-      p1: 216, p2: 228, c1: 657, c2: 677, c3: 498, c4: 515,
+      p1: 216, p2: 228, c1: 657, c2: 677,
       m1: 888, m2: 906, f3: 908, f4: 894, z1: 597, z2: 612 };
     function referenceFor(wire) {
       return lesson.terminalPairs.find(function (pair) {
@@ -239,7 +244,7 @@
       if (spec.id === 'f1' || spec.id === 'f2') {
         var x = spec.id === 'f1' ? 295 : 307;
         var y = spec.id === 'f1' ? 325 : 305;
-        var approach = spec.id === 'f1' ? 879 : 865;
+        var approach = spec.id === 'f1' ? 906 : 888;
         return 'M ' + from.join(' ') + ' H ' + approach + ' V ' + y + ' H ' + x + ' V ' + to[1] + ' H ' + to[0];
       }
       return 'M ' + from.join(' ') + ' H ' + lane + ' V ' + to[1] + ' H ' + to[0];

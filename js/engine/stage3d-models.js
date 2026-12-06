@@ -525,12 +525,12 @@
    * anim = { spinners:[{obj,axis,speed}], blinkers:[{mat,hi,lo,freq}],
    *          lerps:[{key,target,apply(v)}], pulses:[{mat,base,amp}] }
    * ------------------------------------------------------------------ */
-  function buildPblRelay(g, details) {
+  function buildRelaySample(g, details) {
     // Transparent LY2NJ and a separate PYF08A socket, shown as in the product reference.
     var relay = new THREE.Group();
     relay.name = 'LY2NJ relay assembly';
-    relay.position.set(0.73, 1.91, 0.15);
-    relay.userData.inspect = 'pbl-relay';
+    relay.position.set(0, 2.83, 0.15);
+    relay.userData.inspect = 'relay-sample';
     g.add(relay);
     var plug = new THREE.Group();
     plug.position.set(-0.18, -0.01, 0.03);
@@ -577,7 +577,7 @@
     mountedBox(socket, [0.090, 0.043, 0.033], [0, -0.278, 0.018], 0xe79f21, 0xa36a14);
     var socketTag = label('PYF08A', { h: 0.033, fontSize: 24 });
     socketTag.position.set(0, -0.105, 0.089); socket.add(socketTag);
-    details['pbl-relay'] = { part: relay, anchor: sticker, name: 'LY2NJ / PYF08A' };
+    details['relay-sample'] = { part: relay, anchor: sticker, name: 'LY2NJ / PYF08A' };
     var tag = label('LY2NJ · PYF08A', { h: 0.065 });
     tag.position.set(0, 0.38, 0.10);
     relay.add(tag);
@@ -885,7 +885,6 @@
             hinge.add(tag);
           });
         }
-        buildPblRelay(g, details);
         break;
       }
 
@@ -1240,11 +1239,10 @@
         details['shutter-limit'] = { part: limit, anchor: breakout, name: 'XCKD2118N12' };
 
         var panelSize = 0.64;
-        var panelX = 1.94, panelY = 2.78, panelZ = 0.10;
         var panel = new THREE.Group();
         panel.name = 'Shutter control cabinet';
-        panel.position.set(panelX, panelY, panelZ);
-        panel.scale.setScalar(0.76);
+        panel.position.set(xDoor + 0.47, 2.28, 0.247);
+        panel.scale.set(0.59, 0.34, 0.64);
         g.add(panel);
         var shell = 0xe4e0d3, rim = 0x8a928f;
         mountedBox(panel, [panelSize, panelSize, 0.055], [0, 0, -0.055], shell, rim);
@@ -1254,7 +1252,16 @@
         });
         mountedBox(panel, [0.56, 0.47, 0.028], [0, -0.013, -0.012], 0x38594e, 0x243732);
         mountedBox(panel, [0.14, 0.105, 0.10], [0.15, 0.185, 0.054], 0x74818b, 0x364353);
-        mountedBox(panel, [0.13, 0.086, 0.10], [-0.15, 0.173, 0.042], 0x24313b, 0x111922);
+        mountedBox(panel, [0.185, 0.101, 0.04], [-0.15, 0.180, 0.028], 0x536578, 0x243447);
+        var inputEol = cyl(0.021, 0.021, 0.088, 18, 0xdbb580);
+        inputEol.rotation.z = Math.PI / 2;
+        inputEol.position.set(-0.15, 0.180, 0.073);
+        panel.add(inputEol);
+        shutterPin('EOL10', 'A', -0.222, 0.180, 0.086, true, panel);
+        shutterPin('EOL10', 'B', -0.078, 0.180, 0.086, true, panel);
+        var eolTag = label('10 kΩ', { h: 0.042 });
+        eolTag.position.set(-0.15, 0.248, 0.100);
+        panel.add(eolTag);
         var door = new THREE.Group();
         door.position.set(0.314, 0, 0.127);
         door.rotation.y = s.shutterPanelOpen ? 1.8 : 0;
@@ -1291,13 +1298,15 @@
           }
           if (connected && !s.shutterPanelOpen) {
             var gland = cyl(0.012, 0.012, 0.026, 16, 0x313b41);
-            gland.position.set(x + (Math.floor(i / 5) - 1) * 0.024, -panelSize / 2 - 0.011, 0.009 + Math.floor(i / 5) * 0.038);
+            var input = pin[0] === 'L+' || pin[0] === 'L-';
+            gland.rotation.z = Math.PI / 2;
+            gland.position.set(input ? -0.328 : 0.328, (pin[0] === 'L+' || pin[0] === 'DOWN NO') ? 0.11 : -0.11, 0.094);
             panel.add(gland); cableEntries.push({ key: key, mesh: gland });
           }
         });
 
         var zoneY = 0.44;
-        [['EOL10', '10 kΩ', -0.75, 1.83], ['EOL68', '6.8 kΩ', 2.77, 0.56], ['EOL33', '3.3 kΩ', 0.60, zoneY]].forEach(function (r) {
+        [['EOL68', '6.8 kΩ', 2.77, 0.56], ['EOL33', '3.3 kΩ', 0.60, zoneY]].forEach(function (r) {
           var x = r[2], y = r[3];
           mountedBox(g, [0.185, 0.101, 0.04], [x, y, 0.03], 0x536578, 0x243447);
           var body = cyl(0.021, 0.021, 0.088, 18, 0xdbb580);
@@ -1333,6 +1342,7 @@
         }
         var lb = label('4× 防火鐵捲門 + 4× Relay DC24V', { h: 0.08 });
         lb.position.set(0, 2.35, 0); g.add(lb);
+        buildRelaySample(g, details);
         break;
       }
 
