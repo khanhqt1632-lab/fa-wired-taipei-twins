@@ -309,6 +309,12 @@
     } else if (connection.branch === 'zone' && connection.from.indexOf('MM:') === 0) {
       var lowerY = 0.09 + (index % 2) * 0.09;
       points.push(new THREE.Vector3(start.x, lowerY, z), new THREE.Vector3(end.x, lowerY, z));
+    } else if (connection.to.startsWith('EOL33:')) {
+      var negative = connection.to.endsWith(':B');
+      var lane = 0.63 + (negative ? 0.08 : 0);
+      var entry = end.y + (negative ? -0.06 : 0.08);
+      points.push(new THREE.Vector3(lane, start.y, z), new THREE.Vector3(lane, entry, z),
+        new THREE.Vector3(end.x, entry, z));
     } else {
       var x = (start.x + end.x) / 2 + ((index % 2) - 0.5) * 0.08;
       if (Math.abs(start.x - end.x) < 0.10) x = Math.max(start.x, end.x) + 0.09;

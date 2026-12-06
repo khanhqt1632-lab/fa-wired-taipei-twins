@@ -382,8 +382,8 @@
         ]
       },
       notes: {
-        zh: ['門旁的上升／停止／下降按鈕及控制盤 FB NO/COM 端子留空。', 'DWG 標示定位功能。3D 外觀與接點編號採用型錄中的 XCKD2118N12 作為示例。', '探測器上方的 LY2NJ / PYF08A 樣品可供查看，端子留空。'],
-        en: ['The local Up/Stop/Down station and the panel FB NO/COM terminals are unwired.', 'The DWG identifies the position function. The 3D model and contact numbering use XCKD2118N12 from the catalogue as a reference.', 'The LY2NJ / PYF08A sample above the detectors is available for inspection with its terminals unwired.']
+        zh: ['門旁的上升／停止／下降按鈕及控制盤 FB NO/COM 端子留空。', 'DWG 標示定位功能。3D 外觀與接點編號採用型錄中的 XCKD2118N12 作為示例。', '3.3 kΩ 終端電阻位於第二只探測器上方。'],
+        en: ['The local Up/Stop/Down station and the panel FB NO/COM terminals are unwired.', 'The DWG identifies the position function. The 3D model and contact numbering use XCKD2118N12 from the catalogue as a reference.', 'The 3.3 kΩ end-of-line resistor sits above the second detector.']
       }
     },
 

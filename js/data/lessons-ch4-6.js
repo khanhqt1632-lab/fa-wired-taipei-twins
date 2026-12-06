@@ -193,8 +193,7 @@
       notes: [
         'Cụm nút Lên / Dừng / Xuống đặt bên hông cửa và để trống dây. Cọc FB NO/COM trên tủ cửa cũng để trống theo DWG.',
         'DWG thể hiện chức năng vị trí. XCKD2118N12 là mẫu tham chiếu từ catalogue để dựng mô hình 3D và minh họa ký hiệu cọc.',
-        'Mở tủ cửa để xem điện trở 10 kΩ. Hai điện trở còn lại nằm cạnh công tắc hành trình và đầu báo thứ hai.',
-        'Mẫu rơ-le LY2NJ / PYF08A phía trên đầu báo dùng để quan sát và để trống các cọc đấu dây.'
+        'Mở tủ cửa để xem điện trở 10 kΩ. Điện trở 6,8 kΩ nằm cạnh công tắc hành trình. Điện trở 3,3 kΩ nằm phía trên đầu báo thứ hai.'
       ],
       goals: [
         { id: 'g1', text: { vi: 'Đầu báo tầng hầm báo về MM', zh: '停車場探測器經 MM 回報', en: 'Report detector alarm through MM' }, check: function (s, sim) { return sim.shutterState.detectorAlarm; } },

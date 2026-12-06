@@ -525,12 +525,11 @@
    * anim = { spinners:[{obj,axis,speed}], blinkers:[{mat,hi,lo,freq}],
    *          lerps:[{key,target,apply(v)}], pulses:[{mat,base,amp}] }
    * ------------------------------------------------------------------ */
-  function buildRelaySample(g, details, position, scale) {
+  function buildRelaySample(g, details) {
     // Transparent LY2NJ and a separate PYF08A socket, shown as in the product reference.
     var relay = new THREE.Group();
     relay.name = 'LY2NJ relay assembly';
-    relay.position.fromArray(position);
-    relay.scale.setScalar(scale);
+    relay.position.set(0, 2.83, 0.15);
     relay.userData.inspect = 'relay-sample';
     g.add(relay);
     var plug = new THREE.Group();
@@ -1306,21 +1305,21 @@
           }
         });
 
-        var zoneY = 0.44;
-        [['EOL68', '6.8 kΩ', 2.77, 0.56], ['EOL33', '3.3 kΩ', 0.60, zoneY]].forEach(function (r) {
+        [['EOL68', '6.8 kΩ', 2.77, 0.56], ['EOL33', '3.3 kΩ', -0.11, 0.99]].forEach(function (r) {
           var x = r[2], y = r[3];
-          mountedBox(g, [0.185, 0.101, 0.04], [x, y, 0.03], 0x536578, 0x243447);
+          var widthScale = r[0] === 'EOL33' ? 1.65 : 1;
+          mountedBox(g, [0.185 * widthScale, 0.101 * widthScale, 0.04], [x, y, 0.03], 0x536578, 0x243447);
           var body = cyl(0.021, 0.021, 0.088, 18, 0xdbb580);
+          body.scale.y = widthScale;
           body.rotation.z = Math.PI / 2; body.position.set(x, y, 0.076); g.add(body);
-          shutterPin(r[0], 'A', x - 0.072, y, 0.073, true);
-          shutterPin(r[0], 'B', x + 0.072, y, 0.073, true);
-          shutterLabel(r[1], x, y + 0.095, 0.13, 0.042);
+          shutterPin(r[0], 'A', x - 0.072 * widthScale, y, 0.073, true);
+          shutterPin(r[0], 'B', x + 0.072 * widthScale, y, 0.073, true);
+          shutterLabel(r[1], x, y + 0.095 * widthScale, 0.13, 0.042);
         });
         [-0.72, -0.11].forEach(function (x, i) {
           detector({ heat: true }, { id: 'DET' + (i + 1), x: x, y: 0.55, scale: 0.55, fitted: true,
             alarm: shutter.detectorAlarm && i === 0, pins: ['L1', 'C1', 'L2', 'C2'], title: 'CM-WS25L · ' + (i + 1) });
         });
-        buildRelaySample(g, details, [-0.11, 1.09, 0.025], 0.84);
         break;
       }
 
@@ -1342,7 +1341,7 @@
         }
         var lb = label('4× 防火鐵捲門 + 4× Relay DC24V', { h: 0.08 });
         lb.position.set(0, 2.35, 0); g.add(lb);
-        buildRelaySample(g, details, [0, 2.83, 0.15], 1);
+        buildRelaySample(g, details);
         break;
       }
 
