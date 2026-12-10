@@ -8,7 +8,7 @@
   // Nguồn: 7. FAN.dwg (室內排煙機 / 緊急排煙機與監視/監視控制模組配線圖), hai bộ giống nhau trên một vòng IDNet.
   // Chân đấu và kịch bản theo 8. REPORT/CAU_HOI_BAI_13_FAN.md đã trả lời (10/12/2026):
   // FAN1 = quạt hút khói 排煙機, FAN2 = quạt cấp khí bù 補風機; bỏ EPS; EOL 6,8 kΩ trong tủ quạt;
-  // một lệnh cháy đóng IO 6–7 của cả hai tủ cùng lúc, giữ đến khi reset tại FACP.
+  // tín hiệu cháy đóng IO 6–7 của cả hai tủ cùng lúc; tắt tín hiệu cháy thì quạt dừng (câu 14).
   var wires = [];
   var traceGroups = { bus: 'bus' };
   [1, 2].forEach(function (k) {
@@ -77,7 +77,6 @@
           option('fault', 'Giám sát sự cố 故障監視 (IM 3/4)', '故障監視（IM 3/4）', 'Fault monitoring (IM 3/4)')
         ] },
         modeSelect('hoa2', 'Công tắc tủ quạt cấp khí bù', '補風機盤 手動/停止/自動', 'Make-up air fan panel selector'),
-        { key: 'panelReset', type: 'action', label: tr('Reset tại tủ FACP', '總機復歸', 'Reset at FACP') },
         { key: 'fanFault', type: 'select', label: tr('Giả lập sự cố', '模擬故障', 'Simulate a fault'), options: [
           option('none', 'Không có sự cố', '無故障', 'No fault'),
           option('trip1', 'Quạt hút khói: rơ-le nhiệt nhảy', '排煙機：積熱電驛跳脫', 'Exhaust fan: overload trip'),
@@ -95,7 +94,7 @@
         'Quạt System Fan SAD-T8: quạt hướng trục thân tròn, truyền động trực tiếp, 3–4 kW, 4 cực, 380 V, 29 000–42 000 m³/h, Ø800. Động cơ chống cháy 250–300 °C trong 2 giờ. Cáp động lực 3 pha chỉ vẽ minh họa, không tính điểm.'],
       sequence: ['Chờ: IO 6–7 hở, hai quạt dừng. IO 1/2 và IM 3/4 của mỗi tủ đều đọc 6,8 kΩ.',
         'Cháy: 4100ES đóng 6–7 của IO1 và IO2 cùng lúc. Tủ ở chế độ Tự động thì chạy quạt, contactor đóng RUN1–RUN2 và IO báo quạt chạy về FACP.',
-        'Lệnh giữ đến khi reset tại FACP. Rơ-le nhiệt nhảy thì quạt dừng, FLT1–FLT2 đóng, IM báo sự cố. Có lệnh mà IO không nhận phản hồi chạy (tủ ở Tắt, contactor không hút) thì FACP báo sự cố.'],
+        'Tắt tín hiệu cháy thì IO mở 6–7 và quạt dừng. Rơ-le nhiệt nhảy thì quạt dừng, FLT1–FLT2 đóng, IM báo sự cố. Có lệnh mà IO không nhận phản hồi chạy (tủ ở Tắt, contactor không hút) thì FACP báo sự cố.'],
       notes: ['Tên cọc tủ quạt đặt theo chữ trên bản vẽ 7. FAN: 啟動點, 運轉監視, 故障監視. Bản vẽ không ghi mã cáp: vòng IDNet vẽ Line L, ba tuyến tới tủ quạt vẽ Line L1.',
         'Dây vẽ theo quy tắc chung (docs/QUY_TAC_HIEN_THI_DAY_3D.md, chuẩn Bài 12).'],
       goals: [

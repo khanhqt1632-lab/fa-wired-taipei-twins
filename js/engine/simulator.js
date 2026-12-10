@@ -561,10 +561,10 @@
       }
       case 'fan_panel': {
         // Lesson 13 · 7. FAN.dwg. Dry start contact IO 6–7, run contact on IO 1/2, fault contact on IM 3/4,
-        // 6.8 kΩ EOLs inside each panel. One fire command closes both IOs; it latches until the FACP reset.
+        // 6.8 kΩ EOLs inside each panel. One fire input closes both IOs; the fans stop when the fire input clears (CAU_HOI_BAI_13 câu 14).
         var fgap = s.fanMissing || {};
         var fbus = !!idnetV && !fgap.bus;
-        var fLatched = !!(s.panelLatched || s.fireInput);
+        var fLatched = !!s.fireInput;
         var fCommand = fLatched && fbus;
         var fault = s.fanFault || 'none';
         var troubles = [];
@@ -608,7 +608,7 @@
         sysState = !fbus ? 'TROUBLE' : fLatched ? 'ALARM' : troubles.length ? 'TROUBLE' : 'NORMAL';
         bannerClass = sysState.toLowerCase();
         bannerText = !fbus ? L('Mất vòng IDNet tới các module quạt.', '風機模組 IDNet 迴路中斷。', 'IDNet loop to the fan modules is lost.')
-          : fLatched ? L('FACP giữ lệnh chạy quạt · IO1, IO2 đóng 6–7.', '總機保持風機啟動命令 · IO1、IO2 閉合 6–7。', 'Fan start latched · IO1 and IO2 close 6–7.')
+          : fLatched ? L('Có tín hiệu cháy · IO1, IO2 đóng 6–7, chạy quạt.', '火警訊號 · IO1、IO2 閉合 6–7，啟動風機。', 'Fire input · IO1 and IO2 close 6–7 to start the fans.')
             + (troubles.length ? ' ⚠ ' + troubles.join(' · ') : '')
           : troubles.length ? L('Sự cố: ', '故障：', 'Trouble: ') + troubles.join(' · ')
           : units.some(function (u) { return u.running; }) ? L('Chờ · Có quạt đang chạy ở chế độ Tay.', '待機 · 有風機以手動運轉。', 'Standby · a fan runs in Hand.')

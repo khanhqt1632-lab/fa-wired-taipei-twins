@@ -281,10 +281,10 @@
       sequence: {
         zh: ['待機：IO 6–7 開路，兩台風機停止。各盤 IO 1/2 與 IM 3/4 均為 6.8 kΩ。',
           '火警：4100ES 同時閉合 IO1 與 IO2 的 6–7。盤面在自動時啟動風機，接觸器閉合 RUN1–RUN2，IO 回報運轉。',
-          '命令保持至總機復歸。積熱電驛跳脫時風機停止，FLT1–FLT2 閉合，IM 回報故障。有命令但 IO 收不到運轉回報（盤面停止、接觸器未吸合）時總機顯示故障。'],
+          '火警訊號解除時 IO 打開 6–7，風機停止。積熱電驛跳脫時風機停止，FLT1–FLT2 閉合，IM 回報故障。有命令但 IO 收不到運轉回報（盤面停止、接觸器未吸合）時總機顯示故障。'],
         en: ['Standby: IO 6–7 open, both fans stopped. Each panel reads 6.8 kΩ on IO 1/2 and IM 3/4.',
           'Fire: the 4100ES closes 6–7 on IO1 and IO2 together. A panel in Auto starts its fan, the contactor closes RUN1–RUN2 and the IO reports the run.',
-          'The command latches until the FACP reset. An overload trip stops the fan, closes FLT1–FLT2 and the IM reports a fault. A command without run feedback (panel Off, contactor not pulled in) shows as a trouble.'] },
+          'When the fire input clears, the IO opens 6–7 and the fans stop. An overload trip stops the fan, closes FLT1–FLT2 and the IM reports a fault. A command without run feedback (panel Off, contactor not pulled in) shows as a trouble.'] },
       notes: {
         zh: ['風機盤端子名稱依 7. FAN 圖面：啟動點、運轉監視、故障監視。圖面未標線種：IDNet 迴路以 L 線表示，往風機盤三組線路以 L1 示意。', '配線依通用規則（docs/QUY_TAC_HIEN_THI_DAY_3D.md，以第 12 課為準）。'],
         en: ['Panel terminal names follow the 7. FAN drawing: 啟動點, 運轉監視, 故障監視. The drawing gives no cable codes: the IDNet loop is drawn as Line L and the three panel circuits as Line L1.', 'Wiring follows the common rules (docs/QUY_TAC_HIEN_THI_DAY_3D.md, lesson 12 standard).'] }
