@@ -64,8 +64,7 @@
           { value: 'flow', label: tr('Công tắc áp lực', '壓力開關', 'Pressure switch') },
           { value: 'gate', label: tr('Giám sát van chặn', '制水閥監視', 'Gate valve supervision') }
         ] },
-        toggle('power24On', 'Nguồn EPS 24 VDC', 'EPS 24 VDC 電源', 'EPS 24 VDC output'),
-        { key: 'panelReset', type: 'action', label: tr('Reset tại tủ FACP', '總機復歸', 'Reset at FACP') }
+        toggle('power24On', 'Nguồn EPS 24 VDC', 'EPS 24 VDC 電源', 'EPS 24 VDC output')
       ],
       terminalPairs: wires,
       specs: [
@@ -77,7 +76,7 @@
         'Van báo động PROTECTOR Model H (H100-FF): 100 NB, mặt bích, lắp đứng, trim áp biến thiên có bình trễ RC-9.'
       ],
       sequence: [
-        'Có cháy: FACP nhận tín hiệu cháy, IO đổi 6–7 từ NO sang đóng, chuông CM-FB4 kêu. Reset tại FACP.',
+        'Có cháy: FACP nhận tín hiệu cháy, IO đổi 6–7 từ NO sang đóng, chuông CM-FB4 kêu. Tắt tín hiệu cháy tại FACP thì IO 6–7 hở lại, chuông dừng kêu.',
         'Lửa làm vỡ đầu phun: nước chảy qua van báo động, công tắc áp lực đổi NO → đóng, IO 1–2 báo có nước chảy (hệ thống đang chữa cháy).',
         'Chưa có cháy mà van chặn OS&Y bị đóng: DOSY-2 đóng COM–NO, IM 3–4 báo lỗi về FACP.',
         'Vỡ đầu phun khi van chặn đang đóng: áp lực giảm mà không có nước bù, công tắc áp lực tác động, IO 1–2 báo lỗi về FACP.'

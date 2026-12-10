@@ -26,8 +26,9 @@
     var flowOpen = bus && (!flowWired || (!psClosed && !!gap.eolFlow));
     var gateReported = bus && gateWired && gate;
     var gateOpen = bus && (!gateWired || (!gate && !!gap.eolGate));
-    var latched = !!(s.panelLatched || s.fireInput || waterflow);
-    var command = latched && bus;
+    // Câu 10 (CAU_HOI_BAI_9): tắt tín hiệu cháy tại FACP thì IO 6–7 hở lại, chuông dừng kêu (không chốt).
+    var latched = !!(s.fireInput || waterflow);
+    var command = !!s.fireInput && bus;
     var bellPath = supply && !gap.feed && !gap.bell && !gap.bellReturn;
     var bell = command && bellPath;
     var psOhms = !flowWired ? 'OPEN' : psClosed ? '≈ 0 Ω' : gap.eolFlow ? 'OPEN' : '6.8 kΩ';
@@ -50,7 +51,7 @@
       text = waterflow
         ? L('Có nước chảy qua van báo động · IO 1–2 báo hệ thống đang chữa cháy.', '流水檢知裝置有水流 · IO 1–2 回報系統放水滅火中。', 'Water is flowing through the alarm valve · IO 1–2 reports the system is discharging.')
         : L('Báo cháy tại FACP · IO 6–7 đóng, cấp nguồn cho chuông.', '總機火警 · IO 6–7 閉合供電警鈴。', 'Fire alarm at the FACP · IO 6–7 closed to power the bell.');
-      if (!bell) text += L(' Chuông không có nguồn!', ' 警鈴無電源！', ' The bell has no power!');
+      if (command && !bell) text += L(' Chuông không có nguồn!', ' 警鈴無電源！', ' The bell has no power!');
       if (pressureFault) text += L(' Áp lực giảm mà không có nước bù!', ' 壓力下降且無水補充！', ' Pressure is dropping with no water to make it up!');
       else if (gateReported) text += L(' Van chặn OS&Y đang đóng!', ' 制水閥關閉中！', ' The OS&Y gate valve is shut!');
     } else if (pressureFault) {

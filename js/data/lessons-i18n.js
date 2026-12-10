@@ -204,11 +204,11 @@
           'Alarm valve PROTECTOR Model H (H100-FF): 100 NB, flanged, vertical, variable-pressure trim with RC-9 retard chamber.']
       },
       sequence: {
-        zh: ['火警：總機收到火警，IO 6–7 由常開變閉合，警鈴 CM-FB4 鳴響，於總機復歸。',
+        zh: ['火警：總機收到火警，IO 6–7 由常開變閉合，警鈴 CM-FB4 鳴響。總機火警信號解除後 IO 6–7 復開，警鈴停止。',
           '火災使撒水頭破裂：水流經流水檢知裝置，壓力開關由 NO 變閉合，IO 1–2 回報流水（系統放水滅火中）。',
           '平時若制水閥 OS&Y 被關閉：DOSY-2 的 COM–NO 閉合，IM 3–4 回報總機異常。',
           '制水閥關閉時撒水頭破裂：壓力下降而無水補充，壓力開關動作，IO 1–2 回報總機異常。'],
-        en: ['Fire: the FACP receives a fire signal, IO 6–7 changes from open to closed and the CM-FB4 bell rings. Reset at the FACP.',
+        en: ['Fire: the FACP receives a fire signal, IO 6–7 changes from open to closed and the CM-FB4 bell rings. When the fire signal at the FACP is switched off, IO 6–7 opens again and the bell stops.',
           'Fire bursts a sprinkler head: water flows through the alarm valve, the pressure switch changes NO → closed and IO 1–2 reports waterflow (system discharging).',
           'With no fire, if the OS&Y gate valve is shut: DOSY-2 closes COM–NO and IM 3–4 reports a fault to the FACP.',
           'A head bursts while the gate valve is shut: pressure drops with no make-up water, the pressure switch operates and IO 1–2 reports a fault.']
