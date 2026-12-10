@@ -118,10 +118,10 @@
   };
 
   /* Addressable module with every screw position 1..8 per datasheet */
-  function buildModule(dev, type, sim, detailed) {
+  function buildModule(dev, type, sim) {
     var def = PIN_DEFS[type] || PIN_DEFS.IO;
     if (type === 'MM') return buildZoneModule(dev, def, sim);
-    if (type === 'IO' && detailed) return buildRelayIAM(dev, def, sim);
+    if (type === 'IO') return buildRelayIAM(dev, def, sim);
     var g = new THREE.Group();
     var screws = [];
     var small = def.count === 4;
@@ -143,6 +143,8 @@
     for (var p = 1; p <= def.count; p++) {
       var col = p <= perCol ? -1 : 1;
       var row = (p - 1) % perCol;
+      // The 6.1 mounting view shows IM 2/4 above 1/3.
+      if (type === 'IM' && (sim.dampers || sim.pumpRoom || sim.alarmValve)) row = perCol - 1 - row;
       var y = top - row * step;
       var fn = def.pins[p];
       var key = fn ? dev + ':' + p : null;
@@ -160,7 +162,7 @@
     return { group: g, screws: screws, height: H };
   }
 
-  /* Vertical terminal strip with labelled screws (source side / field side) */
+  /* Class B zone adapter, Simplex 4090-9101. */
   function buildZoneModule(dev, definition, sim) {
     var group = new THREE.Group();
     group.name = '4090-9101 MM';
@@ -248,8 +250,14 @@
       terminal.scale.setScalar(0.66);
       terminal.position.set(x, y, 0.341);
       group.add(terminal); screws.push({ key: key, mesh: terminal });
-      var pinTag = label(sim.tower && pin >= 5 ? String(pin) : pin + ' ' + definition.pins[pin], { h: 0.045, fontSize: 24 });
-      pinTag.position.set(x * 1.6, y, 0.355); group.add(pinTag);
+      var flatBoard = !!(sim.dampers || sim.pumpRoom || sim.fans || sim.alarmValve);
+      var pinTag = label(sim.tower && pin >= 5 ? String(pin) : pin + ' ' + definition.pins[pin], { h: flatBoard ? 0.061 : 0.045, fontSize: 24 });
+      pinTag.position.set(x * 1.6, y + (flatBoard ? 0.058 : 0), 0.355); group.add(pinTag);
+    }
+    if (sim.dampers || sim.pumpRoom || sim.fans || sim.alarmValve) {
+      var modelLabel = label((sim.pumpRoom ? dev.replace(/(\d)$/, ' #$1') : sim.fans ? dev : 'IO') + ' · 4090-9118', { h: 0.12 });
+      modelLabel.position.set(0, 0.61, 0.22);
+      group.add(modelLabel);
     }
     return { group: group, screws: screws, height: 1.04 };
   }
@@ -257,28 +265,27 @@
   function buildStrip(endpoints, side, titleText) {
     var g = new THREE.Group();
     var screws = [];
-    var n = Math.max(1, endpoints.length);
-    var step = 0.24;
-    var h = n * step + 0.16;
-    var rail = box(0.2, h, 0.08, 0x1f2937, 0x0f172a);
-    rail.position.y = h / 2;
-    g.add(rail);
-    endpoints.forEach(function (ep, i) {
-      var y = h - 0.16 - i * step;
-      var s = screw(ep.key, true);
-      s.position.set(0, y, 0.08);
-      g.add(s);
-      screws.push({ mesh: s, key: ep.key });
-      var txt = ep.raw.replace(/:/, ' ');
-      var lb = label(txt, { h: 0.07, fontSize: 30 });
-      lb.position.set(side * (0.16 + lb.scale.x / 2), y, 0.1);
-      g.add(lb);
-    });
-    if (titleText) {
-      var t = label(titleText, { h: 0.08, color: '#93c5fd', border: 'rgba(56,189,248,0.6)' });
-      t.position.set(0, h + 0.12, 0.05);
-      g.add(t);
+    var capacity = root.FAWired.PBL_DOMINO.poles;
+    var scale = 2.25;
+    for (var offset = 0; offset < endpoints.length; offset += capacity) {
+      var pins = endpoints.slice(offset, offset + capacity);
+      var strip = buildDomino(pins, false);
+      var bank = offset / capacity;
+      strip.group.scale.setScalar(scale);
+      strip.group.position.set(bank * 0.55, 0.85, 0);
+      g.add(strip.group);
+      pins.forEach(function (ep, row) {
+        var pin = strip.poles[row][side < 0 ? 1 : 0];
+        screws.push({ mesh: pin, key: ep.key });
+        var tag = label(ep.raw.replace(':', ' '), { h: 0.06, fontSize: 30 });
+        tag.position.set(strip.group.position.x + side * (0.16 + tag.scale.x / 2),
+          strip.group.position.y + pin.position.y * scale, 0.1);
+        g.add(tag);
+      });
     }
+    var title = label(titleText + ' · ' + root.FAWired.PBL_DOMINO.model, { h: 0.065 });
+    title.position.set(0, 1.68, 0.08);
+    g.add(title);
     return { group: g, screws: screws };
   }
 
@@ -392,6 +399,23 @@
     return { group: block, poles: poles, width: blockWidth, pitch: step, top: top, clampHeight: clampHeight, cover: clearGuard };
   }
 
+  function buildResistor(ohms, length, radius) {
+    var part = new THREE.Group();
+    part.name = 'EOL ' + ohms;
+    var body = cyl(radius, radius, length, 18, 0xc5a878);
+    body.rotation.z = Math.PI / 2;
+    part.add(body);
+    var bands = { 3300: [0xea641b, 0xea641b, 0xbc3025], 6800: [0x305ab0, 0x82878a, 0xbc3025],
+      10000: [0x815136, 0x252526, 0xea641b] };
+    (bands[ohms] || []).forEach(function (color, i) {
+      var band = cyl(radius * 1.03, radius * 1.03, length * 0.09, 18, color);
+      band.rotation.z = Math.PI / 2;
+      band.position.x = length * (i * 0.21 - 0.29);
+      part.add(band);
+    });
+    return part;
+  }
+
   function build4100ES(sim, open, endpoints) {
     var group = new THREE.Group();
     var screws = [], cableEntries = [];
@@ -473,7 +497,7 @@
       }
       var gland = cyl(0.037, 0.037, 0.025, 20, 0x18222d);
       gland.rotation.z = Math.PI / 2;
-      gland.position.set(0.59, 1.77 - index * (endpoints.length > 8 ? 0.11 : 0.15), -0.04);
+      gland.position.set(0.59, 1.77 - index * (sim.dampers || sim.alarmValve ? 0.094 : endpoints.length > 8 ? 0.11 : 0.15), sim.dampers || sim.alarmValve ? 0.125 : -0.04);
       group.add(gland);
       cableEntries.push({ key: ep.key, mesh: gland });
     });
@@ -503,7 +527,11 @@
     g.add(l);
     (endpoints || []).forEach(function (ep, i) {
       var pin = screw(ep.key, true);
-      pin.position.set(-0.16 + i * 0.23, 0.18, 0.23);
+      var x = (i - (endpoints.length - 1) / 2) * Math.min(0.23, 1 / endpoints.length);
+      pin.position.set(x, 0.18, 0.23);
+      var tag = label(ep.key.split(':')[1], { h: 0.058 });
+      tag.position.set(x, 0.26, 0.24);
+      g.add(tag);
       g.add(pin);
       screws.push({ key: ep.key, mesh: pin });
     });
@@ -649,6 +677,7 @@
     var anim = { spinners: [], blinkers: [], lerps: [], pulses: [] };
     var active = !!(sim.loadActive || sim.sysState === 'ALARM');
     var s = state;
+    if (lesson.sceneType === 'alarm_valve' && root.FAWired.AlarmValveScene) return root.FAWired.AlarmValveScene.buildField(lesson, state, sim, root.FAWired.StageModels.prims);
 
     function glowLamp(color, on, r) {
       var m = sphere(r || 0.1, on ? color : 0x475569, on);
@@ -673,7 +702,9 @@
       item.add(base);
       var head = new THREE.Group();
       head.name = 'detector-head-' + configured.id;
-      head.userData.clickAction = 'detector-base:' + configured.id;
+      var action = configured.clickAction || (configured.pins.length ? 'detector-base:' + configured.id : null);
+      item.userData.clickAction = action;
+      head.userData.clickAction = action;
       if (removed) {
         head.position.set(configured.id.endsWith('2') && !configured.scale ? -0.96 : 0.96, 0.10, 0.36);
         head.rotation.y = configured.id.endsWith('2') ? -0.32 : 0.32;
@@ -701,7 +732,7 @@
       });
       if (configured.addressed && !coAssembly) {
         var dip = mountedBox(base, [0.245, 0.084, 0.037], [0, r * 0.58, 0.083], 0x245842, false);
-        dip.userData.clickAction = 'detector-base:' + configured.id;
+        dip.userData.clickAction = action;
         for (var i = 0; i < 8; i++) {
           mountedBox(base, [0.014, 0.029, 0.013], [-0.093 + i * 0.0265, r * 0.58, 0.105], 0xf5f1d8, false);
         }
@@ -726,7 +757,7 @@
           grille.rotation.z = angle - Math.PI / 2;
         }
       }
-      var led = sphere(0.031, configured.alarm ? 0xff2929 : 0x84212a, configured.alarm);
+      var led = sphere(0.031, configured.ledColor || (configured.alarm ? 0xff2929 : 0x84212a), configured.alarm);
       led.position.set(0, 0.11, 0.286);
       head.add(led);
       if (coAssembly) {
@@ -764,9 +795,11 @@
       var baseName = coAssembly ? L('Đế COA · minh họa', 'COA 底座示意', 'COA base · illustrative')
         : configured.addressed ? sounder ? '4098-9794' : config.heat ? '4098-9792E' : '4098-9792'
         : L('Đế Chung Mei đi kèm', '中美通用底座', 'Chung Mei supplied base');
-      var title = label(showPins ? baseName : configured.title, { h: 0.064 });
-      title.position.set(0, baseRadius + 0.10, 0.17);
-      item.add(title);
+      if (showPins || configured.title) {
+        var title = label(showPins ? baseName : configured.title, { h: 0.064 });
+        title.position.set(0, baseRadius + 0.10, 0.17);
+        item.add(title);
+      }
       if (removed) {
         details['base-' + configured.id] = { part: base, anchor: head, name: baseName };
       }
@@ -998,15 +1031,8 @@
         terminalLabel.position.set(0, 0.15, 0.03);
         eol.add(terminalLabel);
         if (s.eolFault !== 'open') {
-          var resistor = cyl(0.048, 0.048, 0.22, 16, 0xc5a878);
-          resistor.rotation.z = Math.PI / 2;
+          var resistor = buildResistor(3300, 0.22, 0.048);
           eol.add(resistor);
-          [0xea641b, 0xd64c12, 0xa24420].forEach(function (color, i) {
-            var band = cyl(0.05, 0.05, 0.02, 16, color);
-            band.rotation.z = Math.PI / 2;
-            band.position.x = -0.065 + i * 0.055;
-            eol.add(band);
-          });
           [-0.125, 0.125].forEach(function (x) {
             mountedBox(eol, [0.016, 0.12, 0.016], [x, -0.06, 0], 0xb8bec3, false);
           });
@@ -1022,9 +1048,10 @@
           var lineM = box(0.05, 1.2, 0.05, col, false, { emissive: col, ei: 0.5 });
           lineM.position.set(x, 0.75, 0); g.add(lineM);
           for (var k = 0; k < 3; k++) {
-            var d = cyl(0.14, 0.16, 0.1, 18, 0xf8fafc); d.position.set(x, 0.4 + k * 0.4, 0.08); g.add(d);
-            var l = sphere(0.03, (isB && shortB && s.isolatorEnabled) ? 0x475569 : (isB && shortB ? 0xef4444 : 0x22c55e), true);
-            l.position.set(x + 0.12, 0.4 + k * 0.4, 0.15); g.add(l);
+            var isolated = isB && shortB && s.isolatorEnabled;
+            detector({ heat: false }, { id: 'BR' + i + '-' + k, x: x, y: 0.4 + k * 0.4,
+              scale: 0.34, addressed: true, fitted: true, pins: [], ledColor: isolated ? 0x475569 : col,
+              alarm: !isolated });
           }
           var lb = label(isB ? L('Nhánh B (Port B)', 'B 分支 (Port B)', 'Branch B (Port B)') : L('Nhánh A (Port A)', 'A 分支 (Port A)', 'Branch A (Port A)'), { h: 0.08 }); lb.position.set(x, 1.55, 0); g.add(lb);
         });
@@ -1143,9 +1170,453 @@
         break;
       }
 
-      case 'smoke_damper':
+      case 'pump_room': {
+        // Lesson 10 · 4. SO DO DAU DAY PHONG BOM.dwg. Terminal heights line up with the module pins placed in
+        // stage3d-core.js (IO#1 y 2.72, IO#2 y 1.82, IM#1 y 0.98, IM#2 y 0.26, scale 0.74) so most runs stay straight.
+        var pr = sim.pumpRoom, open = !!s.coversOpen;
+        var dRows = ['LA+', 'LA-', 'LB+', 'LB-'];
+        var dBlock = buildDomino(dRows.map(function (pin) { return { key: 'DOM:' + pin, label: pin }; }), false);
+        dBlock.group.position.set(-2.47, 1.36, -0.05);
+        dBlock.group.scale.setScalar(1.7); dBlock.group.userData.inspect = 'domino'; g.add(dBlock.group);
+        root.FAWired.DamperWiring.align(dBlock.group, dBlock.poles[0][0], 0);
+        dRows.forEach(function (pin, i) {
+          screws.push({ key: 'DOM:' + pin, mesh: dBlock.poles[i][0] });
+          terminalSides['DOM:' + pin] = dBlock.poles[i][1];
+        });
+        details.domino = { part: dBlock.group, anchor: dBlock.cover, name: 'GD40-25A-12P' };
+        var domTag = label('接線端子 / DOMINO', { h: 0.075 }); domTag.position.set(-2.47, 2.02, 0.12); g.add(domTag);
+
+        function tag(parent, text, x, y, z, h, color) {
+          var t = label(text, { h: h || 0.06, color: color }); t.position.set(x, y, z); parent.add(t); return t;
+        }
+        var groups = [
+          ['RUN', '運轉監視', L('Bơm chạy', 'OPERATION MONITORING', 'Operation monitoring'), 3.02, 2.90, true],
+          ['START', '泵浦啟動', L('Lệnh chạy', 'PUMP START', 'Pump start'), 2.785, 2.657, false],
+          ['LOW', '缺水監視', L('Cạn nước', 'LOW WATER', 'Low water'), 2.33, 2.19, true],
+          ['STOP', '泵浦停止', L('Lệnh dừng', 'PUMP STOP', 'Pump stop'), 1.885, 1.757, false],
+          ['OVL', '過載監視', L('Quá tải', 'OVERLOAD', 'Overload'), 1.098, 0.862, true],
+          ['PWR', '電源故障', L('Mất nguồn', 'POWER FAILURE', 'Power failure'), 0.378, 0.142, true]
+        ];
+        var panel = new THREE.Group(); panel.position.set(1.36, 0, 0); g.add(panel);
+        var PW = 1.62, PH = 3.24, PY = 1.53, left = -PW / 2;
+        mountedBox(panel, [PW, PH, 0.03], [0, PY, -0.09], 0xd8dcdc, 0x8b9497);
+        [-1, 1].forEach(function (side) {
+          mountedBox(panel, [0.04, PH, 0.26], [side * (PW / 2 - 0.02), PY, 0.03], 0xc8261f, 0x7a1612);
+          mountedBox(panel, [PW, 0.04, 0.26], [0, PY + side * (PH / 2 - 0.02), 0.03], 0xc8261f, 0x7a1612);
+        });
+        // DIN rail with the field terminal blocks on the left, as in a pump-panel interface section.
+        mountedBox(panel, [0.07, 3.06, 0.02], [left + 0.25, PY, -0.06], 0xaeb4b8, 0x6b7378, { metal: 0.6 });
+        var strip = new THREE.Group(); panel.add(strip);
+        groups.forEach(function (grp) {
+          [grp[3], grp[4]].forEach(function (y, k) {
+            var key = 'PUMP:' + grp[0] + (k + 1);
+            mountedBox(strip, [0.16, 0.10, 0.09], [left + 0.25, y, 0.0], grp[5] ? 0x9aa4aa : 0xd8c14a, 0x4b5563);
+            var pin = screw(key, true); pin.scale.setScalar(0.48); pin.position.set(left + 0.25, y, 0.07); strip.add(pin);
+            screws.push({ key: key, mesh: pin });
+            if (!open) {
+              var gland = cyl(0.021, 0.021, 0.06, 12, 0x46535c);
+              gland.rotation.z = Math.PI / 2; gland.position.set(left - 0.01, y, 0.05);
+              panel.add(gland); cableEntries.push({ key: key, mesh: gland });
+            } else tag(strip, grp[0] + (k + 1), left + 0.45, y, 0.12, 0.05);
+          });
+          if (open) {
+            tag(panel, grp[1] + ' · ' + grp[2], left + 1.02, (grp[3] + grp[4]) / 2, 0.12, 0.062);
+            if (grp[5]) {
+              var id = 'EOL' + grp[0], fault = s.lineFault === 'eol:' + grp[0].toLowerCase();
+              var ex = left + 0.62, ey = (grp[3] + grp[4]) / 2;
+              if (!fault) {
+                var body = buildResistor(6800, Math.abs(grp[3] - grp[4]) * 0.55, 0.022);
+                body.rotation.z = -Math.PI / 2; body.position.set(ex, ey, 0.10); strip.add(body);
+              }
+              [grp[3], grp[4]].forEach(function (y, k) {
+                var lugKey = id + ':' + (k ? 'B' : 'A');
+                var lug = screw(lugKey, true); lug.scale.setScalar(0.40); lug.position.set(ex, y, 0.07); strip.add(lug);
+                screws.push({ key: lugKey, mesh: lug });
+              });
+              tag(strip, fault ? 'EOL —' : '6.8 kΩ', ex + 0.02, grp[3] + 0.075, 0.13, 0.04, fault ? '#fca5a5' : '#e9d5ff');
+            }
+          }
+        });
+        root.FAWired.DamperWiring.align(panel, screws.find(function (p) { return p.key === 'PUMP:RUN1'; }).mesh, 0);
+        if (open) {
+          // Contactor, thermal overload relay and power-monitor relay behind the interface strip.
+          var gear = [[0.34, 0.42, 2.55, 0x2b3035, L('Khởi động từ', '電磁接觸器', 'Contactor')],
+            [0.34, 0.22, 2.12, 0x3b4148, L('Rơ-le nhiệt', '積熱電驛', 'Thermal relay')],
+            [0.22, 0.30, 1.55, 0x24292e, L('Rơ-le nguồn', '電源監視電驛', 'Phase relay')]];
+          gear.forEach(function (it) {
+            mountedBox(panel, [it[0], it[1], 0.16], [0.48, it[2], -0.01], it[3], 0x111417);
+            tag(panel, it[4], 0.48, it[2] + it[1] / 2 + 0.06, 0.10, 0.045);
+          });
+          var running = pr && pr.running;
+          mountedBox(panel, [0.05, 0.05, 0.01], [0.48, 2.55, 0.075], running ? 0x22c55e : 0x475569, false);
+          details.pumpPanel = { part: strip, anchor: strip, name: L('Tủ điều khiển bơm', '泵浦控制盤', 'Pump control panel'), minHeight: 3.2 };
+          panel.userData.inspect = 'pumpPanel';
+        }
+        // Front door (catalogue page 2): meters, lamps, selector and buzzer switch. Hinged on the right edge.
+        function doorTag() { if (!open) tag.apply(null, arguments); }
+        var hinge = new THREE.Group(); hinge.position.set(PW / 2, 0, 0.17); hinge.rotation.y = open ? 1.45 : 0; panel.add(hinge);
+        var door = mountedBox(hinge, [PW, PH, 0.035], [-PW / 2, PY, 0], 0xd02a22, 0x7a1612);
+        door.userData.clickAction = 'toggle:coversOpen';
+        mountedBox(hinge, [1.0, 0.20, 0.01], [-PW / 2, PY + 1.36, 0.022], 0xf8fafc, 0x7a1612);
+        doorTag(hinge, '消防泵浦控制盤 · EVERGUSH', -PW / 2, PY + 1.36, 0.04, 0.10, '#0f172a');
+        [-0.32, 0.32].forEach(function (dx, i) {
+          var meter = mountedBox(hinge, [0.34, 0.30, 0.03], [-PW / 2 + dx, PY + 0.96, 0.03], 0xf1f5f9, 0x334155);
+          meter.userData.clickAction = 'toggle:coversOpen';
+          doorTag(hinge, i ? 'A' : 'V', -PW / 2 + dx, PY + 0.96, 0.06, 0.12, '#0f172a');
+        });
+        var pumpRunning = !!(pr && pr.running), powered = !(pr && !pr.panelPower);
+        var lamps = [['Run', 0xef4444, pumpRunning], ['Stop', 0x22c55e, powered && !pumpRunning], ['Overload', 0xf97316, !!s.overload], [L('Cạn nước', '缺水', 'Low water'), 0xf97316, !!s.lowWater]];
+        lamps.forEach(function (lp, i) {
+          var x = -PW / 2 - 0.48 + i * 0.32, y = PY + 0.40;
+          var lamp = glowLamp(lp[1], lp[2], 0.07); lamp.position.set(x, y, 0.06); hinge.add(lamp);
+          doorTag(hinge, lp[0], x, y - 0.15, 0.05, 0.075);
+        });
+        var knob = cyl(0.09, 0.09, 0.05, 18, 0x1f2937, { noEdge: true }); knob.rotation.x = Math.PI / 2;
+        knob.position.set(-PW / 2 - 0.30, PY - 0.20, 0.05); hinge.add(knob);
+        var mode = s.panelMode || 'auto';
+        var bar = mountedBox(hinge, [0.025, 0.15, 0.02], [0, 0, 0], 0xf8fafc, false);
+        bar.position.set(-PW / 2 - 0.30, PY - 0.20, 0.08); bar.rotation.z = mode === 'manual' ? 0.7 : mode === 'auto' ? -0.7 : 0;
+        doorTag(hinge, 'Manual · Stop · Auto', -PW / 2 - 0.30, PY - 0.42, 0.05, 0.072);
+        doorTag(hinge, mode.toUpperCase(), -PW / 2 - 0.30, PY - 0.55, 0.05, 0.08, mode === 'auto' ? '#86efac' : '#fca5a5');
+        var bz = cyl(0.07, 0.07, 0.04, 16, 0x1f2937, { noEdge: true }); bz.rotation.x = Math.PI / 2;
+        bz.position.set(-PW / 2 + 0.30, PY - 0.20, 0.05); hinge.add(bz);
+        doorTag(hinge, 'OFF · Alarm · On', -PW / 2 + 0.30, PY - 0.42, 0.05, 0.072);
+        if (!open) tag(panel, L('Nhấn cửa tủ để mở', '點擊盤門開啟', 'Click the door to open'), 0, PY - 1.30, 0.26, 0.08);
+        tag(panel, L('Tủ điều khiển bơm', '泵浦控制盤', 'Pump control panel'), 0, PY + PH / 2 + 0.12, 0.2, 0.09);
+
+        // EVERGUSH FF-series pump set (catalogue page 1–2): main pump + motor, jockey pump and pressure tank.
+        var set = new THREE.Group(); set.position.set(3.38, -0.18, 0.40); set.scale.setScalar(0.62); g.add(set);
+        mountedBox(set, [1.55, 0.10, 0.80], [0, 0.05, 0], 0xb91c1c, 0x5f0f0f);
+        var motorBody = cyl(0.23, 0.23, 0.62, 24, 0xc81e1e, { metal: 0.35 }); motorBody.rotation.z = Math.PI / 2; motorBody.position.set(-0.32, 0.36, 0.08); set.add(motorBody);
+        [-0.58, -0.06].forEach(function (x) { var cap = cyl(0.245, 0.245, 0.05, 24, 0x7f1d1d); cap.rotation.z = Math.PI / 2; cap.position.set(x, 0.36, 0.08); set.add(cap); });
+        mountedBox(set, [0.18, 0.12, 0.14], [-0.32, 0.64, 0.08], 0x7f1d1d, 0x3f0a0a);
+        var shaftGroup = new THREE.Group(); shaftGroup.position.set(0.06, 0.36, 0.08); set.add(shaftGroup);
+        mountedBox(shaftGroup, [0.12, 0.22, 0.22], [0, 0, 0], 0xfbbf24, 0x92400e);
+        mountedBox(shaftGroup, [0.13, 0.05, 0.23], [0, 0, 0], 0x1f2937, false);
+        if (pumpRunning) anim.spinners.push({ obj: shaftGroup, axis: 'x', speed: 0.5 });
+        var volute = cyl(0.24, 0.24, 0.20, 22, 0xb91c1c, { metal: 0.4 }); volute.rotation.z = Math.PI / 2; volute.position.set(0.30, 0.36, 0.08); set.add(volute);
+        var suction = cyl(0.08, 0.08, 0.30, 16, 0xb91c1c); suction.rotation.z = Math.PI / 2; suction.position.set(0.53, 0.36, 0.08); set.add(suction);
+        var riserPipe = cyl(0.07, 0.07, 1.05, 16, 0xb91c1c); riserPipe.position.set(0.30, 1.02, 0.08); set.add(riserPipe);
+        var gateWheel = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.016, 8, 18), std(0xdc2626, { metal: 0.5 })); gateWheel.position.set(0.30, 1.22, 0.20); set.add(gateWheel);
+        var tank = cyl(0.17, 0.17, 1.35, 22, 0xd12a22, { metal: 0.3 }); tank.position.set(-0.45, 0.78, -0.25); set.add(tank);
+        var tankTop = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), std(0xd12a22, { metal: 0.3 })); tankTop.position.set(-0.45, 1.455, -0.25); set.add(tankTop);
+        var jockey = cyl(0.07, 0.07, 0.62, 16, 0xcbd5e1, { metal: 0.6 }); jockey.position.set(0.62, 0.42, -0.22); set.add(jockey);
+        var jockeyMotor = cyl(0.09, 0.09, 0.22, 16, 0x1f2937); jockeyMotor.position.set(0.62, 0.84, -0.22); set.add(jockeyMotor);
+        tag(set, 'EVERGUSH FF-series', 0, 1.82, 0.1, 0.17);
+        tag(set, pumpRunning ? L('Bơm chính: ĐANG CHẠY', '主泵：運轉中', 'Main pump: RUNNING') : L('Bơm chính: dừng', '主泵：停止', 'Main pump: stopped'), 0, 1.62, 0.1, 0.13, pumpRunning ? '#fca5a5' : '#cbd5e1');
+        tag(set, L('Bơm bù áp', '穩壓泵', 'Jockey pump'), 0.75, 1.10, -0.1, 0.11);
+        tag(set, L('Bình áp', '壓力罐', 'Pressure tank'), -0.62, 1.40, -0.1, 0.11);
+        if (s.lowWater) tag(set, L('Bể nước cạn', '水池缺水', 'Tank low water'), 0.9, 0.25, 0.3, 0.12, '#fdba74');
+        break;
+      }
+
+      case 'fan_panel': {
+        // Lesson 13 · 7. FAN.dwg: GD40 domino, two fan control panels 排煙風機控制盤 and two SAD-T8 axial fans.
+        var fd = sim.fans, open = !!s.coversOpen;
+        var frows = ['LA+', 'LA-', 'LB+', 'LB-'];
+        var fblock = buildDomino(frows.map(function (pin) { return { key: 'DOM:' + pin, label: pin }; }), false);
+        fblock.group.position.set(-2.47, 1.36, -0.05);
+        fblock.group.scale.setScalar(1.7); fblock.group.userData.inspect = 'domino'; g.add(fblock.group);
+        root.FAWired.DamperWiring.align(fblock.group, fblock.poles[0][0], 0);
+        frows.forEach(function (pin, i) {
+          screws.push({ key: 'DOM:' + pin, mesh: fblock.poles[i][0] });
+          terminalSides['DOM:' + pin] = fblock.poles[i][1];
+        });
+        details.domino = { part: fblock.group, anchor: fblock.cover, name: 'GD40-25A-12P' };
+
+        function fcap(parent, text, x, y, z, h, opts) {
+          var tag = label(text, Object.assign({ h: h || 0.06 }, opts || {}));
+          tag.position.set(x, y, z); parent.add(tag); return tag;
+        }
+        function tube(parent, pts, radius, color) {
+          for (var i = 1; i < pts.length; i++) {
+            var a = new THREE.Vector3().fromArray(pts[i - 1]), b = new THREE.Vector3().fromArray(pts[i]);
+            var len = a.distanceTo(b);
+            var seg = cyl(radius, radius, len, 10, color, { noEdge: true, rough: 0.7 });
+            seg.position.copy(a).add(b).multiplyScalar(0.5);
+            seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+            parent.add(seg);
+            var joint = sphere(radius, color); joint.position.copy(b); parent.add(joint);
+          }
+        }
+        var names = [
+          { vi: 'Quạt hút khói 排煙機', zh: '排煙機', en: 'Smoke exhaust fan 排煙機' },
+          { vi: 'Quạt cấp khí bù 補風機', zh: '補風機', en: 'Make-up air fan 補風機' }
+        ];
+        fd.units.forEach(function (u, i) {
+          var k = i + 1, X = i * 3.20, fan = 'FAN' + k;
+          var title = L(names[i].vi, names[i].zh, names[i].en);
+          // ---- Fan control panel 排煙風機控制盤 (illustrative steel cabinet, terminal names from the drawing)
+          var panel = new THREE.Group(); panel.position.set(-0.15 + X, 1.03, 0); g.add(panel);
+          var PW = 0.86, PH = 1.34;
+          mountedBox(panel, [PW, PH, 0.02], [0, 0, -0.095], 0xd5d9d6, 0x7b8388);
+          [-1, 1].forEach(function (side) {
+            mountedBox(panel, [0.03, PH, 0.25], [side * (PW / 2 - 0.015), 0, 0.02], 0xc9ced0, 0x6f777c);
+            mountedBox(panel, [PW, 0.03, 0.25], [0, side * (PH / 2 - 0.015), 0.02], 0xc9ced0, 0x6f777c);
+          });
+          mountedBox(panel, [PW - 0.08, PH - 0.08, 0.01], [0, 0, -0.08], 0xeef0ec, false);
+          // DIN gear seen when the door is open: MCB, contactor, overload relay, control relay.
+          mountedBox(panel, [0.035, PH - 0.16, 0.012], [0.21, 0, -0.07], 0x9aa3a8, false);
+          mountedBox(panel, [0.20, 0.15, 0.11], [0.21, 0.47, -0.02], 0x2f3438, 0x15191c);
+          var coil = mountedBox(panel, [0.20, 0.22, 0.13], [0.21, 0.22, -0.01], u.running ? 0x3f4a40 : 0x34383c, 0x15191c);
+          mountedBox(panel, [0.12, 0.05, 0.004], [0.21, 0.27, 0.058], u.running ? 0x34d399 : 0x6b7280, false);
+          mountedBox(panel, [0.20, 0.14, 0.11], [0.21, -0.01, -0.02], u.tripped ? 0x7a2f22 : 0x3a3f43, 0x15191c);
+          mountedBox(panel, [0.04, 0.04, 0.01], [0.27, 0.01, 0.04], u.tripped ? 0xf59e0b : 0x6b5d2a, false);
+          mountedBox(panel, [0.12, 0.20, 0.10], [0.21, -0.27, -0.025], 0xf1f2ef, 0x8a9096);
+          if (open) {
+            fcap(panel, 'MCB 3P', 0.21, 0.58, 0.06, 0.04);
+            fcap(panel, L('Contactor', '接觸器', 'Contactor'), 0.21, 0.36, 0.08, 0.04);
+            fcap(panel, L('Rơ-le nhiệt', '積熱電驛', 'Overload'), 0.21, 0.09, 0.08, 0.04);
+            fcap(panel, L('Rơ-le', '繼電器', 'Relay'), 0.21, -0.40, 0.08, 0.04);
+          }
+          // Terminal strip: 啟動點 START1/2, 運轉監視 RUN1/2, 故障監視 FLT1/2 and the two internal 6.8 kΩ EOLs.
+          mountedBox(panel, [0.10, 0.98, 0.05], [-0.27, 0.05, 0.06], 0xf0c419, 0x7a6410);
+          var rows = [['START1', 0.50], ['START2', 0.40], ['RUN1', 0.15], ['RUN2', 0.05], ['FLT1', -0.25], ['FLT2', -0.35]];
+          function flug(key, x, y, text) {
+            var pin = screw(key, true); pin.scale.setScalar(0.48); pin.position.set(x, y, 0.106); panel.add(pin);
+            screws.push({ key: key, mesh: pin });
+            if (!open && !/^EOL/.test(key)) {
+              var gland = cyl(0.019, 0.019, 0.055, 12, 0x46535c);
+              gland.rotation.z = Math.PI / 2; gland.position.set(-PW / 2 - 0.01, y, 0.106);
+              panel.add(gland); cableEntries.push({ key: key, mesh: gland });
+            }
+            if (open && text) fcap(panel, text, x - 0.115, y, 0.15, 0.042);
+            return pin;
+          }
+          rows.forEach(function (r) { flug(fan + ':' + r[0], -0.27, r[1], r[0]); });
+          [['EOLR' + k, 0.15, 0.05], ['EOLF' + k, -0.25, -0.35]].forEach(function (e) {
+            var body = buildResistor(6800, 0.06, 0.017);
+            body.rotation.z = -Math.PI / 2; body.position.set(-0.06, (e[1] + e[2]) / 2, 0.115); panel.add(body);
+            flug(e[0] + ':A', -0.06, e[1], ''); flug(e[0] + ':B', -0.06, e[2], '');
+            if (open) fcap(panel, '6.8 kΩ', 0.04, (e[1] + e[2]) / 2, 0.15, 0.038, { color: '#e9d5ff', border: 'rgba(168,85,247,0.8)' });
+          });
+          if (open) {
+            fcap(panel, '啟動點', -0.27, 0.60, 0.15, 0.042);
+            fcap(panel, '運轉監視', -0.27, 0.25, 0.15, 0.042);
+            fcap(panel, '故障監視', -0.27, -0.15, 0.15, 0.042);
+          }
+          root.FAWired.DamperWiring.align(panel, screws.find(function (p) { return p.key === fan + ':START1'; }).mesh, 0);
+          // Hinged door with nameplate, RUN / TRIP lamps and the Hand-Off-Auto selector.
+          var door = new THREE.Group(), angle = open ? 1.40 : 0;
+          door.rotation.y = angle;
+          door.position.set(PW / 2 * (1 - Math.cos(angle)), 0, 0.16 + PW / 2 * Math.sin(angle));
+          panel.add(door);
+          var leaf = mountedBox(door, [PW, PH, 0.03], [0, 0, 0], 0xd9dcd8, 0x7b8388);
+          leaf.userData.clickAction = 'toggle:coversOpen';
+          mountedBox(door, [0.56, 0.12, 0.006], [0, 0.50, 0.018], 0xffffff, 0x2f6b3a);
+          fcap(door, '排煙風機控制盤', 0, 0.50, 0.03, 0.05, { color: '#14532d', bg: '#ffffff', border: 'rgba(20,83,45,0.6)' });
+          var lamps = [[L('Nguồn', '電源', 'Power'), 0xf8fafc, true, -0.20], [L('Chạy', '運轉', 'Run'), 0x22c55e, u.running, 0], [L('Sự cố', '故障', 'Trip'), 0xf59e0b, u.tripped, 0.20]];
+          lamps.forEach(function (lp) {
+            var lamp = glowLamp(lp[1], !!lp[2], 0.045); lamp.position.set(lp[3], 0.25, 0.04); door.add(lamp);
+            fcap(door, lp[0], lp[3], 0.17, 0.03, 0.036);
+          });
+          var dial = cyl(0.075, 0.075, 0.025, 24, 0x1f2937); dial.rotation.x = Math.PI / 2; dial.position.set(0, -0.12, 0.03); door.add(dial);
+          var handle = mountedBox(door, [0.03, 0.12, 0.03], [0, -0.12, 0.05], 0xe5e7eb, 0x374151);
+          handle.rotation.z = { hand: 0.75, off: 0, auto: -0.75 }[u.mode] || 0;
+          fcap(door, L('Tay', '手', 'H'), -0.12, -0.02, 0.03, 0.034);
+          fcap(door, L('Tắt', '停', 'O'), 0, 0.0, 0.03, 0.034);
+          fcap(door, L('TĐ', '自', 'A'), 0.12, -0.02, 0.03, 0.034);
+          mountedBox(door, [0.03, 0.16, 0.03], [PW / 2 - 0.06, -0.20, 0.03], 0x4b5563, 0x111827);
+          fcap(panel, L('Tủ điều khiển quạt · ', '風機控制盤 · ', 'Fan control panel · ') + fan, 0, PH / 2 + 0.10, 0.20, 0.075);
+          if (open) {
+            panel.userData.inspect = 'fan-panel-' + k;
+            details['fan-panel-' + k] = { part: panel, anchor: panel, name: title, minHeight: 1.70 };
+          }
+
+          // ---- System Fan SAD-T8 axial fan, round case, direct drive (catalogue FAN.pdf p.21–23)
+          var unit = new THREE.Group(); unit.position.set(-0.15 + X, 2.62, -0.10); g.add(unit);
+          var R = 0.48, depth = 0.40;
+          var shell = new THREE.Mesh(new THREE.CylinderGeometry(R, R, depth, 48, 1, true), std(0xe7ebee, { metal: 0.35, rough: 0.4 }));
+          shell.material.side = THREE.DoubleSide; shell.rotation.x = Math.PI / 2; unit.add(shell);
+          [-1, 1].forEach(function (side) {
+            var flange = new THREE.Mesh(new THREE.TorusGeometry(R + 0.02, 0.022, 10, 48), std(0xcfd5d9, { metal: 0.5, rough: 0.35 }));
+            flange.position.z = side * depth / 2; unit.add(flange);
+          });
+          var backPlate = new THREE.Mesh(new THREE.CircleGeometry(R - 0.01, 40), std(0x2b3136, { rough: 0.8 }));
+          backPlate.position.z = -depth / 2 + 0.01; unit.add(backPlate);
+          var motor = cyl(0.15, 0.15, 0.26, 24, 0x8f1d1d, { metal: 0.3 }); motor.rotation.x = Math.PI / 2; motor.position.z = -0.08; unit.add(motor);
+          [0, 1, 2, 3].forEach(function (j) {
+            var strut = mountedBox(unit, [0.03, R, 0.02], [0, 0, -0.10], 0x9aa3a8, false);
+            strut.rotation.z = j * Math.PI / 2 + Math.PI / 4; strut.position.set(Math.cos(j * Math.PI / 2 + Math.PI / 4 + Math.PI / 2) * R / 2, Math.sin(j * Math.PI / 2 + Math.PI / 4 + Math.PI / 2) * R / 2, -0.10);
+          });
+          var rotor = new THREE.Group(); rotor.position.z = 0.09; unit.add(rotor);
+          var hub = cyl(0.10, 0.10, 0.08, 24, 0xbfc5c9, { metal: 0.7, rough: 0.25 }); hub.rotation.x = Math.PI / 2; rotor.add(hub);
+          for (var b = 0; b < 9; b++) {
+            var arm = new THREE.Group(); arm.rotation.z = b * 2 * Math.PI / 9; rotor.add(arm);
+            var blade = mountedBox(arm, [0.10, R - 0.13, 0.012], [0, 0.10 + (R - 0.13) / 2, 0], 0xb9c0c5, 0x7d868c, { metal: 0.6, rough: 0.3 });
+            blade.rotation.y = 0.55;
+          }
+          if (u.running) anim.spinners.push({ obj: rotor, axis: 'z', speed: 0.32 });
+          // Terminal box on the case and the illustrative 3-phase 380 V feeder from the panel (not graded).
+          var tbox = mountedBox(unit, [0.16, 0.12, 0.12], [R + 0.07, 0, 0], 0x7d868c, 0x3b4248);
+          fcap(unit, 'SAD-T8 · 3φ 380 V · 3–4 kW', 0, -R - 0.09, depth / 2 + 0.05, 0.055);
+          fcap(unit, L('Động cơ chịu nhiệt 250–300 °C / 2 h', '耐熱馬達 250–300 °C / 2 h', 'Fire-rated motor 250–300 °C / 2 h'), 0, -R - 0.17, depth / 2 + 0.05, 0.05);
+          fcap(unit, title, 0, R + 0.11, depth / 2 + 0.05, 0.075);
+          var px = -0.15 + X;
+          tube(g, [[px + 0.28, 1.03 + PH / 2 + 0.04, -0.02], [px + 0.28, 1.95, -0.02], [px + 0.66, 1.95, -0.02], [px + 0.66, 2.62, -0.02], [px + R + 0.15, 2.62, -0.10]], 0.022, 0x1f2328);
+          fcap(g, '3φ 380 V', px + 0.66, 2.28, 0.06, 0.05, { color: '#cbd5e1' });
+          if (open) {
+            unit.userData.inspect = 'fan-' + k;
+            details['fan-' + k] = { part: unit, anchor: unit, name: 'SAD-T8 · ' + title, minHeight: 1.30 };
+          }
+        });
+        break;
+      }
       case 'dual_dampers': {
-        var n = lesson.sceneType === 'dual_dampers' ? 2 : 1;
+        var d = sim.dampers, exposed = s.coversOpen;
+        var rows = ['LA+', 'LA-', 'LB+', 'LB-', 'S+', 'S-'];
+        var block = buildDomino(rows.map(function (pin) { return { key: 'DOM:' + pin, label: pin }; }), false);
+        block.group.position.set(-2.47, 1.36, -0.05);
+        block.group.scale.setScalar(1.7); block.group.userData.inspect = 'domino'; g.add(block.group);
+        root.FAWired.DamperWiring.align(block.group, block.poles[0][0], 0);
+        rows.forEach(function (pin, i) {
+          screws.push({ key: 'DOM:' + pin, mesh: block.poles[i][0] });
+          terminalSides['DOM:' + pin] = block.poles[i][1];
+        });
+        details.domino = { part: block.group, anchor: block.cover, name: 'GD40-25A-12P' };
+
+        function caption(parent, text, x, y, z, height) {
+          var tag = label(text, { h: height || 0.065 });
+          tag.position.set(x, y, z); parent.add(tag);
+        }
+        function lug(parent, key, x, y, z, text, labelDy) {
+          var pin = screw(key, !!key); pin.scale.setScalar(0.48); pin.position.set(x,y,z); parent.add(pin);
+          if (key) {
+            screws.push({ key: key, mesh: pin });
+            if (!exposed && !key.startsWith('EOL')) {
+              var gland = cyl(0.019,0.019,0.055,12,0x46535c);
+              var edgeX = key.startsWith('PUSH') ? (key === 'PUSH:PARK' ? 0.38 : -0.38) : -0.225;
+              gland.rotation.z = Math.PI / 2;
+              gland.position.set(edgeX, y, z);
+              parent.add(gland); cableEntries.push({ key: key, mesh: gland });
+              if (/^(INLET|EXHAUST):/.test(key) && !(key.startsWith('EXHAUST:FB'))) {
+                var outlet = gland.clone();
+                outlet.position.x = 0.225;
+                parent.add(outlet);
+                terminalSides[key] = outlet;
+              }
+            }
+          }
+          if (exposed && text) caption(parent,text,x + 0.082,y + (labelDy || 0),z + 0.035,0.048);
+        }
+        function internalEol(parent, id, x, y, vertical) {
+          var body = buildResistor(6800,0.16,0.026);
+          body.position.set(x,y,0.115); parent.add(body);
+          if (vertical) body.rotation.z = -Math.PI / 2;
+          var dx = vertical ? 0 : 0.09, dy = vertical ? 0.09 : 0;
+          lug(parent, id + ':A', x - dx, y + dy, 0.106, '');
+          lug(parent, id + ':B', x + dx, y - dy, 0.106, '');
+          if (exposed) caption(parent, '6.8 kΩ', x, y + (vertical ? 0.166 : 0.069), 0.15, 0.047);
+        }
+        // Damper units follow the site photos (DS-25001-2 / HINH ANH THU TE DAMPER):
+        // a cream steel frame with parallel louvre blades and a full-width control box.
+        // The make-up air damper (進風) has its box on top; the exhaust damper (排煙) has it at the bottom.
+        // Lesson 11 (single: true) has one ceiling damper, white, with its control box along the bottom edge.
+        var single = !!lesson.single;
+        (single ? ['EXHAUST'] : ['INLET','EXHAUST']).forEach(function (id, k) {
+          var i = single ? 1 : k;
+          var unit = new THREE.Group(); unit.position.set(single ? 1.90 : 0.97 + i * 2.40, 2.63, 0);
+          unit.scale.setScalar(1.18); g.add(unit);
+          var cream = single ? 0xf5f5f1 : 0xeee8d8, creamEdge = single ? 0x9da3a6 : 0x9a9584, inner = single ? 0xe1e3e2 : 0xd9d3c3;
+          var W = 1.40, cx = -0.36, hC = 0.56, hv = single ? 0.86 : i ? 0.98 : 0.60, rim = 0.05, boxY = -0.70;
+          var louvreTop = boxY + (i ? hC / 2 + hv : -hC / 2), louvreBottom = louvreTop - hv;
+          var top = i ? louvreTop : boxY + hC / 2, bottom = i ? boxY - hC / 2 : louvreBottom;
+          // Wall panel around the recess.
+          mountedBox(unit, [W + 0.34, top - bottom + 0.34, 0.02], [cx, (top + bottom) / 2, -0.095], single ? 0xe8e8e3 : 0xc99b6b, single ? 0xa7aaa8 : 0x8a6a48);
+          // Outer frame.
+          [[W + 2 * rim, rim, cx, top + rim / 2], [W + 2 * rim, rim, cx, bottom - rim / 2]].forEach(function (b) {
+            mountedBox(unit, [b[0], b[1], 0.20], [b[2], b[3], 0.02], cream, creamEdge);
+          });
+          [-1, 1].forEach(function (side) {
+            mountedBox(unit, [rim, top - bottom, 0.20], [cx + side * (W + rim) / 2, (top + bottom) / 2, 0.02], cream, creamEdge);
+          });
+          // Louvre section: dark gaps behind parallel blades.
+          mountedBox(unit, [W, hv, 0.012], [cx, (louvreTop + louvreBottom) / 2, -0.075], 0x2a2e31, false);
+          var pitch = 0.098, n = Math.round(hv / pitch); pitch = hv / n;
+          var target = (i ? d.exhaustTarget : d.inletTarget) ? 1.05 : 0;
+          for (var j = 0; j < n; j++) {
+            var pivot = new THREE.Group(); pivot.position.set(cx, louvreTop - pitch * (j + 0.5), 0.0); unit.add(pivot);
+            var blade = mountedBox(pivot, [W - 0.04, pitch * 0.94, 0.026], [0, 0, 0], cream, creamEdge);
+            blade.rotation.x = 0.22;
+            [-1, 1].forEach(function (side) {
+              var rivet = cyl(0.008, 0.008, 0.01, 8, 0x5d6166, { noEdge: true });
+              rivet.rotation.x = Math.PI / 2; rivet.position.set(side * (W / 2 - 0.09), -pitch * 0.25, 0.02); pivot.add(rivet);
+            });
+            anim.lerps.push({ key: id + j, target: target,
+              apply: (function (p) { return function (v) { p.rotation.x = v; }; })(pivot) });
+          }
+          // Control box: back, walls and the parts seen in the opened box.
+          mountedBox(unit, [W, hC, 0.012], [cx, boxY, -0.06], inner, false);
+          mountedBox(unit, [W, 0.016, 0.18], [cx, boxY + (i ? hC / 2 : -hC / 2), 0.03], cream, creamEdge);
+          var actuator = mountedBox(unit, [0.24, 0.34, 0.15], [cx + W / 2 - 0.17, boxY - 0.02, 0.02], 0x1f2326, 0x0c0e10);
+          mountedBox(unit, [0.07, 0.09, 0.004], [cx + W / 2 - 0.22, boxY - 0.04, 0.097], 0xf2c230, false);
+          mountedBox(unit, [0.20, 0.20, 0.04], [cx + 0.14, boxY + 0.02, -0.03], 0xf4f4f1, 0x8a9096);
+          mountedBox(unit, [0.07, 0.13, 0.05], [cx - 0.12, boxY + 0.02, -0.025], 0x2e3438, 0x15191c);
+          mountedBox(unit, [0.055, 0.08, 0.05], [cx - 0.12, boxY + 0.04, 0.025], 0xdfe6ea, 0x7d8a92);
+          if (exposed) {
+            caption(unit, i ? 'IO' : 'IO', cx + 0.14, boxY + 0.17, 0.09, 0.04);
+            caption(unit, L('Mô-tơ', '馬達', 'Motor'), cx + W / 2 - 0.17, boxY + 0.20, 0.12, 0.04);
+            caption(unit, L('Rơ-le', '繼電器', 'Relay'), cx - 0.12, boxY + 0.13, 0.09, 0.04);
+          }
+          var motor = new THREE.Group(); motor.position.set(-0.74, -0.79, 0); unit.add(motor);
+          mountedBox(motor, [0.11, 0.48, 0.05], [-0.135, 0.09, 0.055], 0xf0c419, 0x7a6410);
+          ['CLOSE','COM','OPEN','FBA','FBB'].forEach(function (pin,k) {
+            var pinLabel = [L('Đóng','關','Close'), 'COM', L('Mở','開','Open'), 'FB A', 'FB B'][k];
+            lug(motor, id + ':' + pin, -0.135, 0.29 - k * 0.10, 0.106, pinLabel, 0.044);
+          });
+          if (!i || single) internalEol(motor, 'EOLV', 0.20, 0.09, true);
+          // Hinged front cover with nameplate, indicator and (make-up air) push plate.
+          var angle = exposed ? 1.35 : 0;
+          var hinge = new THREE.Group(); hinge.position.set(cx, boxY + hC / 2, 0.16); hinge.rotation.x = -angle; unit.add(hinge);
+          var cover = mountedBox(hinge, [W, hC, 0.03], [0, -hC / 2, 0], cream, creamEdge);
+          cover.userData.clickAction = 'toggle:coversOpen';
+          mountedBox(hinge, [0.40, 0.11, 0.008], [-0.12, -hC / 2 + 0.09, 0.02], 0xffffff, 0xc8312e);
+          mountedBox(hinge, [0.34, 0.05, 0.008], [-0.12, -hC / 2 - 0.06, 0.02], 0x9aa0a4, 0x5e6468);
+          mountedBox(hinge, [0.04, 0.035, 0.012], [-0.01, -hC / 2 - 0.06, 0.026], d.command ? 0xff3b30 : 0x8e2a26, false);
+          if (!i) {
+            mountedBox(hinge, [0.12, 0.17, 0.014], [W / 2 - 0.28, -hC / 2 + 0.04, 0.022], 0xf6f7f8, 0x9aa2a8);
+            var knob = cyl(0.035, 0.035, 0.02, 18, 0xd8322b, { noEdge: true });
+            knob.rotation.x = Math.PI / 2; knob.position.set(W / 2 - 0.28, -hC / 2 + 0.02, 0.036); hinge.add(knob);
+          }
+          if (!exposed) caption(hinge, single ? '室內排煙閘門' : i ? '排煙閘門' : '進風防火閘門', -0.12, -hC / 2 + 0.09, 0.06, 0.045);
+          var valveName = single ? L('Van hút khói hành lang','室內排煙閘門','Indoor smoke damper') : i ? L('Van hút khói','排煙閘門','Exhaust') : L('Van lấy gió','進風閘門','Inlet');
+          root.FAWired.DamperWiring.align(unit, screws.find(function (p) { return p.key === id + ':CLOSE'; }).mesh, 0);
+          caption(unit, valveName, cx, top + 0.14, 0.20, 0.11);
+          if (exposed) {
+            var detailKey = 'damper-' + id.toLowerCase();
+            unit.userData.inspect = detailKey;
+            details[detailKey] = { part: motor, anchor: motor, name: valveName, minHeight: 1.85 };
+          }
+          if (!exposed) caption(unit, 'DC 24 V', cx + W / 2 - 0.17, boxY - 0.17, 0.21, 0.042);
+        });
+        var station=new THREE.Group(); station.position.set(3.12, 0.53, 0); station.scale.set(0.97, 1.12, 1); g.add(station);
+        mountedBox(station,[0.73,0.76,0.17],[0,0,-0.02],0x5c6971,0x34434d);
+        var contacts = single ? [['3', 'COM', 0.12], ['4', 'NO', -0.12], ['5', 'NC', -0.214]] : [
+          ['1', '1 +', 0.302], ['2', '2 −', 0.211], ['3', '3 COM', 0.12],
+          ['4', '4 NO', -0.12], ['5', '5 NC', -0.214], ['PARK', 'CHỜ', -0.309]
+        ];
+        contacts.forEach(function (contact) {
+          var pin = contact[0], x = pin === 'PARK' ? 0.12 : -0.245;
+          lug(station, pin === '5' ? null : 'PUSH:' + pin, x, contact[2], 0.106, contact[1],
+            pin === '3' || pin === 'PARK' ? 0.041 : pin === '4' ? -0.041 : 0);
+        });
+        root.FAWired.DamperWiring.align(station, screws.find(function (p) { return p.key === (single ? 'PUSH:3' : 'PUSH:1'); }).mesh, 0);
+        internalEol(station, 'EOLP', 0.15, 0, true);
+        var plate = new THREE.Group();
+        var lidAngle = exposed ? 1.40 : 0;
+        plate.rotation.y = lidAngle;
+        plate.position.set(0.365 * (1 - Math.cos(lidAngle)), 0, 0.156 + 0.365 * Math.sin(lidAngle));
+        station.add(plate);
+        mountedBox(plate,[0.73,0.76,0.035],[0,0,0],0xd0d4d5,0x69747c);
+        var push=mountedBox(plate,[0.36,0.45,0.04],[0,-0.015,0.033],(single ? d.manual : d.indication)?0xe45348:0x9a3734,0x632e2b);
+        push.userData.clickAction='toggle:manualPress';
+        caption(plate,'PUSH',0,0.02,0.063,0.073);
+        caption(station,single ? L('Hộp mở tay','手動開關','Manual switch') : L('Nút mở tại chỗ','排煙手動開關','Manual station'),0,0.493,0.14,0.101);
+        plate.userData.clickAction='toggle:manualPress';
+        break;
+      }
+      case 'smoke_damper': {
+        var n = 1;
         var open = !!(s.power24On && (s.relayActive || s.manualOpen));
         for (var k2 = 0; k2 < n; k2++) {
           var oy = n === 2 ? 0.55 + k2 * 0.85 : 0.9;
@@ -1160,13 +1631,6 @@
           var act = box(0.18, 0.18, 0.18, 0x1e293b); act.position.set(0.66, oy, 0); g.add(act);
           var dl = label(n === 2 ? (k2 === 0 ? L('進風閘門 Cấp gió', '進風閘門', '進風閘門 Make-up') : L('排煙閘門 Hút khói', '排煙閘門', '排煙閘門 Exhaust')) : '室內排煙閘門', { h: 0.07 });
           dl.position.set(0, oy + 0.45, 0); g.add(dl);
-          if (n === 2) {
-            var showR = s.eolCount === 'two' || k2 === 1;
-            if (showR) {
-              var r = box(0.2, 0.05, 0.05, 0xd6b48c, false); r.position.set(-0.68, oy, 0.15); g.add(r);
-              var rl = label('6.8kΩ', { h: 0.06, color: s.eolCount === 'two' ? '#fca5a5' : '#d8b4fe' }); rl.position.set(-0.68, oy - 0.12, 0.15); g.add(rl);
-            }
-          }
         }
         if (lesson.sceneType === 'smoke_damper') {
           var mbox = box(0.3, 0.4, 0.1, 0xdc2626); mbox.position.set(-0.75, 0.4, 0.1);
@@ -1292,19 +1756,17 @@
           gland.rotation.z = Math.PI / 2;
           gland.position.set(0.080, -0.094, 0.010);
           limit.add(gland);
-          if (suffix) {
-            // Cutaway of the limit enclosure, with distinct command and position terminals.
-            mountedBox(g, [0.41, 0.32, 0.06], [2.74, 0.205, 0.023], 0x899aa3, 0x3b4c55);
-            [-1, 1].forEach(function (side) {
-              mountedBox(g, [0.014, 0.32, 0.11], [2.74 + side * 0.20, 0.205, 0.071], 0x60737f, 0x344554);
-              mountedBox(g, [0.40, 0.014, 0.11], [2.74, 0.205 + side * 0.155, 0.071], 0x60737f, 0x344554);
-            });
-            ['IN1', 'IN2'].forEach(function (pin, i) {
-              var x = 2.66 + 0.13 * i;
-              shutterPin('LIMIT', pin, x, 0.309, 0.124, true);
-              shutterLabel(pin, x, 0.342, 0.148, 0.030);
-            });
-          }
+          // Cutaway of the limit enclosure, with distinct command and position terminals.
+          mountedBox(g, [0.41, 0.32, 0.06], [2.74, 0.205, 0.023], 0x899aa3, 0x3b4c55);
+          [-1, 1].forEach(function (side) {
+            mountedBox(g, [0.014, 0.32, 0.11], [2.74 + side * 0.20, 0.205, 0.071], 0x60737f, 0x344554);
+            mountedBox(g, [0.40, 0.014, 0.11], [2.74, 0.205 + side * 0.155, 0.071], 0x60737f, 0x344554);
+          });
+          ['IN1', 'IN2'].forEach(function (pin, i) {
+            var x = 2.66 + 0.13 * i;
+            shutterPin('LIMIT', pin, x, 0.309, 0.124, !!suffix);
+            if (suffix) shutterLabel(pin, x, 0.342, 0.148, 0.030);
+          });
           var breakout = mountedBox(g, [0.203, 0.064, 0.052], [2.747, 0.16, 0.098], 0x334b5c, 0x243549);
           var leadPath = new THREE.CatmullRomCurve3([
             new THREE.Vector3(2.608, 0.036, 0.070), new THREE.Vector3(2.670, 0.036, 0.070),
@@ -1334,8 +1796,7 @@
           mountedBox(panel, [0.56, 0.47, 0.028], [0, -0.013, -0.012], 0x38594e, 0x243732);
           mountedBox(panel, [0.14, 0.105, 0.10], [0.15, 0.185, 0.054], 0x74818b, 0x364353);
           mountedBox(panel, [0.185, 0.101, 0.04], [-0.15, 0.180, 0.028], 0x536578, 0x243447);
-          var inputEol = cyl(0.021, 0.021, 0.088, 18, 0xdbb580);
-          inputEol.rotation.z = Math.PI / 2;
+          var inputEol = buildResistor(10000, 0.088, 0.021);
           inputEol.position.set(-0.15, 0.180, 0.073);
           panel.add(inputEol);
           shutterPin('EOL10', 'A', -0.222, 0.180, 0.086, true, panel);
@@ -1386,19 +1847,18 @@
             }
           });
 
-          var resistors = [['EOL68', '6.8 kΩ', 2.77, suffix ? 0.238 : 0.56]];
+          var resistors = [['EOL68', '6.8 kΩ', 2.77, 0.238]];
           if (!suffix) resistors.push(['EOL33', '3.3 kΩ', -0.11, 0.99]);
           resistors.forEach(function (r) {
             var x = r[2], y = r[3];
-            var depth = suffix ? 0.072 : 0;
+            var depth = r[0] === 'EOL68' ? 0.072 : 0;
             var widthScale = r[0] === 'EOL33' ? 1.65 : 1;
             mountedBox(g, [0.185 * widthScale, 0.101 * widthScale, 0.04], [x, y, 0.03 + depth], 0x536578, 0x243447);
-            var body = cyl(0.021, 0.021, 0.088, 18, 0xdbb580);
-            body.scale.y = widthScale;
-            body.rotation.z = Math.PI / 2; body.position.set(x, y, 0.076 + depth); g.add(body);
+            var body = buildResistor(r[0] === 'EOL33' ? 3300 : 6800, 0.088 * widthScale, 0.021);
+            body.position.set(x, y, 0.076 + depth); g.add(body);
             shutterPin(r[0], 'A', x - 0.072 * widthScale, y, 0.073 + depth, true);
             shutterPin(r[0], 'B', x + 0.072 * widthScale, y, 0.073 + depth, true);
-            shutterLabel(r[1], x, y + (suffix ? 0.033 : 0.095) * widthScale, 0.13 + depth, 0.042);
+            shutterLabel(r[1], x, y + (r[0] === 'EOL68' ? 0.033 : 0.095) * widthScale, 0.13 + depth, 0.042);
           });
         }
         if (sim.tower) {
@@ -1465,8 +1925,8 @@
         }
         var ir = box(0.22, 0.18, 0.2, 0x1e293b); ir.position.set(0.55, 2.0, 0.1); ir.userData = { clickAction: 'toggle:flameIr3' }; g.add(ir);
         var irl = glowLamp(0xef4444, !!s.flameIr3, 0.035); irl.position.set(0.55, 2.0, 0.22); g.add(irl);
-        var smk = cyl(0.14, 0.16, 0.1, 16, 0xf8fafc); smk.position.set(0.1, 2.05, 0.1); smk.userData = { clickAction: 'toggle:smokeCond' }; g.add(smk);
-        var sml = glowLamp(0xef4444, !!s.smokeCond, 0.03); sml.position.set(0.22, 2.0, 0.15); g.add(sml);
+        detector({ heat: false }, { id: 'ZONE-SMOKE', x: 0.1, y: 2.05, scale: 0.39,
+          fitted: true, pins: [], alarm: !!s.smokeCond, clickAction: 'toggle:smokeCond' });
         if (s.flameIr3) {
           var flame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.35, 10), std(0xf97316, { emissive: 0xf97316, ei: 1.6, opacity: 0.85 }));
           flame.position.set(0.65, 0.2, 0.2); g.add(flame);
@@ -1602,9 +2062,13 @@
     label: label,
     build4100ES: build4100ES,
     buildEPS: buildEPS,
+    buildResistor: buildResistor,
     buildDB: buildDB,
     buildModule: buildModule,
     buildStrip: buildStrip,
-    buildFieldDevice: buildFieldDevice
+    buildFieldDevice: buildFieldDevice,
+    // Hàm dựng chuẩn dùng chung cho các cảnh tách file (Bài 9 alarm-valve-scene.js).
+    prims: { L: L, std: std, box: box, cyl: cyl, sphere: sphere, label: label, screw: screw, mountedBox: mountedBox,
+      buildDomino: buildDomino, buildResistor: buildResistor }
   };
 })(window);

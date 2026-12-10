@@ -106,7 +106,7 @@
     var x = distance * Math.sin(camYaw) * Math.cos(camPitch);
     var y = distance * Math.sin(camPitch);
     var z = distance * Math.cos(camYaw) * Math.cos(camPitch);
-    var center = detail ? detail.center.clone() : new THREE.Vector3(isPbl ? 1.86 * (1 - overview) : isDetector ? 0.25 : 0, isDetector ? 1.26 : 0.95, 0);
+    var center = detail ? detail.center.clone() : new THREE.Vector3(isPbl ? 1.86 * (1 - overview) : isDetector ? 0.25 : 0, isDetector ? 1.26 : isDamperBoard() ? 1.50 : 0.95, 0);
     center.add(panOffset);
     camera.position.set(x, y, z).add(center);
     camera.lookAt(center);
@@ -166,6 +166,16 @@
       mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouse, camera);
       var hits = raycaster.intersectObjects(benchGroup.children, true);
+      if (!wireMode && (isDamperBoard() || currentLessonSlug === 'parking-fire-shutter' || currentLessonSlug === 'multi-shutter-relays')) {
+        var wireHit = raycaster.intersectObjects(cablesGroup.children).find(function (hit) { return hit.object.userData.traceKey; });
+        var front = hits.find(function (hit) { return hit.object.isMesh && !hit.object.material.transparent; });
+        if (wireHit && (!front || wireHit.distance < front.distance)) {
+          var picker = document.getElementById('damper-wire-select');
+          picker.value = picker.value === wireHit.object.userData.traceKey ? '' : wireHit.object.userData.traceKey;
+          picker.dispatchEvent(new Event('change'));
+          return;
+        }
+      }
       for (var i = 0; i < hits.length; i++) {
         var cur = hits[i].object;
         if (!cur.isMesh) continue;
@@ -236,12 +246,22 @@
     if (onWireEventCb) onWireEventCb('connected', fromKey + ' ↔ ' + termKey, activeCableCode);
   }
 
+  function isDamperBoard() {
+    return currentLessonSlug === 'dual-smoke-dampers' || currentLessonSlug === 'indoor-smoke-damper' || currentLessonSlug === 'fire-pump' || currentLessonSlug === 'smoke-exhaust-fan' || currentLessonSlug === 'sprinkler-waterflow';
+  }
+
+  function damperOverviewDistance() {
+    return Math.max(4.25, 8.94 / camera.aspect) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  }
+
   function resize() {
     if (!renderer || !wrapEl) return;
     var w = wrapEl.clientWidth || 720;
     var h = wrapEl.clientHeight || 460;
     renderer.setSize(w, h, false);
+    var fitDampers = isDamperBoard() && !detailId && Math.abs(camDist - damperOverviewDistance()) < 0.001;
     camera.aspect = w / h;
+    if (fitDampers) camDist = damperOverviewDistance();
     camera.updateProjectionMatrix();
     updateCamera();
   }
@@ -296,7 +316,7 @@
 
   function shutterRoute(start, end, connection, index) {
     if (!start || !end) return null;
-    var z = 0.17 + (index % 4) * 0.034;
+    var z = 0.17;
     var points = [start, new THREE.Vector3(start.x, start.y, z)];
     if (connection.branch === 'extension') {
       var above = Math.max(start.y, end.y) + (connection.pole ? 0.31 : 0.38);
@@ -333,9 +353,8 @@
     var a = connection.from.split(':')[0];
     var b = connection.to.split(':')[0];
     var off = /[-]|:2$|:4$|:8$|:C[12]$|:B$/.test(connection.to) ? 0.063 : 0;
-    // Each lead has a distinct depth, grouped by circuit so a projected crossing is an overpass.
-    var layer = [0, 2, 4, 6, 8, 14, 10, 12, 16, 18, 20, 22, 24][index % 13] + (Math.floor(index / 13) % 2);
-    var z = -0.255 + layer * 0.030;
+    // One routing plane; crossings get Z bridges instead of separate depth layers.
+    var z = -0.195;
 
     var points = [start];
     function point(x, y) { points.push(new THREE.Vector3(x, y, z)); }
@@ -386,9 +405,14 @@
     var sag = 0.12 + ((indexOffset || 0) % 4) * 0.05;
     var zLift = Math.max(p1.z, p2.z) + 0.34 + ((indexOffset || 0) % 3) * 0.06;
     var mid = new THREE.Vector3((p1.x + p2.x) * 0.5, Math.max(0.14, (p1.y + p2.y) * 0.45 - sag), zLift);
-    var curve = options.orthogonal ? roundedRoute(options.points)
-      : new THREE.CatmullRomCurve3(options.points || [p1.clone(), mid, p2.clone()]);
+    var curve = options.curve || (options.orthogonal ? roundedRoute(options.points)
+      : new THREE.CatmullRomCurve3(options.points || [p1.clone(), mid, p2.clone()]));
     var material = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.42, metalness: 0.08 });
+    if (options.muted) {
+      material.transparent = true;
+      material.opacity = 0.10;
+      material.depthWrite = false;
+    }
     if (options.stripe) {
       var pixels = new Uint8Array(8 * 4);
       for (var strip = 0; strip < 8; strip++) {
@@ -401,19 +425,22 @@
       material.map = insulation;
       material.color.setHex(0xffffff);
     }
-    var tube = new THREE.Mesh(new THREE.TubeGeometry(curve, options.points ? 72 : 24, options.radius || 0.03, 8, false), material);
+    var steps = options.curve ? Math.max(24, Math.ceil(curve.getLength() / 0.012)) : options.points ? 72 : 24;
+    var geometry = new THREE.TubeGeometry(curve, steps, options.radius || 0.03, 8, false);
+    if (options.gaps) root.FAWired.DamperWiring.cutGaps(geometry, options.gaps);
+    var tube = new THREE.Mesh(geometry, material);
     cablesGroup.add(tube);
 
-    if (energized) {
+    if (energized && !options.muted) {
       for (var i = 0; i < (options.compact ? 1 : 2); i++) {
         var marker = new THREE.Mesh(
-          options.direction ? new THREE.ConeGeometry(options.compact ? 0.025 : 0.068, options.compact ? 0.076 : 0.20, 8) : new THREE.SphereGeometry(options.compact ? 0.026 : 0.048, 8, 8),
+          options.direction ? new THREE.ConeGeometry(options.compact ? 0.025 : 0.068, options.compact ? 0.076 : 0.20, 8) : new THREE.SphereGeometry(options.smallSignal ? 0.015 : options.compact ? 0.026 : 0.048, 8, 8),
           new THREE.MeshBasicMaterial({ color: options.direction ? 0xffdf83 : 0xfef08a })
         );
         cablesGroup.add(marker);
         var t = (i * 0.5 + (indexOffset || 0) * 0.13) % 1;
         placeSignal(marker, curve, t, options.direction);
-        beads.push({ mesh: marker, curve: curve, t: t, direction: options.direction });
+        beads.push({ mesh: marker, tube: tube, gaps: options.gaps, curve: curve, t: t, direction: options.direction });
       }
     }
     return tube;
@@ -433,6 +460,50 @@
         flow && pole === 0, index, settings);
       if (mesh && connection.branch && !options.internal) mesh.userData.branch = connection.branch;
     }
+    return mesh;
+  }
+
+  var damperWireEnds = [], damperWireKey = '';
+  function updateDamperWirePicker(routes, enabled, i18n) {
+    var bar = document.getElementById('damper-wire-bar');
+    bar.hidden = !enabled;
+    damperWireEnds = [];
+    if (!enabled) { damperWireKey = ''; return; }
+
+    var select = document.getElementById('damper-wire-select');
+    var visible = routes.filter(function (r) { return !r.options.internal && !r.options.muted; });
+    function words(vi, zh, en) { return i18n.pick({ vi: vi, zh: zh, en: en }); }
+    var names = { INLET: words('Van lấy gió','進風閘門','Inlet'), EXHAUST: words('Van hút khói','排煙閘門','Exhaust'),
+      PUSH: words('Nút nhấn','手動開關','Station'), DOM: 'Domino', PUMP: words('Tủ bơm','泵浦控制盤','Pump panel'), FAN1: words('Tủ quạt hút khói','排煙機盤','Exhaust fan panel'), FAN2: words('Tủ quạt cấp khí bù','補風機盤','Make-up fan panel'), EOLV: 'EOL ' + words('van','閘門','damper'),
+      EOLP: 'EOL ' + words('nút nhấn','開關','station') };
+    if (root.FAWired.AlarmValveScene) Object.assign(names, root.FAWired.AlarmValveScene.pinNames(words));
+    function pinName(key) {
+      var parts = key.split(':');
+      return (names[parts[0]] || parts[0]) + ' · ' + parts[1];
+    }
+    document.getElementById('damper-wire-label').textContent = words('Truy dây', '追線', 'Trace wire');
+    document.getElementById('damper-jump-label').textContent = words('Dây giao nhau, cách điện', '跨線，無接點', 'Insulated crossing');
+    select.replaceChildren(new Option(words('Chọn một dây để xem hai đầu','選擇導線以查看兩端','Choose a wire to see both ends'), ''));
+    visible.forEach(function (r) { select.add(new Option(pinName(r.wire.from) + ' → ' + pinName(r.wire.to), r.key)); });
+    select.disabled = !visible.length;
+    function highlight(key) {
+      var wire = visible.find(function (r) { return r.key === key; });
+      damperWireKey = wire ? key : '';
+      select.value = damperWireKey;
+      damperWireEnds = wire ? [
+        { pos: wire.start, label: words('Từ', '從', 'From') + ' ' + pinName(wire.wire.from), offset: -33 },
+        { pos: wire.end, label: words('Đến', '至', 'To') + ' ' + pinName(wire.wire.to), offset: 32 }
+      ] : [];
+      routes.forEach(function (r) {
+        var muted = !!r.options.muted || !!wire && r.key !== key && !(r.options.internal && r.wire.id === wire.wire.id);
+        var material = r.mesh.material;
+        material.opacity = muted ? 0.10 : 1;
+        material.transparent = muted;
+        material.depthWrite = !muted;
+      });
+    }
+    select.onchange = function () { highlight(select.value); };
+    highlight(damperWireKey);
   }
 
   function updateDetailCables() {
@@ -455,6 +526,13 @@
       : relaySample ? Math.max(0.91, 0.74 / camera.aspect)
         : shutterLimit ? Math.max(1.53, 0.96 / camera.aspect)
         : Math.max(detectorBase ? (currentLessonSlug === 'parking-fire-shutter' ? 1.1 : 2.85) : 3.0, detail.span / Math.min(0.53, 0.54 * camera.aspect));
+    if (id.indexOf('damper-') === 0) {
+      camYaw = 0.04;
+      camPitch = 0.035;
+      var viewHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      var width = Math.max(detail.span + 0.65, 1.25);
+      camDist = Math.max(detail.minHeight || 1.12, width / camera.aspect) / viewHeight;
+    }
     panOffset.set(0, 0, 0);
     updateDetailCables();
     updateCamera();
@@ -486,11 +564,7 @@
   function build3DEolBadge(eolOhms, x, y, z) {
     var M = root.FAWired.StageModels;
     var g = new THREE.Group();
-    var body = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.048, 0.048, 0.24, 14),
-      new THREE.MeshStandardMaterial({ color: eolOhms === 3300 ? 0xfdba74 : (eolOhms === 10000 ? 0xc084fc : 0x60a5fa), roughness: 0.4 })
-    );
-    body.rotation.z = Math.PI / 2;
+    var body = M.buildResistor(eolOhms, 0.24, 0.048);
     g.add(body);
     var txt = (eolOhms >= 1000 ? (eolOhms / 1000) + 'kΩ' : eolOhms + 'Ω') + ' EOL';
     var sp = M.label(txt, { h: 0.07, color: '#e9d5ff', border: 'rgba(168,85,247,0.8)' });
@@ -543,7 +617,15 @@
       });
     }
 
-    return { sources: sourceList, fields: fieldList, modules: modList };
+    var hasEPS = lesson.sceneType !== 'em_exit' && (/^(P|S|SS|R|G|B|SCN)$/.test(lesson.cableCode) ||
+      sourceList.some(function (ep) { return ep.dev === 'EPS'; }));
+    return {
+      panel: sourceList.filter(function (ep) { return ep.dev === 'FACP' || ep.dev === 'FA'; }),
+      eps: hasEPS, epsPins: sourceList.filter(function (ep) { return ep.dev === 'EPS'; }),
+      other: sourceList.filter(function (ep) { return !['FACP', 'FA', 'EPS'].includes(ep.dev); }),
+      fieldStrip: !['pbl', 'fire_shutter', 'multi_shutter', 'dual_dampers', 'pump_room', 'fan_panel', 'alarm_valve', 'detector_loop'].includes(lesson.sceneType) && fieldList.length > 0,
+      fields: fieldList, modules: modList
+    };
   }
 
   function renderScene(lesson, state, sim, wiringValidation) {
@@ -562,27 +644,34 @@
     screwMeshes = {};
     cableEntries = {};
 
+    var flat = root.FAWired.DamperWiring, flatRoutes = [];
     var isPbl = lesson.sceneType === 'pbl';
     var tower = sim.tower;
     var isShutter = lesson.sceneType === 'fire_shutter' || !!tower;
+    // Lesson 12 wire standard (docs/QUY_TAC_HIEN_THI_DAY_3D.md): flat orthogonal routes, rounded bends,
+    // fanned leads at shared screws and Z bridges where unconnected wires cross.
+    var pumpRoom = sim.pumpRoom, fans = sim.fans, board12 = !!(sim.dampers || pumpRoom || fans || sim.alarmValve);
+    // Bài 9 (alarm_valve, js/engine/alarm-valve-scene.js) dùng bảng gá và vị trí thiết bị chuẩn như Bài 12.
+    var av = sim.alarmValve, AVS = root.FAWired.AlarmValveScene, bench = sim.dampers || av;
+    var flatStyle = board12 || !!lesson.detector || isShutter;
     detailTargets = {};
     detailCables = [];
     var M = root.FAWired.StageModels;
     var I18n = root.FAWired.I18n;
     var topo = collectLessonTopology(lesson);
     var rawScrews = [], entries = [];
-    var panelEndpoints = topo.sources.filter(function (ep) { return ep.dev === 'FACP' || ep.dev === 'FA'; });
-    var otherEndpoints = topo.sources.filter(function (ep) { return ep.dev !== 'FACP' && ep.dev !== 'FA'; });
+    var panelEndpoints = topo.panel;
+    var otherEndpoints = topo.other;
 
-    benchSlab.visible = !lesson.detector && !isShutter;
-    if (lesson.detector || isShutter) {
-      var board = new THREE.Mesh(new THREE.BoxGeometry(7.68, 3.42, 0.12),
-        new THREE.MeshStandardMaterial({ color: 0xadb8c1, metalness: 0.32, roughness: 0.67 }));
+    benchSlab.visible = !lesson.detector && !isShutter && !board12;
+    if (lesson.detector || isShutter || board12) {
+      var board = new THREE.Mesh(new THREE.BoxGeometry(board12 ? 8.50 : 7.68, 3.42, 0.12),
+        new THREE.MeshStandardMaterial({ color: flatStyle ? 0x657583 : 0xadb8c1, metalness: 0.32, roughness: 0.67 }));
       board.position.set(0.07, 1.51, -0.46);
       board.add(new THREE.LineSegments(new THREE.EdgesGeometry(board.geometry), new THREE.LineBasicMaterial({ color: 0x687784 })));
       benchGroup.add(board);
     }
-    if (lesson.detector) {
+    if (lesson.detector || board12) {
       var order = ['LA+', 'LA-', 'LB+', 'LB-', 'Z+', 'Z-', 'P+', 'P-'];
       panelEndpoints.sort(function (a, b) {
         return order.indexOf(a.key.split(':')[1].replace('IDNet ', '')) -
@@ -598,13 +687,19 @@
     } else {
       var facp = M.build4100ES(sim, !!state.facpOpen, panelEndpoints);
       facp.group.position.set(-2.75, 0, lesson.detector ? -0.11 : -0.25);
+      if (board12) {
+        facp.group.scale.setScalar(0.87);
+        facp.group.position.set(-3.50, 0.27, 0);
+        flat.align(facp.group, facp.cableEntries[0].mesh, flat.plane);
+      }
       benchGroup.add(facp.group);
       rawScrews = rawScrews.concat(facp.screws);
       entries = entries.concat(facp.cableEntries);
-      if (/^(P|S|SS|R|G|B|SCN)$/.test(lesson.cableCode || '')) {
-        var eps = M.buildEPS(sim.dcV, tower ? otherEndpoints : null, rawScrews);
+      if (topo.eps) {
+        var eps = M.buildEPS(sim.dcV, topo.epsPins, rawScrews);
         eps.scale.set(0.68, 0.68, 0.68);
-        eps.position.set(tower ? -1.55 : -2.75, 0, tower ? -0.04 : 0.95);
+        eps.position.set(bench ? -2.40 : tower ? -1.55 : -2.75, bench ? 0.09 : 0, tower || bench ? -0.04 : 0.95);
+        if (bench) flat.align(eps, rawScrews.find(function (p) { return p.key.startsWith('EPS:'); }).mesh, flat.plane);
         benchGroup.add(eps);
       }
     }
@@ -621,8 +716,22 @@
     // 3. Center 4090 Modules (1 to 4 modules with full 1..4 / 1..8 labeled pins)
     var mCount = topo.modules.length;
     topo.modules.forEach(function (mInfo, idx) {
-      var built = M.buildModule(mInfo.dev, mInfo.type, sim, isShutter);
-      if (tower) {
+      var built = M.buildModule(mInfo.dev, mInfo.type, sim);
+      if (fans) {
+        // Lesson 13: two sets side by side, IO above IM (7. FAN.dwg).
+        built.group.scale.setScalar(0.80);
+        built.group.position.set(-1.45 + (/2$/.test(mInfo.dev) ? 3.20 : 0), mInfo.type === 'IO' ? 2.45 : 1.10, 0);
+        flat.align(built.group, built.screws[0].mesh, flat.plane);
+      } else if (pumpRoom) {
+        // Lesson 10: one column as drawn in 4. SO DO DAU DAY PHONG BOM (IO#1, IO#2, IM#1, IM#2 top to bottom).
+        built.group.scale.setScalar(0.74);
+        built.group.position.set(-1.10, { IO1: 2.72, IO2: 1.82, IM1: 0.98, IM2: 0.26 }[mInfo.dev] || 1.5, 0);
+        flat.align(built.group, built.screws[0].mesh, flat.plane);
+      } else if (bench) {
+        built.group.scale.setScalar(0.86);
+        built.group.position.set(-1.22, mInfo.type === 'IO' ? 1.84 : 0.53, 0);
+        flat.align(built.group, built.screws[0].mesh, flat.plane);
+      } else if (tower) {
         built.group.scale.setScalar(0.77);
         built.group.position.set(-0.71, 1.03, -0.06);
       } else if (mCount === 1) {
@@ -641,7 +750,7 @@
     });
 
     // 4. Field Terminal Strip + 3D EOL Resistor
-    if (topo.fields.length > 0 && !isPbl && !isShutter && !lesson.detector) {
+    if (topo.fieldStrip) {
       var fStrip = M.buildStrip(topo.fields, 1, I18n ? I18n.t('stripField') : 'FIELD');
       fStrip.group.position.set(1.18, 0.05, 0.35);
       benchGroup.add(fStrip.group);
@@ -657,7 +766,8 @@
 
     // 5. Right Dedicated Field Hardware Model
     var field = M.buildFieldDevice(lesson, state, sim);
-    field.group.position.set(isPbl ? 1.86 : lesson.detector || tower ? 0 : isShutter ? 0.41 : 2.55, 0, lesson.detector ? -0.267 : -0.08);
+    field.group.position.set(isPbl ? 1.86 : lesson.detector || tower || board12 ? 0 : isShutter ? 0.41 : 2.55, 0, lesson.detector ? -0.267 : -0.08);
+    if (board12) field.group.position.z = flat.plane;
     rawScrews = rawScrews.concat(field.screws);
     benchGroup.add(field.group);
     animRefs = field.anim || { spinners: [], blinkers: [], lerps: [], pulses: [] };
@@ -687,10 +797,18 @@
       var first = item.part.getWorldPosition(new THREE.Vector3());
       var last = item.anchor.getWorldPosition(new THREE.Vector3());
       detailTargets[id] = {
-        name: item.name, span: first.distanceTo(last),
+        name: item.name, span: first.distanceTo(last), minHeight: item.minHeight,
         center: first.add(last).multiplyScalar(0.5)
       };
     });
+    if (sim.dampers && state.coversOpen) {
+      var from = screwMap['IM:1'], to = screwMap['EOLP:B'];
+      detailTargets['damper-manual'] = {
+        name: 'IM ↔ ' + ({ vi: 'Nút nhấn', zh: '手動開關', en: 'Manual station' }[I18n.lang] || 'PUSH'),
+        span: to.x - from.x,
+        center: from.clone().lerp(to, 0.5)
+      };
+    }
     if (detailId && !detailTargets[detailId]) resetView();
     else updateDetailToolbar();
 
@@ -702,7 +820,12 @@
           new THREE.Vector3(entry.x - 0.13, entry.y, pin.z + 0.065), entry];
         var pair = lesson.terminalPairs.find(function (wire) { return wire.from === ep.key || wire.to === ep.key; });
         if (pair && (!lesson.detector || root.FAWired.isDetectorWireVisible(state, pair))) {
-          drawInsulatedCable(pin, entry, pair, false, i, { points: points, radius: 0.012, internal: true });
+          if (board12) {
+            var lane = entry.x - 0.10 - 0.035 * i;
+            points = [pin, new THREE.Vector3(lane, pin.y - 0.031 * (i + 1), flat.plane),
+              new THREE.Vector3(lane, entry.y, flat.plane), entry];
+          }
+          drawRoute(pin, entry, pair, false, i, { points: points, radius: 0.012, internal: true, muted: mutedDamperWire(pair) });
         }
       });
     }
@@ -719,8 +842,132 @@
 
     function endpoint(key, peer) {
       var oppositeSide = field.terminalSides[key];
-      if (oppositeSide && !/^(FACP|FA|EPS):/.test(peer)) return oppositeSide.getWorldPosition(new THREE.Vector3());
+      if (oppositeSide) {
+        var outlet = sim.dampers && /^(INLET|EXHAUST):/.test(key)
+          ? key.startsWith('INLET:') && peer.startsWith('EXHAUST:') || key.startsWith('EXHAUST:') && peer.startsWith('PUSH:')
+          : !/^(FACP|FA|EPS):/.test(peer);
+        if (outlet) return oppositeSide.getWorldPosition(new THREE.Vector3());
+      }
       return cableEntries[key] || screwMap[key];
+    }
+    function damperRoute(start, end, wire) {
+      if (!start || !end) return null;
+      var branch = wire.branch;
+      if (branch === 'bus' && (wire.from.startsWith('FACP:') || wire.to.startsWith('FACP:'))) return [start, end];
+      if (branch === 'open' || branch === 'close' || branch === 'fbLink' || /^link/.test(branch) || branch === 'manual' || branch === 'eolValve' || branch === 'eolPush') return [start, end];
+
+      var pole = wire.pole || 0;
+      var spacing = 0.054;
+      var offset = pole * spacing;
+      var z = flat.plane;
+      var points = [start];
+      function point(x, y) { points.push(new THREE.Vector3(x, y, z)); }
+      function jog(x) {
+        point(x, start.y);
+        point(x, end.y);
+      }
+      function channel(exitX, level, entryX) {
+        point(exitX, start.y);
+        point(exitX, level);
+        point(entryX, level);
+        point(entryX, end.y);
+      }
+
+      point(start.x, start.y);
+      switch (branch) {
+        case 'bus':
+          if (wire.from.startsWith('IO:')) jog(-1.80 + offset);
+          else if (wire.from.startsWith('IM:')) jog(-2.05 + offset);
+          else jog(-1.93 - offset);
+          break;
+        case 'supply':
+          channel(start.x, start.y - (pole ? 0.12 : 0.04), -2.77 + offset);
+          break;
+        case 'feed':
+          channel(-2.19, 1.30, end.x + 0.11);
+          break;
+        case 'common':
+          channel(-2.25, 1.20, end.x - 0.21);
+          break;
+        case 'feedback':
+          channel(-1.71 - offset, 2.53 + offset, end.x - 0.50 + offset);
+          break;
+        case 'indicator':
+          jog(2.82 + offset);
+          break;
+        case 'park':
+          channel(3.02, 1.16, 3.70);
+          break;
+        default: {
+          var midX = (start.x + end.x) / 2;
+          if (Math.abs(start.x - end.x) < 0.08) midX = Math.min(start.x, end.x) - 0.28 - 0.11 * Math.abs(start.y - end.y);
+          jog(midX);
+        }
+      }
+      point(end.x, end.y);
+      points.push(end);
+      return points;
+    }
+    // Lesson 10 lanes: IDNet on the left of the module column, pump-panel runs on the right (4. SO DO DAU DAY PHONG BOM).
+    function pumpRoute(start, end, wire) {
+      if (!start || !end) return null;
+      var branch = wire.branch, pole = wire.pole || 0, z = flat.plane, points = [start];
+      function point(x, y) { points.push(new THREE.Vector3(x, y, z)); }
+      if (/^eol/.test(branch)) return [start, end];
+      if (branch === 'bus') {
+        if (wire.from.startsWith('FACP:') || wire.to.startsWith('FACP:')) return [start, end];
+        var lane = wire.to.startsWith('DOM:LB') ? -1.98 - (1 - pole) * 0.054 : -1.70 - (1 - pole) * 0.054;
+        point(start.x, start.y); point(lane, start.y); point(lane, end.y); point(end.x, end.y);
+      } else if (branch === 'run') {
+        var over = 3.13 + pole * 0.054, down = 0.12 + pole * 0.054;
+        point(start.x, start.y); point(start.x - 0.12 - pole * 0.054, start.y); point(start.x - 0.12 - pole * 0.054, over);
+        point(down, over); point(down, end.y); point(end.x, end.y);
+      } else if (branch === 'low') {
+        point(start.x, start.y); point(start.x - 0.12 - pole * 0.054, start.y); point(start.x - 0.12 - pole * 0.054, end.y); point(end.x, end.y);
+      } else if (Math.abs(start.y - end.y) > 0.005) {
+        var mid = (start.x + end.x) / 2;
+        point(start.x, start.y); point(mid, start.y); point(mid, end.y); point(end.x, end.y);
+      } else return [start, end];
+      points.push(end);
+      return points;
+    }
+    // Lesson 13 · 7. FAN.dwg board: two sets (IO above IM, then the fan panel) side by side, 3.20 apart.
+    function fanRoute(start, end, wire) {
+      if (!start || !end) return null;
+      var branch = wire.branch, from = wire.from;
+      if (branch === 'bus' && (from.startsWith('FACP:') || wire.to.startsWith('FACP:'))) return [start, end];
+      if (/^eol/.test(branch)) return [start, end];
+      var pole = wire.pole || 0, off = pole * 0.054, z = flat.plane;
+      var set = /^(IO|IM)2:/.test(from) || /^FAN2:/.test(wire.to) ? 3.20 : 0;
+      var points = [start];
+      function point(x, y) { points.push(new THREE.Vector3(x, y, z)); }
+      function jog(x) { point(x, start.y); point(x, end.y); }
+      function channel(exitX, level, entryX) { point(exitX, start.y); point(exitX, level); point(entryX, level); point(entryX, end.y); }
+      point(start.x, start.y);
+      if (branch === 'bus') {
+        if (from.startsWith('DOM:')) jog(-2.10 - off);
+        else if (/^IO\d:/.test(from)) jog(-1.93 - off + set);
+        else if (from.startsWith('IM1:')) channel(-2.10 - off, 0.24 - off, 1.10 - off);
+        else channel(0.95 - off, 0.06 - off, -2.27 - off);
+      } else if (/^start/.test(branch)) jog(-0.86 + off + set);
+      else if (/^run/.test(branch)) channel(-1.93 - off + set, 3.05 + off, -0.99 + off + set);
+      else if (/^fault/.test(branch)) jog(-0.73 + off + set);
+      point(end.x, end.y);
+      points.push(end);
+      return points;
+    }
+    function drawRoute(start, end, wire, flow, index, options) {
+      if (!flatStyle) return drawInsulatedCable(start, end, wire, flow, index, options);
+      if (!start || !end) return;
+      flatRoutes.push({ key: wire.from + '>' + wire.to + (options.internal ? '/inside' : ''),
+        points: options.points, wire: wire, options: options, start: start, end: end, flow: flow, index: index });
+    }
+    function mutedDamperWire(wire) {
+      if (av) return !!(wire.traceGroup && state.valveTrace && state.valveTrace !== 'all' && state.valveTrace !== wire.traceGroup);
+      if (fans) return !!(wire.traceGroup && state.fanTrace && state.fanTrace !== 'all' && state.fanTrace !== wire.traceGroup);
+      if (pumpRoom) return !!(wire.traceGroup && state.pumpTrace && state.pumpTrace !== 'all' && state.pumpTrace !== wire.traceGroup);
+      var trace = sim.dampers ? state.damperTrace : av ? state.valveTrace : '';
+      return !!trace && !!wire.traceGroup && trace !== 'all' && trace !== wire.traceGroup;
     }
     function touchesCabinetResistor(connection) {
       return isShutter && (connection.from.startsWith('EOL10:') || connection.to.startsWith('EOL10:') || /^R10_/.test(connection.to) || /^R10_/.test(connection.from));
@@ -739,20 +986,24 @@
         });
       }
       allGuided.forEach(function (p, idx) {
+        if (sim.dampers && !state.coversOpen && (p.branch === 'eolValve' || p.branch === 'eolPush')) return;
+        if (av && !state.coversOpen && /^eol/.test(p.branch)) return;
+        if (pumpRoom && !state.coversOpen && /^eol/.test(p.branch)) return;
+        if (fans && !state.coversOpen && /^eol/.test(p.branch || '')) return;
         if (lesson.detector && !root.FAWired.isDetectorWireVisible(state, p)) return;
         var cabinetWire = touchesCabinetResistor(p);
         if (cabinetWire && !state.shutterPanelOpen) return;
         var k1 = M.parseEndpoint(p.from).key;
         var k2 = M.parseEndpoint(p.to).key;
         var direction = isPbl ? p.direction : isShutter && p.branch === 'idnet' ? 1 : 0;
-        var flow = lesson.detector ? sim.detectorState.branches[p.branch] : tower ? tower.branches[p.branch] : isShutter ? sim.shutterState.branches[p.branch] : energized;
+        var flow = av ? !!av.branches[p.branch] : fans ? !!fans.branches[p.branch] : pumpRoom ? pumpRoom.branches[p.branch] : sim.dampers ? sim.dampers.branches[p.branch] : lesson.detector ? sim.detectorState.branches[p.branch] : tower ? tower.branches[p.branch] : isShutter ? sim.shutterState.branches[p.branch] : energized;
         if (isPbl && p.code === 'L') flow = state.idnetOn;
         if (p.code === 'F' && 'lampWireOn' in state) flow = isPbl && p.id === 'fb' ? state.phonePlugged : state.lampWireOn && state.power24On;
         if (p.code === 'B' && 'auxCoPowerOn' in state) flow = flow && state.auxCoPowerOn;
         var start = endpoint(k1, k2), end = endpoint(k2, k1);
-        var points = cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, p, idx) : isShutter ? shutterRoute(start, end, p, idx) : null;
-        drawInsulatedCable(start, end, p, flow, idx, { direction: direction, radius: cabinetWire ? 0.004 : lesson.detector ? (state.traceWire ? 0.021 : 0.013) : tower ? 0.006 : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
-          compact: isShutter || !!lesson.detector, points: points, orthogonal: !!points });
+        var points = av ? AVS.route(start, end, p, flat.plane) : fans ? fanRoute(start, end, p) : pumpRoom ? pumpRoute(start, end, p) : sim.dampers ? damperRoute(start, end, p) : cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, p, idx) : isShutter ? shutterRoute(start, end, p, idx) : null;
+        drawRoute(start, end, p, flow, idx, { direction: direction, muted: mutedDamperWire(p), smallSignal: flatStyle, radius: cabinetWire ? 0.004 : lesson.detector && state.traceWire ? 0.021 : flatStyle ? 0.012 : isPbl ? 0.016 : 0.03,
+          compact: isShutter || !!lesson.detector || board12, points: points, orthogonal: !!points });
       });
     } else {
       // Interactive Terminal-to-Terminal Wiring Mode: draw ONLY user customWires
@@ -773,25 +1024,43 @@
             reference = route;
           }
         }
-        var routeIndex = lesson.detector || isShutter ? lesson.terminalPairs.findIndex(function (pair) {
+        var routeIndex = lesson.detector || isShutter || board12 ? lesson.terminalPairs.findIndex(function (pair) {
           return (pair.from === w.from && pair.to === w.to) || (pair.from === w.to && pair.to === w.from);
         }) : -1;
         var connection = routeIndex >= 0 ? lesson.terminalPairs[routeIndex] : w;
+        if (sim.dampers && !state.coversOpen && (connection.branch === 'eolValve' || connection.branch === 'eolPush')) return;
+        if (av && !state.coversOpen && /^eol/.test(connection.branch)) return;
+        if (pumpRoom && !state.coversOpen && /^eol/.test(connection.branch)) return;
+        if (fans && !state.coversOpen && /^eol/.test(connection.branch || '')) return;
         var cabinetWire = touchesCabinetResistor(connection);
         if (cabinetWire && !state.shutterPanelOpen) return;
         var cable = Object.assign({}, connection, { code: w.code, id: reference ? reference.id : connection.id });
         var start = endpoint(connection.from, connection.to), end = endpoint(connection.to, connection.from);
+        if (bench) flow = !!(r && r.valid && !r.wrongCable && bench.branches[connection.branch]);
+        if (pumpRoom) flow = !!(r && r.valid && !r.wrongCable && pumpRoom.branches[connection.branch]);
+        if (fans) flow = !!(r && r.valid && !r.wrongCable && fans.branches[connection.branch]);
+        if (av) flow = !!(r && r.valid && !r.wrongCable && av.branches[connection.branch]);
         if (isShutter) {
           flow = !!(r && r.valid && !r.wrongCable && (tower || sim.shutterState).branches[connection.branch]);
           direction = connection.branch === 'idnet' ? 1 : 0;
         }
-        var points = cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx)
+        var points = av ? AVS.route(start, end, connection, flat.plane) : fans ? fanRoute(start, end, connection) : pumpRoom ? pumpRoute(start, end, connection) : sim.dampers ? damperRoute(start, end, connection) : cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx)
           : isShutter ? shutterRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx) : null;
-        drawInsulatedCable(start, end, cable, flow, idx, { direction: direction, radius: cabinetWire ? 0.004 : lesson.detector ? 0.0105 : tower ? 0.006 : isShutter ? 0.012 : isPbl ? 0.016 : 0.03,
-          compact: isShutter || !!lesson.detector, points: points, orthogonal: !!points });
+        drawRoute(start, end, cable, flow, idx, { direction: direction, muted: mutedDamperWire(cable), smallSignal: flatStyle, radius: cabinetWire ? 0.004 : flatStyle ? 0.012 : isPbl ? 0.016 : 0.03,
+          compact: isShutter || !!lesson.detector || board12, points: points, orthogonal: !!points });
       });
     }
 
+    if (flatStyle) {
+      flat.plan(flatRoutes, roundedRoute);
+      flatRoutes.forEach(function (r) {
+        r.options.curve = r.curve;
+        r.options.gaps = r.gaps;
+        r.mesh = drawInsulatedCable(r.start, r.end, r.wire, r.flow, r.index, r.options);
+        if (!r.options.internal && !r.options.muted) r.mesh.userData.traceKey = r.key;
+      });
+    }
+    updateDamperWirePicker(flatRoutes, board12 || isShutter, I18n);
     calloutAnchors = [
       { label: lesson.sceneType === 'em_exit' ? 'DB AC 220V' : '4100ES FACP', pos: new THREE.Vector3(-2.75, 2.92, -0.25) },
       { label: (lesson.modules && lesson.modules[0]) || 'Terminal Block', pos: new THREE.Vector3(-0.12, 2.05, 0.2) },
@@ -809,7 +1078,10 @@
         }
       }
     }
-    if (tower) {
+    if (board12) {
+      calloutAnchors.splice(1,2);
+      calloutAnchors[0].pos.set(-3.50, 2.72, 0);
+    } else if (tower) {
       calloutAnchors.splice(1, 2,
         { label: '4090-9118 IO', pos: new THREE.Vector3(-0.71, 1.62, 0.12) },
         { label: 'GD40-25A-12P', pos: new THREE.Vector3(-1.60, 2.23, 0.12) });
@@ -861,8 +1133,9 @@
     var svgHtml = '';
     var pillsHtml = '';
 
-    for (var i = 0; i < calloutAnchors.length; i++) {
-      var a = calloutAnchors[i];
+    var anchors = damperWireEnds.length ? damperWireEnds : calloutAnchors;
+    for (var i = 0; i < anchors.length; i++) {
+      var a = anchors[i];
       var v = a.pos.clone().project(camera);
       if (v.z > 1) continue;
       var sx = (v.x * 0.5 + 0.5) * w;
@@ -885,6 +1158,7 @@
     for (var i = 0; i < beads.length; i++) {
       var b = beads[i];
       b.t = (b.t + 1 + 0.0075 * (b.direction || 1)) % 1;
+      if (b.gaps) b.mesh.visible = b.tube.material.opacity === 1 && !b.gaps.some(function (g) { return b.t >= g[0] && b.t <= g[1]; });
       placeSignal(b.mesh, b.curve, b.t, b.direction);
     }
 
@@ -934,6 +1208,11 @@
     camPitch = shutterView || multiShutterView ? 0.19 : detectorView ? 0.12 : 0.44;
     camDist = multiShutterView ? Math.max(9.8, 11.1 / camera.aspect)
       : shutterView ? Math.max(9.4, 9.0 / camera.aspect) : 7.8;
+    if (isDamperBoard()) {
+      camYaw = 0.025;
+      camPitch = 0.055;
+      camDist = damperOverviewDistance();
+    }
     panOffset.set(0, 0, 0);
     updateDetailCables();
     updateCamera();
@@ -943,6 +1222,7 @@
   root.FAWired.Stage3D = {
     init: init,
     renderScene: renderScene,
+    collectLessonTopology: collectLessonTopology,
     rotateLeft: function () { camYaw -= 0.35; updateCamera(); },
     rotateRight: function () { camYaw += 0.35; updateCamera(); },
     zoomIn: function () { camDist = Math.max(1.2, camDist / 1.18); updateCamera(); },

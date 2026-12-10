@@ -25,7 +25,7 @@
 
   root.FAWired.CATALOGUE_DEVICES = [
     {
-      id: '4100es', model: 'Simplex 4100ES', brand: 'Simplex', category: 'panel',
+      id: '4100es', image: 'assets/devices/4100es.webp', model: 'Simplex 4100ES', brand: 'Simplex', category: 'panel',
       name: { vi: 'Tủ trung tâm báo cháy địa chỉ Simplex 4100ES', zh: 'Simplex 4100ES 智慧型火警受信總機', en: '4100ES Addressable Fire Alarm Control Panel' },
       specs: {
         vi: '120–240 VAC · ES-PS 4100-5401 · IDNet 2 (250 điểm/SLC) · tủ 3 khoang với khung card PDI và ngăn ắc quy dự phòng',
@@ -42,7 +42,7 @@
       lessonSlug: 'light-a-lamp'
     },
     {
-      id: 'eps-cabinet', model: 'SIMPLEX電源供應器 (Cheng-An)', brand: '承安實業 / Simplex', category: 'panel',
+      id: 'eps-cabinet', image: 'assets/devices/eps-cabinet.webp', model: 'SIMPLEX電源供應器 (Cheng-An)', brand: '承安實業 / Simplex', category: 'panel',
       name: { vi: 'Tủ nguồn phụ 24VDC & Ắc quy dự phòng (EPS)', zh: '自動充電蓄電池組及不斷電裝置', en: '24VDC Auxiliary Power Supply Cabinet (EPS)' },
       specs: {
         vi: '610×400×200 mm · Ắc quy 24V 4.5Ah · 2 ống nghe điện thoại chữa cháy · Ngõ ra 24VDC Bus (P/S/SS/R/G)',
@@ -76,7 +76,7 @@
       lessonSlug: 'co2-suppression'
     },
     {
-      id: '4090-9001', model: '4090-9001 (IM)', brand: 'Simplex', category: 'module',
+      id: '4090-9001', image: 'assets/devices/4090-9001.webp', model: '4090-9001 (IM)', brand: 'Simplex', category: 'module',
       name: { vi: 'Module giám sát ngõ vào địa chỉ (Supervised IAM)', zh: '監視模組 4090-9001 (IM)', en: 'Supervised Individual Addressable Module (IAM)' },
       specs: {
         vi: 'Cấp nguồn trực tiếp từ IDNet (0.8 mA standby, 1 địa chỉ) · Kích thước 40×44×32 mm · Đế âm đơn',
@@ -110,7 +110,7 @@
       lessonSlug: 'magnetic-door-lock'
     },
     {
-      id: '4090-9101', model: '4090-9101 (MM)', brand: 'Simplex', category: 'module',
+      id: '4090-9101', image: 'assets/devices/4090-9101.webp', model: '4090-9101 (MM)', brand: 'Simplex', category: 'module',
       name: { vi: 'Module chuyển đổi vùng đầu báo thường (Monitor ZAM)', zh: '傳統模組 / 訊號轉換模組 4090-9101 (MM)', en: 'Class B Monitor Zone Adapter Module (ZAM)' },
       specs: {
         vi: 'Class B · 105 × 105 × 35 mm · vỏ nhựa đen, tấm gá thép mạ kẽm · 18,9–32 VDC · 16 mA giám sát / 72 mA báo động tối đa @ 24 VDC · một địa chỉ IDNet/MAPNET II',
@@ -123,7 +123,7 @@
       lessonSlug: 'zam-conventional'
     },
     {
-      id: '4090-9118', model: '4090-9118 (IO)', brand: 'Simplex', category: 'module',
+      id: '4090-9118', image: 'assets/devices/4090-9118.webp', model: '4090-9118 (IO)', brand: 'Simplex', category: 'module',
       name: { vi: 'Module Giám sát & Điều khiển kết hợp (Relay IAM w/ T-Sense)', zh: '監視控制模組 4090-9118 (IO)', en: 'Relay IAM with Supervised T-Sense Input' },
       specs: {
         vi: 'Nguồn IDNet (1 địa chỉ, 2 điểm con) · Rơ-le 2A @ 30VDC / 0.5A @ 120VAC · 105×105×35 mm',
@@ -226,7 +226,7 @@
       lessonSlug: 'multi-shutter-relays'
     },
     {
-      id: '4098-9714', model: '4098-9714 + 4098-9792', brand: 'Simplex', category: 'sensor',
+      id: '4098-9714', image: 'assets/devices/4098-9714.webp', model: '4098-9714 + 4098-9792', brand: 'Simplex', category: 'sensor',
       name: { vi: 'Đầu báo khói quang địa chỉ TrueAlarm & Đế chuẩn', zh: '定址式光電偵煙探測器 4098-9714', en: 'TrueAlarm Analog Photoelectric Smoke Sensor' },
       specs: {
         vi: 'IDNet 24–40VDC (400µA typ) · 7 mức nhạy (0.2%–3.7%/ft) · Ø124×54 mm · Nhựa Frost White',
@@ -243,7 +243,7 @@
       lessonSlug: 'smoke-co-sensor'
     },
     {
-      id: '4098-9794', model: '4098-9794 + 4098-9714', brand: 'Simplex', category: 'sensor',
+      id: '4098-9794', image: 'assets/devices/4098-9794.webp', model: '4098-9794 + 4098-9714', brand: 'Simplex', category: 'sensor',
       name: { vi: 'Đầu báo khói địa chỉ với đế còi', zh: '定址偵煙探測器及蜂鳴器底座', en: 'Addressable Smoke Detector with Sounder Base' },
       specs: '4098-9794 · piezo 88 dBA · 20 mA · 24 VDC / NAC',
       pinout: { vi: 'Line L cho IDNet; Z+/Z− cho đế còi theo DWG bài 2.', zh: 'L 為 IDNet，Z+/Z− 為蜂鳴器底座電源，依配線圖。', en: 'Line L for IDNet; Z+/Z− for the sounder supply per lesson 2 DWG.' },
@@ -252,7 +252,7 @@
       lessonSlug: 'smoke-co-sensor'
     },
     {
-      id: '4098-9733', model: '4098-9733E + 4098-9792E', brand: 'Simplex', category: 'sensor',
+      id: '4098-9733', image: 'assets/devices/4098-9733.webp', model: '4098-9733E + 4098-9792E', brand: 'Simplex', category: 'sensor',
       name: { vi: 'Đầu báo nhiệt địa chỉ (Cố định 57.2°C/68°C & Gia tăng)', zh: '定址式差動/定溫探測器 4098-9733', en: 'TrueAlarm Analog Heat Sensor' },
       specs: {
         vi: 'IDNet 400µA · Chọn 135°F/155°F + ROR 15°F/20°F/phút · Ø124×60 mm',
@@ -269,7 +269,7 @@
       lessonSlug: 'zam-conventional'
     },
     {
-      id: 'cm-wt32l', model: 'CM-WT32L', brand: 'Chung Mei', category: 'sensor',
+      id: 'cm-wt32l', image: 'assets/devices/cm-wt32l.webp', model: 'CM-WT32L', brand: 'Chung Mei', category: 'sensor',
       name: { vi: 'Đầu báo khói quang thường', zh: '傳統光電式偵煙探測器', en: 'Conventional Photoelectric Smoke Detector' },
       specs: 'Ø101 × 49 mm · 24 VDC / 25 mA',
       pinout: 'L1/C1 → L2/C2 · MM 4090-9101',
@@ -278,7 +278,7 @@
       lessonSlug: 'smoke-co-sensor'
     },
     {
-      id: 'cm-ws25l', model: 'CM-WS25L', brand: 'Chung Mei', category: 'sensor',
+      id: 'cm-ws25l', image: 'assets/devices/cm-ws25l.webp', model: 'CM-WS25L', brand: 'Chung Mei', category: 'sensor',
       name: { vi: 'Đầu báo nhiệt gia tăng thường', zh: '傳統差動式探測器', en: 'Conventional Rate-of-rise Heat Detector' },
       specs: 'Ø101 × 44 mm · 24 VDC / 30 mA',
       pinout: 'L1/C1 → L2/C2 · MM 4090-9101',
@@ -294,7 +294,7 @@
       lessonSlug: 'gas-leak-detector'
     },
     {
-      id: '4081-eols', model: '4081-9002 / 9004 / 9008', brand: 'Simplex', category: 'sensor',
+      id: '4081-eols', image: 'assets/devices/4081-eols.webp', model: '4081-9002 / 9004 / 9008', brand: 'Simplex', category: 'sensor',
       name: { vi: 'Bộ điện trở cuối tuyến (EOL: 3.3kΩ, 6.8kΩ, 10kΩ, 4.7k+1.8kΩ)', zh: '終端電阻組 (3.3KΩ / 6.8KΩ / 10KΩ)', en: 'End-of-Line (EOL) Supervisory Resistors' },
       specs: '4081-9002: 3.3kΩ 1W (MM) | 4081-9004: 6.8kΩ 1/2W (IM/IO) | 4081-9008: 10kΩ 1/2W (NAC/Shutter)',
       pinout: {
@@ -307,7 +307,7 @@
       lessonSlug: 'dual-smoke-dampers'
     },
     {
-      id: 'combo-box', model: 'PBL · 4099-9004 · CM-FL1', brand: 'Simplex / Chung Mei', category: 'field',
+      id: 'combo-box', image: 'assets/devices/combo-box.webp', model: 'PBL · 4099-9004 · CM-FL1', brand: 'Simplex / Chung Mei', category: 'field',
       name: { vi: 'Hộp báo cháy tổng hợp PBL', zh: 'PBL 火警綜合盤', en: 'PBL Fire Alarm Combination Box' },
       specs: {
         vi: 'Hộp âm thép tấm 1,6 mm · tấm đế · domino GD40-25A-12P · tay kéo Simplex 4099-9004 · ổ điện thoại · đèn CM-FL1 24 VDC / 12 mA',
@@ -320,7 +320,7 @@
       lessonSlug: 'light-a-lamp'
     },
     {
-      id: 'pbl-domino', model: domino.model, brand: 'Great Dragon Electrical', category: 'field',
+      id: 'pbl-domino', image: 'assets/devices/pbl-domino.webp', model: domino.model, brand: 'Great Dragon Electrical', category: 'field',
       name: { vi: 'Domino PBL 12 cực, nắp trong suốt', zh: 'PBL 12 極端子台（透明蓋）', en: 'PBL 12-pole terminal block with clear cover' },
       specs: {
         vi: domino.rating + ' · bước 12 mm · ' + dominoDimensions + ' · tâm lỗ 152 mm · dây bện AWG 12–22 · vít M4',
@@ -331,6 +331,78 @@
       eol: NONE_EOL,
       source: '3. DOMINO.pdf (3-37)',
       lessonSlug: 'light-a-lamp'
+    },
+    {
+      id: 'xckd2118n12', image: 'assets/devices/xckd2118n12.webp', model: 'XCKD2118N12', brand: 'Schneider Electric', category: 'field',
+      name: { vi: 'Công tắc hành trình cần gạt con lăn', zh: '滾輪搖臂限位開關', en: 'Roller lever limit switch' },
+      specs: { vi: 'Thân kim loại 30 × 30 × 73 mm · con lăn nhựa', zh: '金屬本體 30 × 30 × 73 mm · 塑膠滾輪', en: '30 × 30 × 73 mm metal body · plastic roller' },
+      pinout: '13–14 NO · 21–22 NC', eol: '6.8 kΩ (13–14)',
+      source: 'Schneider Electric · Limit Switches · 21-14 · Table 21.17', lessonSlug: 'multi-shutter-relays'
+    },
+    {
+      id: 'ly2nj', image: 'assets/devices/ly2nj.webp', model: 'LY2NJ / PYF08A', brand: 'Omron', category: 'field',
+      name: { vi: 'Rơ-le trung gian 8 chân và đế cắm', zh: '八腳中間繼電器與底座', en: 'Eight-pin relay and socket' },
+      specs: 'LY2N-J DC24 · 24 VDC · DPDT · PYF08A',
+      pinout: '13–14 (coil) · 1/5/9, 4/8/12 (NC/NO/COM)', eol: NONE_EOL,
+      source: 'Omron LYJ · IC321GC-zh · Omron Common Sockets PYF08A', lessonSlug: 'multi-shutter-relays'
+    },
+    {
+      id: 'c1-a6-03-01', image: 'assets/devices/c1-a6-03-01.webp', model: 'C1-A6-03-01', brand: '60A', category: 'field',
+      name: { vi: 'Cụm cửa cuốn chống cháy và tủ điều khiển', zh: '防火鐵捲門與控制盤', en: 'Fire shutter and control cabinet' },
+      specs: { vi: 'Tủ điều khiển 500 × 500 mm theo kích thước dự án', zh: '專案控制箱 500 × 500 mm', en: 'Project cabinet 500 × 500 mm' },
+      pinout: 'L+/L− · DOWN NO/NC/COM · FB NO/COM', eol: '10 kΩ (L+/L−)',
+      source: '7. CUA SAP.pdf · 2.SO DO DAU DAY CUA SAP.dwg', lessonSlug: 'parking-fire-shutter'
+    },
+    {
+      id: 'sy-m-01ul', model: 'SY-M-01UL', image: 'assets/devices/sy-m-01ul.webp', brand: '上宜 Shang Yi', category: 'field',
+      name: { vi: 'Bộ truyền động van · mẫu tham khảo', zh: '閘門驅動馬達 · 外形參考', en: 'Damper actuator · form reference' },
+      specs: { vi: '24 VDC · mở và hồi vị bằng động cơ', zh: 'DC24V · 馬達開啟及復歸', en: '24 VDC · motorized opening and return' },
+      pinout: '6.1 DAMPER · 關 / 共 / 開 · FB A/B', eol: 'IO · 6.8 kΩ',
+      source: 'Shang Yi · SY-M-01UL', url: 'https://shang-yi.com.tw/index.php?id=23&tpl=products_info', lessonSlug: 'dual-smoke-dampers'
+    },
+    {
+      id: 'sy-p-001', model: 'SY-P-001', image: 'assets/devices/sy-p-001.webp', brand: '上宜 Shang Yi', category: 'field',
+      name: { vi: 'Nút mở van tại chỗ · mẫu tham khảo', zh: '排煙手動開關 · 外形參考', en: 'Manual station · form reference' },
+      specs: { vi: 'Mặt nút 70 × 120 mm theo hình catalogue', zh: '型錄面板 70 × 120 mm', en: '70 × 120 mm faceplate in catalogue illustration' },
+      pinout: '6.1 DAMPER · 1 (+) / 2 (−) / 3 COM / 4 NO / 5 NC', eol: 'IM · 6.8 kΩ',
+      source: 'Shang Yi · SY-P-001', url: 'https://shang-yi.com.tw/index.php?id=23&tpl=products_info', lessonSlug: 'dual-smoke-dampers'
+    },
+    {
+      id: 'sad-t8', model: 'SAD-T8', image: 'assets/devices/sad-t8.webp', brand: 'System Fan', category: 'field',
+      name: { vi: 'Quạt hướng trục thân tròn (quạt hút khói / cấp khí bù)', zh: '圓筒軸流風機（排煙機 / 補風機）', en: 'Round-case axial fan (smoke exhaust / make-up air)' },
+      specs: { vi: 'Truyền động trực tiếp · 3–4 kW · 4 cực · 380 V · 29 000–42 000 m³/h · 130–280 Pa · Ø800 · động cơ chịu nhiệt 250–300 °C / 2 h', zh: '直結傳動 · 3–4 kW · 4 極 · 380 V · 29 000–42 000 m³/h · 130–280 Pa · Ø800 · 耐熱馬達 250–300 °C / 2 h', en: 'Direct drive · 3–4 kW · 4-pole · 380 V · 29,000–42,000 m³/h · 130–280 Pa · Ø800 · fire-rated motor 250–300 °C / 2 h' },
+      pinout: '3φ 380 V từ tủ điều khiển quạt', eol: '—',
+      source: 'DS-25001-2 · FAN.pdf (SAD-TNo, tr. 21–23)', url: 'https://www.systemfan.vn', lessonSlug: 'smoke-exhaust-fan'
+    },
+    {
+      id: 'fan-control-panel', model: '排煙風機控制盤', brand: '7. FAN.dwg', category: 'field',
+      name: { vi: 'Tủ điều khiển quạt hút khói · mô hình minh họa', zh: '排煙風機控制盤 · 示意模型', en: 'Smoke fan control panel · illustrative model' },
+      specs: { vi: 'Contactor, rơ-le nhiệt, công tắc Tay / Tắt / Tự động, đèn Chạy / Sự cố', zh: '接觸器、積熱電驛、手動/停止/自動切換開關、運轉/故障指示燈', en: 'Contactor, overload relay, Hand / Off / Auto selector, Run / Trip lamps' },
+      pinout: '啟動點 START1/2 · 運轉監視 RUN1/2 · 故障監視 FLT1/2', eol: 'IO 1/2 · IM 3/4 · 6.8 kΩ trong tủ',
+      source: '7. FAN.dwg · CAU_HOI_BAI_13_FAN.md', lessonSlug: 'smoke-exhaust-fan'
+    },
+    {
+      id: 'cen-at-supply-diffuser', model: 'SAG 600×600 + OBD', brand: 'CEN-AT · Revit family', category: 'field',
+      name: { vi: 'Miệng cấp gió vuông + van OBD (van lấy gió)', zh: '方形送風口 + OBD 對開風門 (進風)', en: 'Square supply diffuser + OBD (make-up air)' },
+      specs: { vi: 'Mặt 600 mm nhôm trắng RAL 9010 · 4 hướng thổi · plenum tôn mạ kẽm 550 × 350 mm · cổ tròn bên hông · 100–600 m³/h', zh: '面板 600 mm 白色鋁 RAL 9010 · 四向出風 · 鍍鋅靜壓箱 550 × 350 mm · 側面圓形接口 · 100–600 m³/h', en: '600 mm white aluminium face RAL 9010 · 4-way throw · 550 × 350 mm galvanized plenum · round side collar · 100–600 m³/h' },
+      pinout: 'SAG / OAG / RAG 600×600 + OBD', eol: '—',
+      source: 'DS-25001-2 · CEN-AT-SUPPLY DIFFUSER.rfa', lessonSlug: 'dual-smoke-dampers'
+    },
+    {
+      id: 'cen-at-egg-crate', model: 'SEG 600×800', brand: 'CEN-AT · Revit family', category: 'field',
+      name: { vi: 'Cửa gió kiểu sọt trứng (van hút khói)', zh: '蛋格型風口 (排煙)', en: 'Egg-crate grille (smoke exhaust)' },
+      specs: { vi: 'Ống gió 800 × 600 · mặt 850 × 650 · cổ 790 × 590 · lưới 26 × 20 ô. Các cỡ khác: 700 × 400, 600 × 600', zh: '風管 800 × 600 · 面板 850 × 650 · 頸部 790 × 590 · 26 × 20 格。其他：700 × 400、600 × 600', en: 'Duct 800 × 600 · face 850 × 650 · neck 790 × 590 · 26 × 20 cells. Other sizes: 700 × 400, 600 × 600' },
+      pinout: 'SEG 600×800 / 400×700 / 600×600', eol: '—',
+      source: 'DS-25001-2 · CEN-AT-EGG-CRATE GRILLE.rfa', lessonSlug: 'dual-smoke-dampers'
+    },
+    {
+      id: 'evergush-ff', model: 'EVERGUSH FF-series', image: 'assets/devices/evergush-ff.webp', brand: 'EVERGUSH · Asia Automatic Pump', category: 'field',
+      name: { vi: 'Cụm bơm chữa cháy + tủ điều khiển bơm', zh: '消防泵浦組 + 泵浦控制盤', en: 'Fire pump set + pump control panel' },
+      specs: { vi: '50 Hz · bơm ly tâm XA-series 7,5–75 kW · bơm bù áp, bình áp · mặt tủ: đèn Run / Stop / Overload, vôn kế, ampe kế, công tắc Manual / Stop / Auto',
+        zh: '50 Hz · XA 系列端吸離心泵 7.5–75 kW · 穩壓泵、壓力罐 · 盤面：Run／Stop／Overload 指示燈、電壓表、電流表、Manual／Stop／Auto 切換開關',
+        en: '50 Hz · XA-series end-suction pump 7.5–75 kW · jockey pump, pressure tank · panel: Run / Stop / Overload lamps, voltmeter, ammeter, Manual / Stop / Auto selector' },
+      pinout: '4. PHONG BOM · START1/2 · STOP1/2 (IO 6–7) · RUN · LOW (IO 1–2) · OVL · PWR (IM 3–4)', eol: '6.8 kΩ × 4 · trong tủ bơm / inside the panel',
+      source: 'DS-25001-2 · PUMPSET.pdf', lessonSlug: 'fire-pump'
     },
     {
       id: 'horn-strobe', model: 'HRL / SSM24-6', brand: 'System Sensor', category: 'field',
@@ -346,21 +418,32 @@
       lessonSlug: 'horn-strobe'
     },
     {
-      id: 'ps10-1a', model: 'POTTER PS10-1A + OS&Y', brand: 'Potter / Protector', category: 'field',
-      name: { vi: 'Công tắc áp lực dòng chảy Sprinkler & Công tắc giám sát van', zh: '流水檢知壓力開關 PS10-1A & 制水閥開關', en: 'Sprinkler Waterflow Pressure Switch & Tamper' },
-      specs: {
-        vi: 'Cụm van báo động Protector · Cáp MS 1.2mm×2C HR · Còi cục bộ MS_SR 24VDC',
-        zh: 'Protector 自動警報逆止閥組 · MS 線 1.2mm×2C HR · 現場蜂鳴器 MS_SR 24VDC',
-        en: 'Protector Alarm Check Valve trim · MS 1.2mm×2C HR cable · Local 24VDC buzzer MS_SR'
-      },
-      pinout: {
-        vi: 'PS10 -> 4090-9118 (1,2 + 6.8kΩ) | Van -> 4090-9001 (3,4 + 6.8kΩ) | Còi -> 4090-9118 (6-7)',
-        zh: 'PS10 -> 4090-9118 (1,2 + 6.8kΩ) | 制水閥 -> 4090-9001 (3,4 + 6.8kΩ) | 蜂鳴器 -> 4090-9118 (6-7)',
-        en: 'PS10 -> 4090-9118 (1,2 + 6.8kΩ) | Tamper -> 4090-9001 (3,4 + 6.8kΩ) | Buzzer -> 4090-9118 (6-7)'
-      },
-      eol: '2 × 6.8 kΩ',
-      source: '4. SO DO DAU DAY / TT-2506068 p.11 & DS-25001',
-      lessonSlug: 'sprinkler-waterflow'
+      id: 'protector-h100', model: 'PROTECTOR Model H · H100-FF', image: 'assets/devices/protector-h100.webp', brand: 'PROTECTOR 承弘', category: 'field',
+      name: { vi: 'Van báo động 流水檢知裝置 (alarm valve)', zh: '流水檢知裝置 (自動警報逆止閥)', en: 'Alarm valve (water flow detector)' },
+      specs: { vi: '100 NB · mặt bích ANSI 150 · lắp đứng · trim áp biến thiên + bình trễ RC-9 · 0,15–1,75 MPa', zh: '100 NB · ANSI 150 法蘭 · 垂直安裝 · 變壓配件 + 延遲室 RC-9 · 0.15–1.75 MPa', en: '100 NB · ANSI 150 flanges · vertical · variable-pressure trim + RC-9 retard chamber · 0.15–1.75 MPa' },
+      pinout: { vi: 'Thiết bị thủy lực · công tắc áp lực gắn trên trim', zh: '水力設備 · 壓力開關裝於配件', en: 'Hydraulic device · pressure switch mounted on the trim' }, eol: '—',
+      source: 'DS-25001-2 · ALARM VALVE.pdf (3-2, 3-10-4, 3-11)', lessonSlug: 'sprinkler-waterflow'
+    },
+    {
+      id: 'tps10x2', model: 'TYCO TPS10X2', image: 'assets/devices/tps10x2.webp', brand: 'TYCO · Johnson Controls', category: 'field',
+      name: { vi: 'Công tắc áp lực 壓力開關', zh: '壓力開關', en: 'Waterflow pressure switch' },
+      specs: { vi: '2 bộ SPDT · tác động 4–8 psi · 10 A 125/250 VAC, 2,5 A 30 VDC · ren 1/2" NPT · IP66', zh: '雙 SPDT · 4–8 psi 動作 · 10 A 125/250 VAC、2.5 A 30 VDC · 1/2" NPT · IP66', en: 'Two SPDT sets · 4–8 psi · 10 A 125/250 VAC, 2.5 A 30 VDC · 1/2" NPT · IP66' },
+      pinout: '4.1 ALARM VALVE · + / − → IO 1 / 2', eol: { vi: '6,8 kΩ trong hộp công tắc', zh: '6.8 kΩ 位於開關盒內', en: '6.8 kΩ inside the switch' },
+      source: 'DS-25001-2 · PRESSURE SWITCH.pdf (TFP2110, 3-96…3-101)', lessonSlug: 'sprinkler-waterflow'
+    },
+    {
+      id: 't-1425-dosy-2', model: 'DUYAR T-1425 + DOSY-2', image: 'assets/devices/t-1425-dosy-2.webp', brand: 'DUYAR', category: 'field',
+      name: { vi: 'Van chặn OS&Y 制水閥 + công tắc giám sát DOSY-2', zh: '制水閥 OS&Y + 監視開關 DOSY-2', en: 'OS&Y gate valve + DOSY-2 supervisory switch' },
+      specs: { vi: 'Ty van trồi (rising stem) DN65–200 · DOSY-2: 10 A 125/250 VAC, 2,5 A 24 VDC · UL/FM', zh: '明桿閘閥 DN65–200 · DOSY-2：10 A 125/250 VAC、2.5 A 24 VDC · UL/FM', en: 'Rising-stem gate valve DN65–200 · DOSY-2: 10 A 125/250 VAC, 2.5 A 24 VDC · UL/FM' },
+      pinout: '4.1 ALARM VALVE · COM → IM 4 · NO → IM 3', eol: { vi: '6,8 kΩ trong hộp DOSY-2', zh: '6.8 kΩ 位於 DOSY-2 盒內', en: '6.8 kΩ inside DOSY-2' },
+      source: 'DS-25001-2 · GATE VALVE.pdf', lessonSlug: 'sprinkler-waterflow'
+    },
+    {
+      id: 'cm-fb4', model: 'Chung Mei CM-FB4', image: 'assets/devices/cm-fb4.webp', brand: '中美 Chung Mei', category: 'field',
+      name: { vi: 'Chuông báo cháy (蜂鳴器 / alarm bell)', zh: '火警警鈴 (蜂鳴器)', en: 'Fire alarm bell (buzzer)' },
+      specs: { vi: '24 VDC 40 mA · Ø102 mm · thép 1,8 mm · 340 g · ≥ 90 dB/m · đỏ', zh: '24 VDC 40 mA · Ø102 mm · 1.8 mm 鋼板 · 340 g · 90 dB/M 以上 · 紅色', en: '24 VDC 40 mA · Ø102 mm · 1.8 mm steel · 340 g · ≥ 90 dB/m · red' },
+      pinout: '4.1 ALARM VALVE · + ← IO 7 · − ← DOM S− (MS)', eol: '—',
+      source: 'DS-25001-2 · BUZZER.pdf (3-19)', lessonSlug: 'sprinkler-waterflow'
     },
     {
       id: 'deluge-zone', model: 'RFD-3000 + PROC023 + 一齊開放閥', brand: 'Simplex / Protector', category: 'deluge_co2',
@@ -431,4 +514,20 @@
       lessonSlug: 'em-exit-radio'
     }
   ];
+  // Match the installed equipment to its single catalogue record in every lesson.
+  root.FAWired.lessonDevices = function (lesson) {
+    var tags = lesson.modules.join(' ').toLowerCase();
+    var models = new Set();
+    if (lesson.sceneType !== 'em_exit') models.add('4100es');
+    var topo = root.FAWired.Stage3D.collectLessonTopology(lesson);
+    topo.modules.forEach(function (module) { models.add(root.FAWired.StageModels.PIN_DEFS[module.type].model); });
+    if (topo.eps) models.add('eps-cabinet');
+    if (lesson.sceneType === 'pbl') models.add('combo-box');
+    if (topo.fieldStrip || topo.other.length || lesson.detector ||
+        ['pbl', 'multi_shutter', 'dual_dampers'].includes(lesson.sceneType)) models.add('pbl-domino');
+    if (lesson.sceneType === 'dual_dampers' || lesson.eolValue || /shutter/.test(lesson.sceneType)) models.add('4081-eols');
+    return root.FAWired.CATALOGUE_DEVICES.filter(function (dev) {
+      return models.has(dev.id) || tags.includes(dev.id);
+    });
+  };
 })(window);

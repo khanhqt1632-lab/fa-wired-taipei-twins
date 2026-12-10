@@ -89,7 +89,7 @@
 
       if (matchedIdx >= 0) {
         var expectedCode = reqs[matchedIdx].code || lesson.cableCode || 'L';
-        var wrongCable = w.code !== expectedCode;
+        var wrongCable = reqs[matchedIdx].cableSpecified !== false && w.code !== expectedCode;
         matchedReq[matchedIdx] = { wrongCable: wrongCable };
         earnedPoints += wrongCable ? 0.85 : 1.0;
         wireResults.push({ id: w.id, from: w.from, to: w.to, code: w.code, valid: true, wrongCable: wrongCable, expectedCode: expectedCode });
@@ -228,7 +228,7 @@
     var rawScore = totalChecks > 0 ? ((earnedPoints - wrongCount * 0.25) / totalChecks) * 100 : 100;
     var score = Math.max(0, Math.min(100, Math.round(rawScore)));
     var allComplete = matchedCount === reqs.length && wrongCount === 0 && eolOk;
-    if (lesson.sceneType === 'pbl' || lesson.sceneType === 'fire_shutter' || lesson.sceneType === 'multi_shutter' || lesson.detector) allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
+    if (lesson.sceneType === 'dual_dampers' || lesson.sceneType === 'alarm_valve' || lesson.sceneType === 'fan_panel' || lesson.sceneType === 'pump_room' || lesson.sceneType === 'pbl' || lesson.sceneType === 'fire_shutter' || lesson.sceneType === 'multi_shutter' || lesson.detector) allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
     var allPerfect = allComplete && (lesson.eolValue > 0 || eolNum === 0);
 
     if (allPerfect) {
@@ -256,6 +256,10 @@
     if (lesson.eolValue > 0 && !eolOk) overrides.eolFault = 'open';
     if (lesson.sceneType === 'fire_shutter') overrides.shutterMissing = missingBranches;
     if (lesson.sceneType === 'multi_shutter') overrides.towerMissing = missingBranches;
+    if (lesson.sceneType === 'dual_dampers') overrides.damperMissing = missingBranches;
+    if (lesson.sceneType === 'alarm_valve') overrides.valveMissing = missingBranches;
+    if (lesson.sceneType === 'fan_panel') overrides.fanMissing = missingBranches;
+    if (lesson.sceneType === 'pump_room') overrides.pumpMissing = missingBranches;
     if (lesson.detector) {
       if (missingBranches.bus || missingBranches.mm) overrides.idnetOn = false;
       if (missingBranches.mm) overrides.mmConnected = false;
@@ -304,7 +308,7 @@
       'Circuit normal · IDNet SLC & EOL supervision stable.'
     );
     var parts = [];
-    var detectorState = null, shutterState = null, tower = null;
+    var detectorState = null, shutterState = null, tower = null, dampers = null, pumpRoom = null, fans = null, alarmValve = null, avMaths = null;
     var relayEnergized = false;
     var loadActive = false;
 
@@ -487,16 +491,196 @@
         ];
         break;
 
+      case 'pump_room': {
+        // Lesson 10 · 4. SO DO DAU DAY PHONG BOM.dwg. Dry contacts only; the pump panel powers its own controls.
+        var pg = s.pumpMissing || {};
+        var pBus = !!idnetV && !pg.bus;
+        var latchedFire = !!(s.panelLatched || s.fireInput) && pBus;
+        var startClosed = latchedFire && !pg.start;
+        var stopClosed = pBus && !!s.stopCmd && !pg.stop;
+        var auto = (s.panelMode || 'auto') === 'auto';
+        var panelPower = !s.powerFail;
+        var accepted = startClosed && auto && panelPower;
+        var running = accepted && !stopClosed && !s.overload;
+        var fault = s.lineFault || 'none';
+        function point(id, closed, wireGap, eolGap) {
+          var cut = wireGap || fault === 'cut:' + id;
+          var eolMissing = eolGap || fault === 'eol:' + id;
+          var open = !pBus ? false : cut || (!closed && eolMissing);
+          var reported = pBus && !cut && closed;
+          return { closed: closed, reported: reported, open: open, ohms: !pBus ? '—' : cut ? 'OPEN' : closed ? '≈ 0 Ω' : eolMissing ? 'OPEN' : '6.8 kΩ',
+            current: pBus && !cut && (closed || !eolMissing), eolCurrent: pBus && !cut && !closed && !eolMissing };
+        }
+        var pts = { run: point('run', running, pg.run, pg.eolRun), low: point('low', !!s.lowWater, pg.low, pg.eolLow),
+          ovl: point('ovl', !!s.overload, pg.ovl, pg.eolOvl), pwr: point('pwr', !!s.powerFail, pg.pwr, pg.eolPwr) };
+        var openFault = pBus && ['run', 'low', 'ovl', 'pwr'].some(function (k) { return pts[k].open; });
+        var supervisory = pBus && (pts.low.reported || pts.ovl.reported || pts.pwr.reported);
+        pumpRoom = { eolRemoved: /^eol:/.test(fault) ? fault.slice(4) : '', latched: !!(s.panelLatched || s.fireInput), startClosed: startClosed, stopClosed: stopClosed, auto: auto, accepted: accepted,
+          running: running, panelPower: panelPower, points: pts, openFault: openFault, supervisory: supervisory,
+          branches: { bus: pBus, start: startClosed, stop: stopClosed,
+            run: pts.run.current, low: pts.low.current, ovl: pts.ovl.current, pwr: pts.pwr.current,
+            eolRun: pts.run.eolCurrent, eolLow: pts.low.eolCurrent, eolOvl: pts.ovl.eolCurrent, eolPwr: pts.pwr.eolCurrent } };
+        relayEnergized = startClosed || stopClosed; loadActive = running;
+        dcV = 0;
+        eolText = 'RUN ' + pts.run.ohms + ' · LOW ' + pts.low.ohms + ' · OVL ' + pts.ovl.ohms + ' · PWR ' + pts.pwr.ohms;
+        var faultNames = [pts.low.reported && L('Cạn nước', '缺水', 'Low water'), pts.ovl.reported && L('Quá tải', '過載', 'Overload'),
+          pts.pwr.reported && L('Mất nguồn tủ bơm', '電源故障', 'Power failure')].filter(Boolean).join(', ');
+        if (!pBus) {
+          sysState = 'TROUBLE'; bannerText = L('Mất vòng IDNet: FACP không thấy 4 module phòng bơm.', 'IDNet 迴路中斷：總機無法通訊泵浦室 4 顆模組。', 'IDNet loop lost: the FACP cannot see the four pump-room modules.');
+        } else if (latchedFire) {
+          sysState = 'ALARM';
+          bannerText = (running ? L('BÁO CHÁY · IO#1 6–7 đóng vào 泵浦啟動 · Bơm đang chạy (IO#1 1–2 ≈ 0 Ω).', '火警 · IO#1 6–7 閉合泵浦啟動 · 泵浦運轉中 (IO#1 1–2 ≈ 0 Ω)。', 'FIRE · IO#1 6–7 closed into PUMP START · pump running (IO#1 1–2 ≈ 0 Ω).')
+            : !startClosed ? L('BÁO CHÁY · Chưa có lệnh chạy: kiểm tra dây IO#1 6–7.', '火警 · 啟動指令未送達：檢查 IO#1 6–7。', 'FIRE · start not delivered: check IO#1 6–7.')
+            : !auto ? L('BÁO CHÁY · Đã gửi lệnh chạy nhưng tủ bơm không ở Auto.', '火警 · 已送啟動指令，但泵浦盤不在 Auto。', 'FIRE · start sent but the pump panel is not in Auto.')
+            : !panelPower ? L('BÁO CHÁY · Đã gửi lệnh chạy nhưng tủ bơm mất nguồn.', '火警 · 已送啟動指令，但泵浦盤無電源。', 'FIRE · start sent but the pump panel has no power.')
+            : stopClosed ? L('BÁO CHÁY · Lệnh dừng IO#2 6–7 đang đóng, bơm dừng.', '火警 · IO#2 6–7 停止指令閉合，泵浦停止。', 'FIRE · stop IO#2 6–7 closed, pump stopped.')
+            : L('BÁO CHÁY · Đã gửi lệnh chạy, bơm không chạy: kiểm tra quá tải.', '火警 · 已送啟動指令，泵浦未運轉：檢查過載。', 'FIRE · start sent, pump not running: check overload.'))
+            + (faultNames ? ' · ' + faultNames : '') + (openFault ? L(' · Có mạch giám sát hở', ' · 監視迴路斷線', ' · open supervised circuit') : '');
+        } else if (openFault) {
+          sysState = 'TROUBLE'; bannerText = L('SỰ CỐ: mạch giám sát tủ bơm đọc OPEN (đứt dây hoặc thiếu EOL 6,8 kΩ).', '異常：泵浦監視迴路 OPEN (斷線或缺 6.8 kΩ 終端電阻)。', 'TROUBLE: a pump supervision circuit reads OPEN (cut wire or missing 6.8 kΩ EOL).');
+        } else if (supervisory) {
+          sysState = 'SUPERVISORY'; bannerText = L('GIÁM SÁT TỦ BƠM: ', '泵浦監視：', 'PUMP SUPERVISORY: ') + faultNames;
+        } else if (running) {
+          sysState = 'NORMAL'; bannerText = L('Bơm đang chạy (chạy tay tại tủ) · IO#1 1–2 báo về FACP.', '泵浦運轉中 (現場操作) · IO#1 1–2 回報總機。', 'Pump running (local start) · IO#1 1–2 reports to the FACP.');
+        } else {
+          bannerText = L('Chờ · 4 mạch giám sát đọc 6,8 kΩ · Tủ bơm ở ', '待機 · 4 組監視迴路 6.8 kΩ · 泵浦盤 ', 'Standby · four supervised circuits read 6.8 kΩ · pump panel in ') + (s.panelMode || 'auto').toUpperCase();
+          if (stopClosed) bannerText += L(' · Lệnh dừng đang đóng', ' · 停止指令閉合', ' · stop contact closed');
+        }
+        bannerClass = sysState.toLowerCase();
+        function row(name, detail, on, bad) { return { name: name, detail: detail, status: bad ? 'OPEN' : on ? 'ON' : 'OFF', cls: bad ? 'trouble' : on ? 'live' : 'off' }; }
+        parts = [
+          row('IO#1 6–7 · 泵浦啟動', startClosed ? L('Đóng', '閉合', 'Closed') : L('Mở', '開路', 'Open'), startClosed),
+          row('IO#1 1–2 · 運轉監視', pts.run.ohms, pts.run.reported, pts.run.open),
+          row('IO#2 6–7 · 泵浦停止', stopClosed ? L('Đóng', '閉合', 'Closed') : L('Mở', '開路', 'Open'), stopClosed),
+          row('IO#2 1–2 · 缺水監視', pts.low.ohms, pts.low.reported, pts.low.open),
+          row('IM#1 3–4 · 過載監視', pts.ovl.ohms, pts.ovl.reported, pts.ovl.open),
+          row('IM#2 3–4 · 電源故障', pts.pwr.ohms, pts.pwr.reported, pts.pwr.open),
+          row(L('Tủ bơm', '泵浦盤', 'Pump panel'), (s.panelMode || 'auto').toUpperCase() + ' · ' + (running ? 'RUN' : 'STOP'), running)
+        ];
+        break;
+      }
+      case 'fan_panel': {
+        // Lesson 13 · 7. FAN.dwg. Dry start contact IO 6–7, run contact on IO 1/2, fault contact on IM 3/4,
+        // 6.8 kΩ EOLs inside each panel. One fire command closes both IOs; it latches until the FACP reset.
+        var fgap = s.fanMissing || {};
+        var fbus = !!idnetV && !fgap.bus;
+        var fLatched = !!(s.panelLatched || s.fireInput);
+        var fCommand = fLatched && fbus;
+        var fault = s.fanFault || 'none';
+        var troubles = [];
+        var units = [1, 2].map(function (k) {
+          var mode = s['hoa' + k] || 'auto';
+          var startClosed = fCommand && !fgap['start' + k];
+          var tripped = fault === 'trip' + k;
+          var noRun = fault === 'norun' + k;
+          var runLineOpen = !!fgap['run' + k] || (fault === 'open1' && k === 1);
+          var faultLineOpen = !!fgap['fault' + k] || (fault === 'open2' && k === 2);
+          var wanted = mode === 'hand' || (mode === 'auto' && startClosed);
+          var running = wanted && !tripped && !noRun;
+          var runReported = fbus && running && !runLineOpen;
+          var runOpen = fbus && (runLineOpen || (!running && !!fgap['eolRun' + k]));
+          var faultReported = fbus && tripped && !faultLineOpen;
+          var faultOpen = fbus && (faultLineOpen || (!tripped && !!fgap['eolFault' + k]));
+          var noFeedback = fCommand && !runReported && !runOpen;
+          var name = k === 1 ? L('Quạt hút khói', '排煙機', 'Exhaust fan') : L('Quạt cấp khí bù', '補風機', 'Make-up air fan');
+          if (runOpen) troubles.push(name + ' · ' + L('hở mạch IO 1/2', 'IO 1/2 斷線', 'IO 1/2 open circuit'));
+          if (faultOpen) troubles.push(name + ' · ' + L('hở mạch IM 3/4', 'IM 3/4 斷線', 'IM 3/4 open circuit'));
+          if (faultReported) troubles.push(name + ' · ' + L('rơ-le nhiệt nhảy', '積熱電驛跳脫', 'overload trip'));
+          if (noFeedback) troubles.push(name + ' · ' + L('không có phản hồi chạy', '無運轉回報', 'no run feedback'));
+          return { id: 'FAN' + k, mode: mode, startClosed: startClosed, running: running, tripped: tripped, noRun: noRun,
+            runReported: runReported, faultReported: faultReported, runOpen: runOpen, faultOpen: faultOpen, noFeedback: noFeedback,
+            runOhms: !fbus || runOpen ? 'OPEN' : runReported ? '≈ 0 Ω' : '6.8 kΩ',
+            faultOhms: !fbus || faultOpen ? 'OPEN' : faultReported ? '≈ 0 Ω' : '6.8 kΩ' };
+        });
+        var fBranches = { bus: fbus };
+        units.forEach(function (u, i) {
+          var k = i + 1;
+          fBranches['start' + k] = u.startClosed;
+          fBranches['run' + k] = fbus && !u.runOpen;
+          fBranches['eolRun' + k] = fbus && !u.runOpen && !u.running;
+          fBranches['fault' + k] = fbus && !u.faultOpen;
+          fBranches['eolFault' + k] = fbus && !u.faultOpen && !u.tripped;
+        });
+        fans = { latched: fLatched, command: fCommand, units: units, troubles: troubles, branches: fBranches };
+        dcV = 0; dcMa = 0;
+        loadActive = units.some(function (u) { return u.running; }); relayEnergized = fCommand;
+        eolText = units.map(function (u, i) { return 'IO' + (i + 1) + ' ' + u.runOhms + ' · IM' + (i + 1) + ' ' + u.faultOhms; }).join(' | ');
+        sysState = !fbus ? 'TROUBLE' : fLatched ? 'ALARM' : troubles.length ? 'TROUBLE' : 'NORMAL';
+        bannerClass = sysState.toLowerCase();
+        bannerText = !fbus ? L('Mất vòng IDNet tới các module quạt.', '風機模組 IDNet 迴路中斷。', 'IDNet loop to the fan modules is lost.')
+          : fLatched ? L('FACP giữ lệnh chạy quạt · IO1, IO2 đóng 6–7.', '總機保持風機啟動命令 · IO1、IO2 閉合 6–7。', 'Fan start latched · IO1 and IO2 close 6–7.')
+            + (troubles.length ? ' ⚠ ' + troubles.join(' · ') : '')
+          : troubles.length ? L('Sự cố: ', '故障：', 'Trouble: ') + troubles.join(' · ')
+          : units.some(function (u) { return u.running; }) ? L('Chờ · Có quạt đang chạy ở chế độ Tay.', '待機 · 有風機以手動運轉。', 'Standby · a fan runs in Hand.')
+          : L('Chờ · Hai quạt dừng, các mạch giám sát 6,8 kΩ bình thường.', '待機 · 兩台風機停止，6.8 kΩ 監視正常。', 'Standby · both fans stopped, 6.8 kΩ supervision normal.');
+        var modeText = { auto: L('Tự động', '自動', 'Auto'), off: L('Tắt', '停止', 'Off'), hand: L('Tay', '手動', 'Hand') };
+        parts = [];
+        units.forEach(function (u, i) {
+          var k = i + 1, name = k === 1 ? L('Quạt hút khói 排煙機', '排煙機', 'Exhaust fan 排煙機') : L('Quạt cấp khí bù 補風機', '補風機', 'Make-up fan 補風機');
+          parts.push({ name: name, detail: modeText[u.mode] + ' · ' + (u.tripped ? 'TRIP' : u.running ? 'RUN' : 'STOP'),
+            status: u.tripped ? 'TROUBLE' : u.running ? 'ON' : 'OFF', cls: u.tripped ? 'trouble' : u.running ? 'live' : 'off' });
+          parts.push({ name: 'IO' + k + ' 6–7 · 1/2', detail: (u.startClosed ? '6–7 ✓' : '6–7 ✗') + ' · ' + u.runOhms,
+            status: u.runOpen || u.noFeedback ? 'TROUBLE' : u.runReported ? 'ON' : 'OK', cls: u.runOpen || u.noFeedback ? 'trouble' : u.runReported ? 'live' : 'ok' });
+          parts.push({ name: 'IM' + k + ' 3/4 · 故障', detail: u.faultOhms,
+            status: u.faultOpen || u.faultReported ? 'TROUBLE' : 'OK', cls: u.faultOpen || u.faultReported ? 'trouble' : 'ok' });
+        });
+        break;
+      }
+      case 'alarm_valve': {
+        // Bài 9: AlarmValveScene.evaluate (js/engine/alarm-valve-scene.js)
+        var avr = root.FAWired.AlarmValveScene.evaluate(lesson, s, idnetV, dcV);
+        alarmValve = avr.state; sysState = avr.sysState; bannerClass = avr.bannerClass; bannerText = avr.bannerText;
+        parts = avr.parts; eolText = avr.eolText; loadActive = avr.loadActive; relayEnergized = avr.relayEnergized; dcMa = avr.dcMa; avMaths = avr.maths;
+        break;
+      }
+
+      case 'dual_dampers': {
+        var gap = s.damperMissing || {}, single = !!lesson.single;
+        var bus = !!idnetV && !gap.bus;
+        var manual = bus && !gap.manual && !!s.manualPress;
+        var latched = !!(s.panelLatched || s.fireInput || manual);
+        var command = latched && bus;
+        var supply = !!dcV && !gap.supply;
+        var drive = supply && !gap.feed && !gap.common && !(command ? gap.open : gap.close);
+        var downstream = drive && !gap.linkCOM && !(command ? gap.linkOPEN : gap.linkCLOSE);
+        var indication = !single && command && downstream && !gap.indicator;
+        var inlet = !single && !!s.inletOpen && !s.inletJam, exhaust = !!s.exhaustOpen && !s.exhaustJam;
+        var reported = bus && !gap.feedback && (single ? exhaust : inlet || (exhaust && !gap.fbLink));
+        var imReported = bus && !gap.manual && (manual || indication);
+        dampers = { latched: latched, manual: manual, command: command, inlet: inlet, exhaust: exhaust,
+          inletTarget: single || s.inletJam ? false : drive ? command : inlet,
+          exhaustTarget: s.exhaustJam ? false : downstream ? command : exhaust,
+          reported: reported, imReported: imReported, indication: indication,
+          valveOhms: gap.feedback ? 'OPEN' : reported ? '≈ 0 Ω' : gap.eolValve ? 'OPEN' : '6.8 kΩ',
+          stationOhms: gap.manual ? 'OPEN' : imReported ? '≈ 0 Ω' : gap.eolPush ? 'OPEN' : '6.8 kΩ',
+          branches: { bus: bus, supply: supply, feed: supply, common: drive, close: drive && !command, open: drive && command,
+            linkCLOSE: downstream && !command, linkOPEN: downstream && command, linkCOM: downstream, indicator: indication,
+            park: downstream && !command, feedback: reported, fbLink: exhaust && !gap.fbLink, manual: imReported,
+            eolValve: bus && !gap.feedback && !gap.eolValve && !reported, eolPush: bus && !gap.manual && !gap.eolPush && !imReported } };
+        loadActive = drive && command; relayEnergized = command;
+        eolText = 'IO ' + dampers.valveOhms + ' · IM ' + dampers.stationOhms;
+        sysState = !bus || !supply ? 'TROUBLE' : latched ? 'ALARM' : 'NORMAL';
+        bannerClass = sysState.toLowerCase();
+        bannerText = !bus || !supply ? L('Kiểm tra IDNet và nguồn EPS 24 VDC.', '檢查 IDNet 與 EPS 24 VDC。', 'Check IDNet and the 24 VDC EPS.')
+          : !latched ? L('Chờ · IO cấp lệnh Đóng.', '待機 · IO 關閉命令。', 'Standby · IO selects CLOSE.')
+          : reported ? (single ? L('FACP giữ lệnh Mở · IO đã nhận tiếp điểm 移報.', '總機保持開啟命令 · IO 已收到移報。', 'Open command latched · end switch received.')
+            : L('FACP giữ lệnh Mở · IO đã nhận phản hồi chung.', '總機保持開啟命令 · IO 已收到共用回報。', 'Open command latched · shared feedback received.'))
+          : L('FACP giữ lệnh Mở · IO đang chờ tín hiệu hết hành trình.', '保持開啟命令 · 等待閘門到位。', 'Open command latched · waiting for an end switch.');
+        var on = L('Có', '有', 'On'), off = L('Chưa', '未動作', 'Off');
+        parts = [
+          ['4100ES → IO', '6–' + (command ? lesson.openPin : lesson.closePin), command],
+          single ? null : [L('Van lấy gió', '進風閘門', 'Inlet'), inlet ? 'OPEN' : 'CLOSE', inlet],
+          [L('Van hút khói', '排煙閘門', 'Exhaust'), exhaust ? 'OPEN' : 'CLOSE', exhaust],
+          ['IO 1–2 · 移報', reported ? on : off, reported],
+          ['IM 3–4 · PUSH', imReported ? on : off, imReported]
+        ].filter(Boolean).map(function (p) { return { name: p[0], detail: p[1], status: p[2] ? 'ON' : 'OFF', cls: p[2] ? 'live' : 'off' }; });
+        break;
+      }
       case 'smoke_damper':
-      case 'dual_dampers':
         relayEnergized = !!(s.relayActive || s.manualOpen);
         loadActive = !!(s.power24On && relayEnergized);
         if (s.power24On) dcMa += loadActive ? 180 : 35;
-        if (lesson.sceneType === 'dual_dampers' && s.eolCount === 'two') {
-          eolText = L('3.4 kΩ (LỖI!)', '3.4 kΩ (並聯錯誤!)', '3.4 kΩ (ERR!)');
-          sysState = 'TROUBLE'; bannerClass = 'trouble';
-          bannerText = L('LỖI THI CÔNG: Mắc 2 trở 6.8kΩ song song -> Tổng trở tụt còn 3.4kΩ! Cần bỏ bớt 1 trở.', '施工錯誤：兩台閘門同時並聯 6.8kΩ -> 總阻抗降為 3.4kΩ！請移除前段電阻。', 'WIRING ERROR: Two parallel 6.8kΩ EOLs drop loop resistance to 3.4kΩ! Remove one resistor.');
-        } else if (loadActive) {
+        if (loadActive) {
           sysState = 'ALARM'; bannerClass = 'alarm';
           bannerText = L('VAN HÚT KHÓI ĐÃ MỞ: Cấp 24V vào chân 開 (Open) · Tiếp điểm 移報 báo về 4090-9118!', '排煙閘門已開啟：24V 送入「開」端 · 移報接點回報 4090-9118！', 'SMOKE DAMPER OPEN: 24V applied to Open (開) · Blade feedback reported to 4090-9118!');
         } else {
@@ -733,7 +917,7 @@
           '接線錯誤：模組端子 5 (NC) 與 7 (NO) 接錯！請查看下方檢核報告。',
           'WIRING ERROR: Swapped Pin 5 (NC) and Pin 7 (NO) on module! Check report below.'
         );
-      } else if (wiringCheck.matchedCount < wiringCheck.totalRequired || !wiringCheck.eolOk) {
+      } else if (wiringCheck.matchedCount < wiringCheck.totalRequired || !wiringCheck.eolOk || !!dampers || !!alarmValve) {
         sysState = 'TROUBLE'; bannerClass = 'trouble';
         bannerText = L(
           'CHƯA ĐẤU ĐỦ MẠCH (' + wiringCheck.matchedCount + '/' + wiringCheck.totalRequired + ' dây · Điểm ' + wiringCheck.score + '%): Hãy nối đủ chân ốc và lắp trở EOL.',
@@ -778,8 +962,25 @@
       maths[1].note = L('Mỗi trị số thuộc một nhánh cục bộ của từng cửa.', '各阻值分屬各門之就地支路。', 'Each value belongs to its own local shutter circuit.');
     }
 
+    if (pumpRoom) {
+      maths = [{ title: 'IO#1 · 運轉監視', formula: 'R = ' + pumpRoom.points.run.ohms, note: 'IO#1 1–2 · EOL 6.8 kΩ' },
+        { title: 'IO#2 · 缺水監視', formula: 'R = ' + pumpRoom.points.low.ohms, note: 'IO#2 1–2 · EOL 6.8 kΩ' },
+        { title: 'IM#1 · 過載 / IM#2 · 電源故障', formula: 'R = ' + pumpRoom.points.ovl.ohms + ' / ' + pumpRoom.points.pwr.ohms, note: 'IM 3–4 · EOL 6.8 kΩ' },
+        { title: 'IO 6–7', formula: L('Tiếp điểm khô, không EOL', '乾接點，無終端電阻', 'Dry contact, no EOL'), note: L('Tủ bơm tự cấp điện điều khiển', '泵浦盤自備控制電源', 'Pump panel supplies its own control voltage') }];
+    }
+    if (fans) {
+      maths = fans.units.map(function (u, i) {
+        return { title: (i ? '補風機' : '排煙機') + ' · IO' + (i + 1) + ' / IM' + (i + 1), formula: 'R = ' + u.runOhms + ' · ' + u.faultOhms, note: 'IO 1–2 · IM 3–4' };
+      });
+    }
+    if (dampers) {
+      maths = [{ title: 'EPS', formula: '110 VAC → EPS → 24 VDC', note: 'S+ / S−' },
+        { title: 'IO · 移報', formula: 'R = ' + dampers.valveOhms, note: 'IO 1–2' },
+        { title: 'IM · PUSH', formula: 'R = ' + dampers.stationOhms, note: 'IM 3–4' }];
+    }
+    if (alarmValve) maths = avMaths;
     return {
-      tower: tower, idnetV: idnetV, idnetMa: idnetMa, dcV: dcV, dcMa: dcMa,
+      dampers: dampers, pumpRoom: pumpRoom, fans: fans, alarmValve: alarmValve, tower: tower, idnetV: idnetV, idnetMa: idnetMa, dcV: dcV, dcMa: dcMa,
       eolText: eolText, sysState: sysState, bannerClass: bannerClass, bannerText: bannerText,
       parts: parts, maths: maths, detectorState: detectorState, shutterState: shutterState, relayEnergized: relayEnergized, loadActive: loadActive,
       cable: cable

@@ -40,6 +40,7 @@
       '<div class="hiw-cat-grid">' + filtered.map(function (d) {
         return [
           '<div class="hiw-dev-card">',
+          d.image ? '<img class="hiw-catalogue-photo" loading="lazy" src="' + d.image + '" alt="' + d.model + '">' : '',
           '  <div class="hiw-dev-top"><span class="hiw-dev-model">' + d.model + '</span><span class="hiw-dev-brand">' + d.brand + '</span></div>',
           '  <strong>' + I18n.pick(d.name) + '</strong>',
           '  <div style="font-size:11.5px;color:var(--text-secondary)">' + I18n.pick(d.specs) + '</div>',

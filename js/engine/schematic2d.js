@@ -115,6 +115,54 @@
     });
   }
 
+  // Orthogonal wires as point lists → SVG path data. Where a vertical run crosses a horizontal run of another
+  // conductor (no connection), the vertical one jumps over it with a small semicircle, so a crossing never reads as a joint.
+  function parsePath(d) {
+    var pts = [], x = 0, y = 0;
+    String(d).replace(/([MLHV])\s*([-\d.\s]+)/g, function (_, c, v) {
+      v = v.trim().split(/[\s,]+/).map(Number);
+      if (c === 'M' || c === 'L') { x = v[0]; y = v[1]; } else if (c === 'H') x = v[0]; else y = v[0];
+      pts.push([x, y]);
+    });
+    return pts;
+  }
+  function hopPaths(polys, radius) {
+    var r = radius || 5;
+    var horiz = [];
+    polys.forEach(function (pts, i) {
+      for (var k = 1; k < pts.length; k++) {
+        var a = pts[k - 1], b = pts[k];
+        if (Math.abs(a[1] - b[1]) < 0.01 && Math.abs(a[0] - b[0]) > 0.01) horiz.push({ i: i, y: a[1], x1: Math.min(a[0], b[0]), x2: Math.max(a[0], b[0]) });
+      }
+    });
+    return polys.map(function (pts, i) {
+      if (!pts.length) return '';
+      var d = 'M ' + pts[0][0] + ' ' + pts[0][1];
+      for (var k = 1; k < pts.length; k++) {
+        var a = pts[k - 1], b = pts[k];
+        var vertical = Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) > 0.01;
+        if (!vertical) { d += ' L ' + b[0] + ' ' + b[1]; continue; }
+        var down = b[1] > a[1], x = a[0];
+        var ys = horiz.filter(function (h) {
+          return h.i !== i && x > h.x1 + 0.5 && x < h.x2 - 0.5 &&
+            h.y > Math.min(a[1], b[1]) + r + 0.5 && h.y < Math.max(a[1], b[1]) - r - 0.5;
+        }).map(function (h) { return h.y; }).sort(function (p, q) { return down ? p - q : q - p; });
+        // crossings closer than one hop are bridged together by one longer hop
+        var groups = [];
+        ys.forEach(function (y) {
+          var g = groups[groups.length - 1];
+          if (g && Math.abs(y - g[1]) < 2 * r + 2) g[1] = y; else groups.push([y, y]);
+        });
+        groups.forEach(function (g) {
+          var half = Math.abs(g[1] - g[0]) / 2 + r, mid = (g[0] + g[1]) / 2;
+          d += ' L ' + x + ' ' + (down ? mid - half : mid + half) + ' a ' + r + ' ' + half + ' 0 0 ' + (down ? 1 : 0) + ' 0 ' + (down ? 2 * half : -2 * half);
+        });
+        d += ' L ' + b[0] + ' ' + b[1];
+      }
+      return d;
+    });
+  }
+
   function wireTerminal(key, x, y, radius) {
     return '<g class="hiw-wire-terminal" data-wire-terminal="' + escapeXml(key) + '" role="button" tabindex="0" aria-pressed="false" aria-label="' +
       escapeXml(key) + '"><circle cx="' + x + '" cy="' + y + '" r="' + (radius || 6.5) + '"/><title>' +
@@ -133,7 +181,7 @@
         route = 'M ' + from.slice(0, 2).join(' ') + ' H ' + x + ' V ' + to[1] + ' H ' + to[0];
       }
       var reference = referenceFor ? referenceFor(wire) : null;
-      var style = root.FAWired.getCableInsulation(reference && !wire.wrongCable ? reference : wire, reference ? reference.pole : undefined);
+      var style = root.FAWired.getCableInsulation(reference && reference.code === wire.code ? reference : wire, reference ? reference.pole : undefined);
       var color = !wire.valid ? '#fb7185' : wire.wrongCable ? '#facc15' : style.color;
       return '<path class="hiw-user-wire" data-user-wire="' + escapeXml(wire.id) + '" d="' + route + '" fill="none" stroke="' + color +
         '" stroke-width="2.7"' + (!wire.valid || wire.wrongCable ? ' stroke-dasharray="5 3"' : '') + '><title>' +
@@ -253,9 +301,18 @@
         var pos = p.id === 'k1+';
         return path + ' H ' + (pos ? 671 : 410) + ' V ' + (pos ? 249 : 258) + ' H ' + (pos ? 140 : 155) + ' V ' + b[1] + ' H ' + b[0];
       }
-      var lane = p.branch === 'extension' ? (p.pole ? 162 : 130) : (a[0] + b[0]) / 2 + (p.pole ? 4 : -4);
+      if (p.branch === 'extension') {
+        // K1 → K2 leaves the K1 screw with a short offset so it is not drawn on top of the incoming feed
+        var ext = p.pole ? 162 : 130;
+        return path + ' L ' + (a[0] - 6) + ' ' + (a[1] + 6) + ' H ' + ext + ' V ' + b[1] + ' H ' + b[0];
+      }
+      var lane = (a[0] + b[0]) / 2 + (p.pole ? 4 : -4);
       return path + ' H ' + lane + ' V ' + b[1] + ' H ' + b[0];
     }
+    var baseRoute = route, hopped = {};
+    hopPaths(lesson.terminalPairs.map(function (w) { return parsePath(baseRoute(w)); }), 5)
+      .forEach(function (d, i) { hopped[lesson.terminalPairs[i].id] = d; });
+    route = function (w) { var p = reference(w); return p ? hopped[p.id] : ''; };
     var wires = wiring ? drawUserWires(wiring, pins, route, reference) : lesson.terminalPairs.map(function (wire) {
       return '<path data-guide-wire="' + wire.id + '" d="' + route(wire) + '" stroke="' + root.FAWired.getCableInsulation(wire, wire.pole).color +
         '" stroke-width="2.3" fill="none" class="' + (sim.tower.branches[wire.branch] ? 'hiw-wire-flow' : '') + '"><title>' + escapeXml(wire.label) + '</title></path>';
@@ -296,8 +353,10 @@
           var px = side ? x + w : x, py = y + 43 + i * 25;
           if (required.has(key)) pins[key] = [px, py];
           else art += '<circle cx="' + px + '" cy="' + py + '" r="3" fill="#627287"/>';
-          art += '<text x="' + (px + (side ? -11 : 11)) + '" y="' + (py + 4) + '" text-anchor="' +
-            (side ? 'end' : 'start') + '" font-size="11">' + escapeXml(name) + '</text>';
+          // the 10 kΩ EOL sits on the L+/L− rows, so those captions go above the conductor
+          var above = id === 'SHUTTER' && !side && i < 2;
+          art += '<text x="' + (px + (side ? -11 : 11)) + '" y="' + (py + (above ? -6 : 4)) + '" text-anchor="' +
+            (side ? 'end' : 'start') + '" font-size="' + (above ? 10 : 11) + '">' + escapeXml(name) + '</text>';
         });
       });
       if (id.indexOf('EOL') === 0) {
@@ -347,6 +406,10 @@
       return 'M ' + from.join(' ') + ' H ' + lane + ' V ' + to[1] + ' H ' + to[0];
     }
 
+    var baseRoute = route, hopped = {};
+    hopPaths(lesson.terminalPairs.map(function (w) { return parsePath(baseRoute(w)); }), 5)
+      .forEach(function (d, i) { hopped[lesson.terminalPairs[i].id] = d; });
+    route = function (w) { var p = referenceFor(w); return p ? hopped[p.id] : ''; };
     var wires = wiring ? drawUserWires(wiring, pins, route, referenceFor) : lesson.terminalPairs.map(function (wire) {
       var color = root.FAWired.getCableInsulation(wire, wire.pole).color;
       var active = sim.shutterState.branches[wire.branch];
@@ -492,40 +555,42 @@
     var rows = ['LA+', 'LA-', 'LB+', 'LB-', 'Z+', 'Z-', 'P+', 'P-'];
     var positions = {};
     rows.forEach(function (pin, i) {
-      var y = [156, 173, 199, 216, 242, 259, 285, 302][i];
+      var y = [176, 193, 219, 236, 262, 279, 305, 322][i];
       positions['FACP:' + (i < 4 ? 'IDNet ' : '') + pin] = [86, y];
       positions['DOM:' + pin] = [126, y, 200, y];
     });
+    // Signal flows left → right: panel → domino → addressable heads → MM → conventional heads → EOL.
+    // Every conductor has its own lane; the few unavoidable crossings are drawn as insulated hops.
     Object.assign(positions, {
-      'ADDR1:IDNet+': [257, 65, 342, 65], 'ADDR1:IDNet-': [257, 91, 342, 91],
-      'ADDR2:IDNet+': [398, 65, 520, 65], 'ADDR2:IDNet-': [398, 91, 520, 91],
-      'ADDR2:Z+': [430, 130], 'ADDR2:Z-': [482, 130],
-      'MM:1': [253, 292], 'MM:2': [253, 313], 'MM:3': [253, 342], 'MM:4': [253, 363],
-      'MM:7': [329, 342], 'MM:8': [329, 363],
-      'DET1:L1': [349, 451], 'DET1:C1': [349, 481], 'DET1:L2': [427, 451], 'DET1:C2': [427, 481],
-      'DET2:L1': [448, 451], 'DET2:C1': [448, 481], 'DET2:L2': [526, 451], 'DET2:C2': [526, 481],
-      'EOL:A': [477, 534], 'EOL:B': [501, 534]
+      'ADDR1:IDNet+': [257, 78, 342, 78], 'ADDR1:IDNet-': [257, 100, 342, 100],
+      'ADDR2:IDNet+': [398, 78, 520, 78], 'ADDR2:IDNet-': [398, 100, 520, 100],
+      'ADDR2:Z+': [430, 161], 'ADDR2:Z-': [482, 161],
+      'MM:3': [580, 78], 'MM:4': [580, 100], 'MM:1': [580, 140], 'MM:2': [580, 160],
+      'MM:7': [660, 140], 'MM:8': [660, 160],
+      'DET1:L1': [500, 374], 'DET1:C1': [500, 404], 'DET1:L2': [578, 374], 'DET1:C2': [578, 404],
+      'DET2:L1': [610, 374], 'DET2:C1': [610, 404], 'DET2:L2': [688, 374], 'DET2:C2': [688, 404],
+      'EOL:A': [716, 374], 'EOL:B': [716, 404]
     });
+    function hopsLeft(y, xs) {               // horizontal run to the left, jumping over the given x positions
+      return xs.map(function (x) { return ' H ' + (x + 6) + ' a 6 6 0 0 0 -12 0'; }).join('');
+    }
 
     function points(wire, start, end) {
       var y1 = start[1], y2 = end[1];
       var x1 = start[0], x2 = end[0];
-      if (wire.from.indexOf('FACP:') === 0 || y1 === y2) return '';
-      if (wire.to.indexOf('ADDR1:') === 0) {
-        var up = y2 === 65 ? 219 : 230;
-        return ' H ' + up + ' V ' + y2;
-      }
-      if (wire.from.indexOf('ADDR2:') === 0) {
-        var plus = y1 === 65;
-        return ' H ' + (plus ? 539 : 551) + ' V ' + (plus ? 184 : 224) + ' H ' + (plus ? 235 : 246) + ' V ' + y2;
-      }
       if (wire.from.indexOf('MM:') === 0 && wire.to.indexOf('DOM:LB') === 0) {
-        return ' H ' + (wire.to.endsWith('+') ? 209 : 219) + ' V ' + y2;
+        // the loop returns from the MM screw itself (short offset), never tapped onto the incoming L wire
+        var plus = wire.to.endsWith('+');
+        return ' L ' + (x1 - 6) + ' ' + (y1 + 6) + ' H ' + (plus ? 545 : 553) +
+          (plus ? ' V 94 a 6 6 0 0 1 0 12' : '') + ' V ' + (plus ? 200 : 208) + hopsLeft(0, [482, 430]) + ' H ' + (plus ? 214 : 222) + ' V ' + y2;
       }
+      if (wire.from.indexOf('FACP:') === 0 || y1 === y2) return '';
+      if (wire.to.indexOf('ADDR1:') === 0) return ' H ' + (y2 === 78 ? 236 : 244) + ' V ' + y2;
       if (wire.branch === 'z') return ' H ' + x2;
-      if (wire.to.indexOf('EOL:') === 0) return ' H ' + (y1 === 451 ? 551 : 539) + ' V ' + (y1 === 451 ? 556 : 570) + ' H ' + x2;
-      var elbow = (x1 + x2) / 2 + ((y1 === 313 || y1 === 363 || y1 === 216) ? 4 : -4);
-      return ' H ' + elbow + ' V ' + y2;
+      if (wire.branch === 'p') return ' H ' + (y2 === 140 ? 560 : 568) + ' V ' + y2;
+      if (wire.from === 'MM:7') return ' H 680 V 300 H 486 V ' + y2;
+      if (wire.from === 'MM:8') return ' H 672 V 290 H 478 V ' + y2;
+      return '';
     }
 
     function scheduledRoute(wire) {
@@ -550,7 +615,7 @@
     function node(x, y, w, h, name, detail, alarm) {
       return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="7" fill="#142033" stroke="' +
         (alarm ? '#ef4444' : '#64748b') + '"/>' + text(x + w / 2, y + 19, name, 13, true) +
-        (detail ? text(x + w / 2, y + 36, detail, 11, true) : '');
+        (detail ? '<text x="' + (x + w / 2) + '" y="' + (y + 34) + '" font-size="9.5" text-anchor="middle" fill="#94a3b8">' + detail + '</text>' : '');
     }
     function dot(x, y) {
       return '<circle cx="' + x + '" cy="' + y + '" r="3.4" fill="#0f172a" stroke="#cbd5e1"/>';
@@ -560,32 +625,35 @@
       var pin = key.split(':')[1].replace(/^IDNet /, '').replace('IDNet', 'L');
       if (key.indexOf('ADDR1:IDNet') === 0 || (!d.heat && key.indexOf('ADDR2:IDNet') === 0)) pin = key.endsWith('+') ? 'COMM+' : 'COMM−';
       if (!d.heat && key.indexOf('ADDR2:Z') === 0) pin = key.endsWith('+') ? '+V' : '−V';
-      var side = xy[0] === 86 ? -12 : xy[0] >= 398 ? 5 : 6;
       if (key.indexOf('EOL:') === 0) return dot(xy[0], xy[1]);
-      return dot(xy[0], xy[1]) + (xy.length === 4 ? dot(xy[2], xy[3]) : '') +
-        text(xy[0] + side, xy[1] - 5, pin, 10, xy[0] === 86);
+      var label;
+      if (key.indexOf('FACP:') === 0) label = '<text x="' + (xy[0] - 7) + '" y="' + (xy[1] + 4) + '" font-size="10" text-anchor="end">' + pin + '</text>';
+      else if (key.indexOf('DOM:') === 0) label = text(xy[0] + 7, xy[1] + 4, pin, 10);
+      else if (/^(MM:[78]|DET\d:[LC]2)$/.test(key)) label = '<text x="' + (xy[0] - 6) + '" y="' + (xy[1] - 5) + '" font-size="10" text-anchor="end">' + pin + '</text>';
+      else label = text(xy[0] + 6, xy[1] - 5, pin, 10);
+      return dot(xy[0], xy[1]) + (xy.length === 4 ? dot(xy[2], xy[3]) : '') + label;
     }).join('');
     var dominoLinks = rows.map(function (pin, i) {
       var y = positions['DOM:' + pin][1];
       var color = i < 4 ? colors.L : i < 6 ? colors.Z : colors.P;
-      return '<path d="M 126 ' + y + ' H 200" stroke="' + color + '" opacity=".65"/>';
+      return '<path d="M 156 ' + y + ' H 200" stroke="' + color + '" opacity=".55" stroke-width="1"/>';
     }).join('');
     var language = root.FAWired.I18n;
     container.innerHTML = [
-      '<svg class="hiw-schematic hiw-detector-schematic" viewBox="0 0 565 595" role="img" aria-label="' + language.pick(lesson.title) + '" xmlns="http://www.w3.org/2000/svg">',
-      '<rect width="565" height="595" rx="8" fill="#0f172a"/>',
+      '<svg class="hiw-schematic hiw-detector-schematic" viewBox="0 0 800 470" role="img" aria-label="' + language.pick(lesson.title) + '" xmlns="http://www.w3.org/2000/svg">',
+      '<rect width="800" height="470" rx="8" fill="#0f172a"/>',
       '<g font-family="system-ui,sans-serif" fill="#e2e8f0">',
-      node(7, 120, 79, 211, '4100ES', 'FACP'),
-      node(126, 120, 74, 211, 'DOMINO', 'GD40-25A-12P'),
-      node(257, 21, 85, 96, d.head, d.heat ? '4098-9792E' : '4098-9792', sim.detectorState.primaryAlarm),
-      node(398, 21, 122, 109, d.heat ? 'COA' : '4098-9794', d.heat ? 'L + Z' : '4098-9714', sim.detectorState.accessoryAlarm || sim.detectorState.sounder),
-      node(253, 252, 76, 140, '4090-9101', 'MM', sim.detectorState.zoneAlarm),
-      node(349, 407, 78, 102, d.conventional, '1', sim.detectorState.zoneAlarm),
-      node(448, 407, 78, 102, d.conventional, '2', sim.detectorState.zoneAlarm),
-      text(54, 358, 'L · IDNet', 12), text(54, 382, 'Z · ' + (d.heat ? 'COA' : '4098-9794'), 12),
-      text(54, 405, 'P · 24 VDC → MM', 12), text(54, 428, 'L1 · MM → EOL', 12),
-      text(300, 112, d.heat ? 'T · 1 A' : 'S · 1 A', 10, true),
-      text(460, 115, d.heat ? 'COA' : 'S · 1 A', 10, true),
+      node(7, 118, 79, 220, '4100ES', 'FACP'),
+      node(126, 118, 74, 220, 'DOMINO', 'GD40-25A-12P'),
+      node(257, 21, 85, 99, d.head, d.heat ? '4098-9792E' : '4098-9792', sim.detectorState.primaryAlarm),
+      node(398, 21, 122, 140, d.heat ? 'COA' : '4098-9794', d.heat ? 'L + Z' : '4098-9714', sim.detectorState.accessoryAlarm || sim.detectorState.sounder),
+      node(580, 21, 80, 159, '4090-9101', 'MM', sim.detectorState.zoneAlarm),
+      node(500, 330, 78, 92, d.conventional, '1', sim.detectorState.zoneAlarm),
+      node(610, 330, 78, 92, d.conventional, '2', sim.detectorState.zoneAlarm),
+      '<g font-size="11" fill="#94a3b8">', text(14, 372, 'L · IDNet', 11), text(14, 390, 'Z · ' + (d.heat ? 'COA' : '4098-9794'), 11),
+      text(14, 408, 'P · 24 VDC → MM', 11), text(14, 426, 'L1 · MM → EOL', 11), '</g>',
+      text(300, 114, d.heat ? 'T · 1 A' : 'S · 1 A', 10, true),
+      text(459, 128, d.heat ? 'COA' : 'S · 1 A', 10, true),
       wiringCheck ? drawUserWires(wiringCheck, positions, function (wire) {
         var reference = lesson.terminalPairs.find(function (item) {
           return item.from === wire.from && item.to === wire.to || item.from === wire.to && item.to === wire.from;
@@ -599,106 +667,351 @@
         return wireTerminal(key, xy[0], xy[1]) + (xy.length === 4 ? wireTerminal(key, xy[2], xy[3]) : '');
       }).join('') : '',
       state.eolFault !== 'open'
-        ? '<path d="M 477 534 h 3 l 3 -5 l 3 10 l 3 -10 l 3 10 l 3 -5 H 501" fill="none" stroke="' + (active.zone ? colors.L1 : '#64748b') + '" stroke-width="2"/>'
+        ? '<path d="M 716 374 v 6 l -5 3 10 4 -10 4 10 4 -5 3 V 404" fill="none" stroke="' + (active.zone ? colors.L1 : '#64748b') + '" stroke-width="2"/>'
         : '',
-      text(487, 525, 'EOL · 3.3 kΩ', 11, true),
+      text(724, 393, 'EOL 3.3 kΩ', 10),
       '</g></svg>'
     ].join('');
   }
 
+  // Lesson 12 · 6.1 DAMPER. Terminal assignments are unchanged; only the drawing layout is arranged so that
+  // the IDNet loop, the 24 V drive, the shared feedback and the station loop each run in their own lanes.
+  function renderDampers(container, lesson, sim, wiring) {
+    var art = [], pins = {}, domOut = {}, outlets = {}, dots = [], d = sim.dampers;
+    function text(x,y,value,size,anchor,fill) {
+      return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+(anchor || 'start')+'"'+(fill?' fill="'+fill+'"':'')+'>'+escapeXml(value)+'</text>';
+    }
+    function box(x,y,w,h,title,status,sub) {
+      art.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6" fill="#17243a" stroke="'+(status?'#34d399':'#697e99')+'"/>',
+        text(x+w/2,y+18,title,12,'middle'));
+      if (sub) art.push(text(x+w/2,y+31,sub,9.5,'middle','#94a3b8'));
+    }
+    function pin(key,x,y,caption,side,above) {
+      pins[key]=[x,y];
+      if (caption) art.push(text(x+(side==='right'?-7:7),above?y-5:y+4,caption,10,side==='right'?'end':'start'));
+    }
+    // Left: panel, power and the GD40 terminal block (through terminals)
+    box(14,92,110,124,'4100ES');
+    box(14,274,110,75,'EPS · 24 VDC');
+    box(170,92,97,257,'GD40 · 12P');
+    var domY = { 'LA+':128, 'LA-':148, 'LB+':176, 'LB-':196, 'S+':300, 'S-':320 };
+    ['LA+','LA-','LB+','LB-','S+','S-'].forEach(function (name,i) {
+      var y = domY[name];
+      pin(i<4?'FACP:IDNet '+name:'EPS:'+name,124,y,name,'right');
+      pin('DOM:'+name,170,y,name);
+      domOut['DOM:'+name]=[267,y];
+      art.push('<path d="M 204 '+y+' H 267" stroke="#55657a" fill="none" stroke-width="1"/>');
+    });
+    // Modules: IDNet on the left, field outputs on the right (5 · 6 · 7 drive, 1 · 2 feedback)
+    box(375,92,124,168,'4090-9118 · IO',d.command);
+    pin('IO:3',375,128,'3 L+'); pin('IO:4',375,148,'4 L−');
+    [['IO:5','5 關'],['IO:6','6 COM'],['IO:7','7 開'],['IO:1','1 MON+'],['IO:2','2 MON−']].forEach(function (v,i) {
+      pin(v[0],499,[128,152,176,206,226][i],v[1],'right');
+    });
+    art.push(text(437,250,L('Tiếp điểm: 6–','接點：6–','Contact: 6–')+(d.command?lesson.openPin:lesson.closePin),10,'middle','#fbbf24'));
+    box(375,346,124,90,'4090-9001 · IM',d.imReported);
+    pin('IM:1',375,384,'1 L+'); pin('IM:2',375,404,'2 L−');
+    pin('IM:4',499,384,'4 IN+','right'); pin('IM:3',499,404,'3 IN−','right');
+
+    // Dampers: inlet terminals pass straight through to the exhaust damper (same row = same conductor)
+    var rowY = { CLOSE:152, COM:176, OPEN:196, FBA:218, FBB:240 };
+    var single = !!lesson.single;
+    (single ? ['EXHAUST'] : ['INLET','EXHAUST']).forEach(function (id,k) {
+      var i = single ? 0 : k, open = id === 'EXHAUST' ? d.exhaust : d.inlet;
+      var x=612+i*200, y=104;
+      box(x,y,150,190,single ? L('Van hút khói hành lang','室內排煙閘門','Indoor smoke damper') : i ? L('Van hút khói','排煙閘門','Exhaust damper') : L('Van lấy gió','進風閘門','Inlet damper'),open);
+      ['CLOSE','COM','OPEN','FBA','FBB'].forEach(function (v,j) {
+        // the EOL sits on the FB rows of the inlet, so those captions go above the conductor
+        pin(id+':'+v,x,rowY[v],['關 · CLOSE','共 · COM','開 · OPEN','FB A','FB B'][j],null,!i && j>2);
+        outlets[id+':'+v]=[x+150,rowY[v]];
+        art.push('<path d="M '+(x+80)+' '+rowY[v]+' H '+(x+150)+'" stroke="#475569" stroke-width="1" fill="none"/>');
+      });
+      if (!i) {
+        pin('EOLV:A',x+112,rowY.FBA);pin('EOLV:B',x+112,rowY.FBB);
+        art.push(text(x+124,rowY.FBB+30,'EOL 6.8 kΩ',10,'middle','#d8b4fe'));
+      }
+      art.push(text(x+75,y+180,open?'OPEN':'CLOSE',10,'middle',open?'#34d399':'#94a3b8'));
+    });
+    box(612,346,250,128,single ? L('Hộp mở tay','手動開關','Manual switch') : L('Nút mở tại chỗ','排煙手動開關','Manual station'),d.imReported);
+    pin('PUSH:3',612,384,single ? 'COM' : '3 COM',null,true);pin('PUSH:4',612,404,single ? 'NO' : '4 NO',null,true);
+    art.push(text(619,452,single ? 'NC · spare' : '5 NC · spare',10,'start','#94a3b8'));
+    if (!single) { pin('PUSH:1',862,384,'1 +','right');pin('PUSH:2',862,404,'2 −','right');pin('PUSH:PARK',862,436,L('Cọc chờ','預留','Parked'),'right'); }
+    pin('EOLP:A',752,384);pin('EOLP:B',752,404);art.push(text(752,452,'EOL 6.8 kΩ',10,'middle','#d8b4fe'));
+    function resistor(x,y,endY) {
+      art.push('<path d="M '+x+' '+y+' v 3 l -5 2 10 4 -10 4 10 4 -5 2 V '+endY+'" stroke="#d8b4fe" fill="none" stroke-width="2"/>');
+    }
+    resistor(724,rowY.FBA,rowY.FBB);resistor(752,384,404);
+
+    // One lane per conductor. The IDNet L pair is a true loop, terminal to terminal:
+    // GD40 LA± → IO 3/4 → IM 1/2 → GD40 LB±. A second conductor on a screw leaves it with a short offset,
+    // so two wires never share a line and nothing is tapped onto the middle of another wire.
+    var LANE = { ioimP: 355, ioimN: 343, retP: 329, retN: 320, feed: 309, common: 298, feedLow: 452, commonLow: 464,
+      feedUp: 520, commonUp: 590, ioOut: 556, ind: [1004, 1012, 1020] };
+    function points(w) {
+      var A=w.from, B=w.to, k=w.pole, br=w.branch;
+      var a=pins[A], b=pins[B];
+      switch (br) {
+        case 'bus':
+          if (A.indexOf('DOM:LA')===0) return [domOut[A], b];
+          if (A==='IO:3'||A==='IO:4') {
+            var lane = k ? LANE.ioimN : LANE.ioimP;
+            var off = k ? 12 : 6;
+            return [a, [a[0]-6, a[1]+off], [lane, a[1]+off], [lane, b[1]], b];
+          }
+          if (A==='IM:1'||A==='IM:2') {
+            var back = k ? LANE.retN : LANE.retP, end = domOut[B];
+            return [a, [a[0]-6, a[1]+6], [back, a[1]+6], [back, end[1]], end];
+          }
+          return [a, b];
+        case 'supply': return [a, b];
+        case 'feed': { var o=domOut[A]; return [o, [LANE.feed,o[1]], [LANE.feed,LANE.feedLow], [LANE.feedUp,LANE.feedLow], [LANE.feedUp,b[1]], b]; }
+        case 'common': { var c=domOut[A]; return [c, [LANE.common,c[1]], [LANE.common,LANE.commonLow], [LANE.commonUp,LANE.commonLow], [LANE.commonUp,b[1]], b]; }
+        case 'close': case 'open': case 'feedback':
+          return [a, [LANE.ioOut,a[1]], [LANE.ioOut,b[1]], b];
+        case 'linkCLOSE': case 'linkCOM': case 'linkOPEN': case 'fbLink':
+          return [outlets[A], b];
+        case 'indicator': case 'park': {
+          // the deepest target takes the outer lane, so the three drops never cross
+          var lane2 = br==='park' ? LANE.ind[2] : (k ? LANE.ind[1] : LANE.ind[0]), out=outlets[A];
+          return [out, [lane2,out[1]], [lane2,b[1]], b];
+        }
+      }
+      return [a, b];
+    }
+    var hopped = hopPaths(lesson.terminalPairs.map(points), 5), dById = {};
+    lesson.terminalPairs.forEach(function (w, i) { dById[w.id] = hopped[i]; });
+    function match(w) {
+      return lesson.terminalPairs.find(function (p) { return p.from===w.from && p.to===w.to || p.from===w.to && p.to===w.from; });
+    }
+    function route(input) { var w = match(input); return w ? dById[w.id] : ''; }
+    var paths=wiring ? drawUserWires(wiring,pins,route,match) : lesson.terminalPairs.map(function (w) {
+      var color=root.FAWired.getCableInsulation(w,w.pole).color;
+      var dark = /171a20/i.test(color);
+      var dd = dById[w.id];
+      return '<path d="'+dd+'" stroke="'+(dark?'#94a3b8':'#09101d')+'" fill="none" stroke-width="4.6" stroke-linejoin="round"/>'+
+        '<path d="'+dd+'" stroke="'+color+'" fill="none" stroke-width="2.2" stroke-linejoin="round"><title>'+escapeXml(w.label)+'</title></path>'+
+        (d.branches[w.branch] ? '<path d="'+dd+'" class="hiw-wire-current" fill="none" stroke-width="1.2"/>' : '');
+    }).join('');
+    var junctionDots = '';
+    var outletDots = Object.keys(outlets).map(function (k) { var o=outlets[k]; return '<circle cx="'+o[0]+'" cy="'+o[1]+'" r="2.6" fill="#0f172a" stroke="#94a3b8" stroke-width="1.2"/>'; }).join('');
+    var sockets=[pins,domOut].map(function (set) {
+      return Object.keys(set).map(function (k) {return wireTerminal(k,set[k][0],set[k][1],4);}).join('');
+    }).join('');
+    container.innerHTML='<svg class="hiw-schematic hiw-damper-schematic" viewBox="0 70 1035 420" role="group" aria-label="'+(single ? '6. DAMPER' : '6.1 DAMPER')+'"><g fill="#e2e8f0" font-family="system-ui">'+art.join('')+paths+junctionDots+outletDots+sockets+'</g></svg>';
+  }
+
+  // Lesson 10 · 4. SO DO DAU DAY PHONG BOM.dwg: FACP + domino on the left, IO#1, IO#2, IM#1, IM#2 in one column,
+  // pump control panel on the right with its 12 terminals in drawing order. Pump-panel rows line up with the module pins.
+  function renderPumpRoom(container, lesson, sim, wiring) {
+    var art = [], pins = {}, domOut = {}, d = sim.pumpRoom;
+    function text(x,y,value,size,anchor,fill) {
+      return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+(anchor || 'start')+'"'+(fill?' fill="'+fill+'"':'')+'>'+escapeXml(value)+'</text>';
+    }
+    function box(x,y,w,h,title,status,sub) {
+      art.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6" fill="#17243a" stroke="'+(status?'#34d399':'#697e99')+'"/>',
+        text(x+w/2,y+16,title,11.5,'middle'));
+      if (sub) art.push(text(x+w/2,y+29,sub,9.5,'middle','#94a3b8'));
+    }
+    function pin(key,x,y,caption,side) {
+      pins[key]=[x,y];
+      if (caption) art.push(text(x+(side==='right'?-7:7),y+4,caption,9.5,side==='right'?'end':'start'));
+    }
+    box(14,330,110,120,'4100ES',d.latched,'火警總機 / FACP');
+    box(170,92,97,140,'GD40 · 12P',false,'接線端子 / DOMINO');
+    var domY = { 'LA+':140, 'LA-':160, 'LB+':188, 'LB-':208 };
+    ['LA+','LA-','LB+','LB-'].forEach(function (name,i) {
+      var y = domY[name], fy = 360 + i * 20;
+      pin('FACP:IDNet '+name,124,fy,name,'right');
+      pin('DOM:'+name,170,y,name);
+      domOut['DOM:'+name]=[267,y];
+      art.push('<path d="M 204 '+y+' H 267" stroke="#55657a" fill="none" stroke-width="1"/>');
+    });
+    function io(dev, y, active, title) {
+      box(375,y,124,120,title,active);
+      pin(dev+':1',375,y+22,'1 MON+'); pin(dev+':2',375,y+42,'2 MON−');
+      pin(dev+':3',375,y+70,'3 L+'); pin(dev+':4',375,y+90,'4 L−');
+      art.push(text(492,y+26,'5 NC',9.5,'end','#64748b'));
+      pin(dev+':6',499,y+42,'6 COM','right'); pin(dev+':7',499,y+62,'7 NO','right');
+    }
+    io('IO1', 60, d.startClosed, 'IO#1 · 4090-9118');
+    io('IO2', 210, d.stopClosed, 'IO#2 · 4090-9118');
+    function im(dev, y, active, title) {
+      box(375,y,124,70,title,active);
+      pin(dev+':2',375,y+25,'2 L−'); pin(dev+':1',375,y+50,'1 L+');
+      pin(dev+':4',499,y+25,'4 IN+','right'); pin(dev+':3',499,y+50,'3 IN−','right');
+    }
+    im('IM1', 340, d.points.ovl.reported, 'IM#1 · 4090-9001');
+    im('IM2', 425, d.points.pwr.reported, 'IM#2 · 4090-9001');
+    // Pump control panel
+    box(760,30,262,470,L('Tủ điều khiển bơm','泵浦控制盤','Pump control panel'),d.running,'EVERGUSH FF · '+(d.auto?'AUTO':L('KHÔNG Ở AUTO','非自動','NOT AUTO')));
+    var rows = [['RUN','運轉監視',66,84,'run'],['START','泵浦啟動',102,122,null],['LOW','缺水監視',186,204,'low'],
+      ['STOP','泵浦停止',252,272,null],['OVL','過載監視',365,390,'ovl'],['PWR','電源故障',450,475,'pwr']];
+    rows.forEach(function (r) {
+      pin('PUMP:'+r[0]+'1',760,r[2]); pin('PUMP:'+r[0]+'2',760,r[3]);
+      art.push(text(846,r[2]+4,r[0]+'1',9.5), text(846,r[3]+4,r[0]+'2',9.5));
+      var on = r[4] ? d.points[r[4]].reported : r[0]==='START' ? d.startClosed : d.stopClosed;
+      art.push(text(900,(r[2]+r[3])/2+4,r[1]+(r[4]?' · '+d.points[r[4]].ohms:''),10,'start',on?'#34d399':r[4]&&d.points[r[4]].open?'#fb7185':'#cbd5e1'));
+      if (r[4]) {
+        var id='EOL'+r[0], missing = d.eolRemoved === r[4];
+        pin(id+':A',830,r[2]); pin(id+':B',830,r[3]);
+        if (!missing) art.push('<path d="M 830 '+r[2]+' v 2 l -4 1.5 8 3 -8 3 8 3 -4 1.5 V '+r[3]+'" stroke="#d8b4fe" fill="none" stroke-width="1.8"/>');
+        art.push(text(822,(r[2]+r[3])/2+3,missing?'EOL —':'6.8 kΩ',8,'end',missing?'#fb7185':'#d8b4fe'));
+      }
+    });
+    art.push(text(14,30,'4. SO DO DAU DAY PHONG BOM',10,'start','#94a3b8'));
+
+    function points(w) {
+      var A=w.from, B=w.to, k=w.pole, br=w.branch, a=pins[A], b=pins[B];
+      if (br==='bus') {
+        if (A.indexOf('FACP:')===0 || B.indexOf('FACP:')===0) {
+          var f = A.indexOf('FACP:')===0 ? A : B, fp = pins[f], dp = pins[f===A ? B : A];
+          var fl = 146 + ['LA+','LA-','LB+','LB-'].indexOf(f.split(' ')[1]) * 6;
+          var pts = [fp,[fl,fp[1]],[fl,dp[1]],dp];
+          return f===A ? pts : pts.reverse();
+        }
+        if (A.indexOf('DOM:LA')===0) { var o=domOut[A]; return [o,[300+(k?8:0),o[1]],[300+(k?8:0),b[1]],b]; }
+        if (B.indexOf('DOM:LB')===0) { var e=domOut[B]; return [a,[285-(k?8:0),a[1]],[285-(k?8:0),e[1]],e]; }
+        var lane = 330 - (k?0:8);
+        return [a,[a[0]-6,a[1]+5],[lane,a[1]+5],[lane,b[1]+5],[b[0]-6,b[1]+5],b];
+      }
+      if (/^eol/.test(br)) return [a,b];
+      if (br==='run') {
+        var x1 = 360 - k*8, over = 48 - k*8, down = 724 + k*10;
+        return [a,[x1,a[1]],[x1,over],[down,over],[down,b[1]],b];
+      }
+      if (br==='low') { var x2 = 360 - k*8; return [a,[x2,a[1]],[x2,b[1]],b]; }
+      if (Math.abs(a[1]-b[1])<0.5) return [a,b];
+      var mid=(a[0]+b[0])/2; return [a,[mid,a[1]],[mid,b[1]],b];
+    }
+    var hopped = hopPaths(lesson.terminalPairs.map(points), 5), dById = {};
+    lesson.terminalPairs.forEach(function (w, i) { dById[w.id] = hopped[i]; });
+    function match(w) {
+      return lesson.terminalPairs.find(function (p) { return p.from===w.from && p.to===w.to || p.from===w.to && p.to===w.from; });
+    }
+    function route(input) { var w = match(input); return w ? dById[w.id] : ''; }
+    var paths = wiring ? drawUserWires(wiring,pins,route,match) : lesson.terminalPairs.map(function (w) {
+      var color=root.FAWired.getCableInsulation(w,w.pole).color;
+      var dark = /171a20/i.test(color);
+      var dd = dById[w.id];
+      return '<path d="'+dd+'" stroke="'+(dark?'#94a3b8':'#09101d')+'" fill="none" stroke-width="4.6" stroke-linejoin="round"/>'+
+        '<path d="'+dd+'" stroke="'+color+'" fill="none" stroke-width="2.2" stroke-linejoin="round"><title>'+escapeXml(w.label)+'</title></path>'+
+        (d.branches[w.branch] ? '<path d="'+dd+'" class="hiw-wire-current" fill="none" stroke-width="1.2"/>' : '');
+    }).join('');
+    var sockets=[pins,domOut].map(function (set) {
+      return Object.keys(set).map(function (k) {return wireTerminal(k,set[k][0],set[k][1],4);}).join('');
+    }).join('');
+    container.innerHTML='<svg class="hiw-schematic hiw-damper-schematic" viewBox="0 14 1035 500" role="group" aria-label="4. SO DO DAU DAY PHONG BOM"><g fill="#e2e8f0" font-family="system-ui">'+art.join('')+paths+sockets+'</g></svg>';
+  }
+
+  // Lesson 13 · 7. FAN.dwg. Two identical sets on one IDNet loop; each field conductor runs straight
+  // from its module terminal to the panel terminal on the same row.
+  function renderFans(container, lesson, sim, wiring) {
+    var art = [], pins = {}, domOut = {}, f = sim.fans;
+    function text(x,y,value,size,anchor,fill) {
+      return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+(anchor || 'start')+'"'+(fill?' fill="'+fill+'"':'')+'>'+escapeXml(value)+'</text>';
+    }
+    function box(x,y,w,h,title,status,sub) {
+      art.push('<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6" fill="#17243a" stroke="'+(status?'#34d399':'#697e99')+'"/>',
+        text(x+w/2,y+18,title,12,'middle'));
+      if (sub) art.push(text(x+w/2,y+31,sub,9.5,'middle','#94a3b8'));
+    }
+    function pin(key,x,y,caption,side,above) {
+      pins[key]=[x,y];
+      if (caption) art.push(text(x+(side==='right'?-7:7),above?y-5:y+4,caption,10,side==='right'?'end':'start'));
+    }
+    box(14,92,110,124,'4100ES',f.latched,f.latched?'FIRE':'');
+    box(170,92,97,124,'GD40 · 12P');
+    var domY = { 'LA+':128, 'LA-':148, 'LB+':176, 'LB-':196 };
+    Object.keys(domY).forEach(function (name) {
+      var y = domY[name];
+      pin('FACP:IDNet '+name,124,y,name,'right');
+      pin('DOM:'+name,170,y,name);
+      domOut['DOM:'+name]=[267,y];
+      art.push('<path d="M 204 '+y+' H 267" stroke="#55657a" fill="none" stroke-width="1"/>');
+    });
+    var mode = { auto: L('Tự động','自動','Auto'), off: L('Tắt','停止','Off'), hand: L('Tay','手動','Hand') };
+    f.units.forEach(function (u, i) {
+      var k = i + 1, X = i * 360, io = 'IO'+k, im = 'IM'+k, fan = 'FAN'+k;
+      box(330+X,92,120,140,'4090-9118 · '+io,u.startClosed);
+      pin(io+':3',330+X,128,'3 L+'); pin(io+':4',330+X,148,'4 L−');
+      [[':6','6 COM',128],[':7','7 NO',148],[':1','1 MON+',180],[':2','2 MON−',200]].forEach(function (v) { pin(io+v[0],450+X,v[2],v[1],'right'); });
+      art.push(text(390+X,224,'6–7 '+(u.startClosed?L('đóng','閉合','closed'):L('hở','開路','open')),10,'middle',u.startClosed?'#fbbf24':'#94a3b8'));
+      box(330+X,266,120,80,'4090-9001 · '+im,u.faultReported);
+      pin(im+':1',330+X,300,'1 L+'); pin(im+':2',330+X,320,'2 L−');
+      pin(im+':4',450+X,300,'4 IN+','right'); pin(im+':3',450+X,320,'3 IN−','right');
+      box(520+X,92,120,254,i ? L('Tủ quạt cấp khí bù','補風機控制盤','Make-up fan panel') : L('Tủ quạt hút khói','排煙機控制盤','Exhaust fan panel'),u.running);
+      art.push(text(580+X,276,'排煙風機控制盤',9.5,'middle','#94a3b8'));
+      [['START1','啟動點 1',128],['START2','啟動點 2',148],['RUN1','運轉 1',180],['RUN2','運轉 2',200],['FLT1','故障 1',300],['FLT2','故障 2',320]].forEach(function (v) {
+        pin(fan+':'+v[0],520+X,v[2],v[1],null,true);
+      });
+      pin('EOLR'+k+':A',612+X,180); pin('EOLR'+k+':B',612+X,200);
+      pin('EOLF'+k+':A',612+X,300); pin('EOLF'+k+':B',612+X,320);
+      [[180,200],[300,320]].forEach(function (r) {
+        art.push('<path d="M '+(612+X)+' '+r[0]+' v 3 l -5 2 10 3 -10 3 10 3 -5 2 V '+r[1]+'" stroke="#d8b4fe" fill="none" stroke-width="2"/>');
+        art.push(text(603+X,(r[0]+r[1])/2+4,'6.8k',9,'end','#d8b4fe'));
+      });
+      var stat = u.tripped ? 'TRIP' : u.running ? 'RUN' : 'STOP';
+      art.push(text(580+X,236,mode[u.mode]+' · '+stat,11,'middle',u.tripped?'#f59e0b':u.running?'#34d399':'#94a3b8'));
+      art.push(text(580+X,256,'SAD-T8 · 380 V',10,'middle','#94a3b8'));
+      art.push(text(390+X,372,'IO '+u.runOhms+' · IM '+u.faultOhms,10,'middle','#cbd5e1'));
+    });
+    function points(w) {
+      var A=w.from, B=w.to, k=w.pole, a=pins[A], b=pins[B];
+      if (w.branch === 'bus') {
+        if (A.indexOf('FACP:')===0) return [a, b];
+        if (B.indexOf('FACP:')===0) return [a, b];
+        if (A.indexOf('DOM:LA')===0) return [domOut[A], b];
+        if (/^IO\d:/.test(A)) {
+          var lane = (A.charAt(2)==='2' ? 676 : 312) + k*7, off = k ? 12 : 6;
+          return [a, [a[0]-6, a[1]+off], [lane, a[1]+off], [lane, b[1]], b];
+        }
+        if (A.indexOf('IM1:')===0) {
+          var ex = 296 + k*7, lv = 384 + k*10, en = 648 + k*7;
+          return [a, [a[0]-6, a[1]+6], [ex, a[1]+6], [ex, lv], [en, lv], [en, b[1]], b];
+        }
+        var ex2 = 662 + k*6, lv2 = 404 + k*10, en2 = 278 + k*7, end = domOut[B];
+        return [a, [a[0]-6, a[1]+6], [ex2, a[1]+6], [ex2, lv2], [en2, lv2], [en2, end[1]], end];
+      }
+      return [a, b];
+    }
+    var hopped = hopPaths(lesson.terminalPairs.map(points), 5), dById = {};
+    lesson.terminalPairs.forEach(function (w, i) { dById[w.id] = hopped[i]; });
+    function match(w) {
+      return lesson.terminalPairs.find(function (p) { return p.from===w.from && p.to===w.to || p.from===w.to && p.to===w.from; });
+    }
+    function route(input) { var w = match(input); return w ? dById[w.id] : ''; }
+    var paths = wiring ? drawUserWires(wiring,pins,route,match) : lesson.terminalPairs.map(function (w) {
+      var color=root.FAWired.getCableInsulation(w,w.pole).color;
+      var dark = /171a20/i.test(color);
+      var dd = dById[w.id];
+      return '<path d="'+dd+'" stroke="'+(dark?'#94a3b8':'#09101d')+'" fill="none" stroke-width="4.6" stroke-linejoin="round"/>'+
+        '<path d="'+dd+'" stroke="'+color+'" fill="none" stroke-width="2.2" stroke-linejoin="round"><title>'+escapeXml(w.label)+'</title></path>'+
+        (f.branches[w.branch] ? '<path d="'+dd+'" class="hiw-wire-current" fill="none" stroke-width="1.2"/>' : '');
+    }).join('');
+    var sockets=[pins,domOut].map(function (set) {
+      return Object.keys(set).map(function (k) {return wireTerminal(k,set[k][0],set[k][1],4);}).join('');
+    }).join('');
+    container.innerHTML='<svg class="hiw-schematic hiw-damper-schematic" viewBox="0 70 1045 370" role="group" aria-label="7. FAN"><g fill="#e2e8f0" font-family="system-ui">'+art.join('')+paths+sockets+'</g></svg>';
+  }
+
   function renderContent(container, lesson, state, sim, wiringCheck) {
     if (!container) return;
+    if (sim.fans) return renderFans(container, lesson, sim, wiringCheck);
+    if (sim.pumpRoom) return renderPumpRoom(container, lesson, sim, wiringCheck);
+    if (sim.dampers) return renderDampers(container, lesson, sim, wiringCheck);
+    if (sim.alarmValve && root.FAWired.AlarmValveScene) return root.FAWired.AlarmValveScene.render2D(container, lesson, sim, wiringCheck);
     if (lesson.detector) return renderDetector(container, lesson, state, sim, wiringCheck);
     if (lesson.sceneType === 'multi_shutter') return renderTower(container, lesson, sim, wiringCheck);
     if (lesson.sceneType === 'fire_shutter') return renderShutter(container, lesson, sim, wiringCheck);
     if (lesson.sceneType === 'pbl') return renderPbl(container, lesson, state, sim, wiringCheck);
+    if (root.FAWired.SchematicAuto) return root.FAWired.SchematicAuto.render(container, lesson, state, sim, wiringCheck);
     if (wiringCheck) return renderTerminalLayout(container, lesson, wiringCheck);
-    var active = sim.loadActive || sim.relayEnergized || sim.sysState === 'ALARM';
-    var flowCls = active ? 'hiw-wire-flow' : '';
-    var idnetColor = state.idnetOn !== false ? '#f97316' : '#475569';
-    var dcColor = state.power24On !== false ? '#ef4444' : '#475569';
-    var comColor = '#38bdf8';
-    var monColor = sim.sysState === 'TROUBLE' ? '#eab308' : (sim.sysState === 'ALARM' ? '#ef4444' : '#22c55e');
-
-    var modLabel = (lesson.modules && lesson.modules[0]) ? lesson.modules[0] : '4090-9001';
-    var hasRelay = /9002|9118|9005|PA/.test(modLabel + lesson.sceneType);
-    var isNc = lesson.sceneType === 'mag_lock' || lesson.sceneType === 'smoke_damper' || lesson.sceneType === 'dual_dampers';
-    var armY = sim.relayEnergized ? 148 : (isNc ? 116 : 148);
-    if (lesson.sceneType === 'mag_lock') armY = sim.relayEnergized ? 148 : 116;
-    else if (hasRelay) armY = sim.relayEnergized ? 148 : 116;
-
-    var eolLabel = lesson.eolValue ? (lesson.eolValue >= 1000 ? (lesson.eolValue / 1000) + 'kΩ' : lesson.eolValue + 'Ω') : L('KHÔNG EOL', '無終端電阻', 'NO EOL');
-    if (lesson.sceneType === 'dual_dampers' && state.eolCount === 'two') eolLabel = '3.4kΩ ERR!';
-
-    var svg = [
-      '<svg class="hiw-schematic" viewBox="0 0 360 210" xmlns="http://www.w3.org/2000/svg">',
-      '  <defs>',
-      '    <marker id="arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">',
-      '      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>',
-      '    </marker>',
-      '  </defs>',
-      // Left: 4100ES FACP + EPS
-      '  <rect x="8" y="16" width="84" height="72" rx="6" fill="#16223a" stroke="#475569" stroke-width="1.5"/>',
-      '  <text x="50" y="34" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="700">4100ES FACP</text>',
-      '  <text x="50" y="48" text-anchor="middle" fill="#fb923c" font-size="9">IDNet ' + sim.idnetV + 'V</text>',
-      '  <text x="50" y="64" text-anchor="middle" fill="#94a3b8" font-size="8">Line L (1.25mm²)</text>',
-      '  <circle cx="92" cy="36" r="3.5" fill="' + idnetColor + '"/>',
-      '  <circle cx="92" cy="56" r="3.5" fill="' + idnetColor + '"/>',
-
-      '  <rect x="8" y="106" width="84" height="72" rx="6" fill="#16223a" stroke="#475569" stroke-width="1.5"/>',
-      '  <text x="50" y="124" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="700">EPS 24VDC</text>',
-      '  <text x="50" y="138" text-anchor="middle" fill="#38bdf8" font-size="9">' + sim.dcV + 'V · ' + sim.dcMa + 'mA</text>',
-      '  <text x="50" y="154" text-anchor="middle" fill="#94a3b8" font-size="8">Line ' + (lesson.cableCode || 'S') + '</text>',
-      '  <circle cx="92" cy="126" r="3.5" fill="' + dcColor + '"/>',
-      '  <circle cx="92" cy="162" r="3.5" fill="' + comColor + '"/>',
-
-      // Wires from Left to Center Module
-      '  <path d="M 92 36 H 136" stroke="' + idnetColor + '" stroke-width="2.2" fill="none" class="' + (state.idnetOn !== false ? 'hiw-wire-flow' : '') + '"/>',
-      '  <path d="M 92 56 H 136" stroke="' + idnetColor + '" stroke-width="2.2" fill="none" class="' + (state.idnetOn !== false ? 'hiw-wire-flow' : '') + '"/>',
-      '  <path d="M 92 126 H 136" stroke="' + dcColor + '" stroke-width="2.2" fill="none" class="' + (active ? flowCls : '') + '"/>',
-      '  <path d="M 92 162 H 312 V 144" stroke="' + comColor + '" stroke-width="2" fill="none"/>',
-
-      // Center: Simplex 4090 Module
-      '  <rect x="136" y="16" width="98" height="162" rx="7" fill="#0f172a" stroke="#f59e0b" stroke-width="1.6"/>',
-      '  <text x="185" y="34" text-anchor="middle" fill="#f59e0b" font-size="10" font-weight="700">' + modLabel.slice(0, 14) + '</text>',
-      '  <text x="144" y="40" fill="#cbd5e1" font-size="8">3: +IDNET</text>',
-      '  <text x="144" y="59" fill="#cbd5e1" font-size="8">4: -IDNET</text>',
-      '  <text x="144" y="84" fill="#86efac" font-size="8">1/2: MON±</text>',
-
-      // Form-C Relay Contact Arm inside Module
-      '  <text x="144" y="132" fill="#fca5a5" font-size="8">6: COM</text>',
-      '  <circle cx="176" cy="130" r="3" fill="#f8fafc"/>',
-      '  <text x="206" y="114" fill="#94a3b8" font-size="8">5:NC</text>',
-      '  <circle cx="222" cy="116" r="3" fill="#94a3b8"/>',
-      '  <text x="206" y="152" fill="#94a3b8" font-size="8">7:NO</text>',
-      '  <circle cx="222" cy="148" r="3" fill="#94a3b8"/>',
-      '  <line x1="176" y1="130" x2="222" y2="' + armY + '" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>',
-
-      // Wires from Module to Field Device
-      '  <path d="M 234 80 H 276" stroke="' + monColor + '" stroke-width="2.2" fill="none" class="' + (sim.sysState !== 'TROUBLE' ? 'hiw-wire-flow' : '') + '"/>',
-      '  <path d="M 234 116 H 254 V 104 H 276" stroke="' + (isNc && !sim.relayEnergized ? dcColor : '#475569') + '" stroke-width="2" fill="none"/>',
-      '  <path d="M 234 148 H 276" stroke="' + (sim.relayEnergized ? '#ef4444' : '#475569') + '" stroke-width="2.2" fill="none" class="' + (sim.relayEnergized ? 'hiw-wire-flow' : '') + '"/>',
-
-      // Right: Field Equipment + EOL
-      '  <rect x="276" y="16" width="76" height="128" rx="7" fill="#16223a" stroke="' + (active ? '#ef4444' : '#475569') + '" stroke-width="1.6"/>',
-      '  <text x="314" y="36" text-anchor="middle" fill="#f8fafc" font-size="9.5" font-weight="700">' + L('THIẾT BỊ', '現場設備', 'DEVICE') + '</text>',
-      '  <text x="314" y="50" text-anchor="middle" fill="#94a3b8" font-size="8.5">' + sim.sysState + '</text>',
-      '  <circle cx="314" cy="76" r="12" fill="' + (active ? 'rgba(239,68,68,0.35)' : 'rgba(148,163,184,0.12)') + '" stroke="' + (active ? '#ef4444' : '#64748b') + '" stroke-width="1.5"/>',
-      '  <text x="314" y="80" text-anchor="middle" fill="' + (active ? '#fca5a5' : '#94a3b8') + '" font-size="8" font-weight="700">' + (active ? 'ON' : 'IDLE') + '</text>',
-
-      // EOL Badge
-      '  <rect x="282" y="114" width="64" height="22" rx="4" fill="#09101d" stroke="#a855f7" stroke-width="1.2"/>',
-      '  <text x="314" y="128" text-anchor="middle" fill="#d8b4fe" font-size="8.5" font-weight="700">' + eolLabel + '</text>',
-
-      // Bottom status bar inside SVG
-      '  <text x="180" y="198" text-anchor="middle" fill="#94a3b8" font-size="9">' + L('Tham chiếu: ', '參考圖說：', 'Ref: ') + lesson.sourceRef + '</text>',
-      '</svg>'
-    ].join('\n');
-
-    container.innerHTML = svg;
   }
 
   root.FAWired.Schematic2D = {
+    _wireTerminal: wireTerminal,
+    _hopPaths: hopPaths,
+    _parsePath: parsePath,
     initViewport: initViewport,
     render: function (container, lesson, state, sim, wiringCheck) {
       renderContent(container, lesson, state, sim, wiringCheck);

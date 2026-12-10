@@ -352,93 +352,9 @@
         { id: 'g3', text: { vi: 'Kiểm tra lỗi đứt dây giám sát phao', zh: '測試浮球線路斷線故障', en: 'Test float switch open-circuit fault' }, check: function (s) { return s.idnetOn && s.eolFault === 'open'; } }
       ]
     },
-    {
-      id: 9, slug: 'sprinkler-waterflow', chapter: 3, chapterTitle: CH3,
-      title: { vi: '9. Cụm van Sprinkler: Công tắc áp lực, Van chặn & Còi cục bộ', zh: '9. 流水檢知裝置：壓力開關、制水閥與蜂鳴器', en: '9. Sprinkler Waterflow, Tamper Valve & Buzzer' },
-      modules: ['4090-9118 IO', '4090-9001 IM', 'PS10-1A'],
-      sourceRef: 'TT-2506068 #9 (p.11)',
-      cableCode: 'MS', eolValue: 6800, sceneType: 'sprinkler',
-      summary: {
-        vi: 'Giám sát 2 tín hiệu thủy lực (Công tắc áp lực dòng chảy PS10-1A vào 4090-9118, Công tắc van chặn OS&Y vào 4090-9001) và điều khiển còi báo cháy cục bộ MS_SR 24VDC qua chân 6-7 của 4090-9118.',
-        zh: '同時監視壓力開關 (4090-9118 端子1-2) 與制水閥開關 (4090-9001 端子3-4)，並由 4090-9118 端子6-7 驅動現場蜂鳴器 MS_SR。',
-        en: 'Monitor PS10-1A waterflow (4090-9118) & OS&Y tamper valve (4090-9001), plus drive local 24V buzzer MS_SR.'
-      },
-      defaults: { idnetOn: true, power24On: true, flowActive: false, valveTamper: false, buzzerRelay: false },
-      controls: [
-        { key: 'power24On', type: 'toggle', label: { vi: 'Nguồn EPS 24VDC cho còi (Line SS)', zh: 'EPS 24VDC 蜂鳴器電源 (SS)', en: 'EPS 24V Supply for Buzzer' } },
-        { key: 'flowActive', type: 'toggle', label: { vi: 'Mở đầu phun -> Tác động Công tắc áp lực PS10-1A', zh: '撒水頭動作 -> 壓力開關觸發', en: 'Waterflow Pressure Switch Trip' }, isAlarm: true },
-        { key: 'valveTamper', type: 'toggle', label: { vi: 'Đóng nhầm Van chặn OS&Y (Tamper)', zh: '誤關制水閥監視開關', en: 'Close OS&Y Valve (Tamper)' }, isAlarm: true },
-        { key: 'buzzerRelay', type: 'toggle', label: { vi: 'Kích còi cục bộ MS_SR (4090-9118 6-7)', zh: '啟動現場蜂鳴器 (6-7)', en: 'Sound Local Buzzer (6-7)' } }
-      ],
-      terminalPairs: [
-        { id: 'w1', from: 'IO:1(MON+)', to: 'PS10:NO', code: 'MS', label: 'IO (1,2) -> PS10-1A + 6.8kΩ' },
-        { id: 'w2', from: 'IM:4(IN+)', to: 'TAMPER:NO', code: 'MS', label: 'IM (3,4) -> Van chặn + 6.8kΩ' },
-        { id: 'w3', from: 'EPS:SS+', to: 'IO:6(COM)', code: 'SS', label: '+EPS -> IO Chân 6 (COM)' },
-        { id: 'w4', from: 'IO:7(NO)', to: 'BUZZER:+', code: 'MS', label: 'IO Chân 7 (NO) -> Còi (+)' }
-      ],
-      specs: [
-        'Cáp hiện trường: MS (1.2mm × 2C HR 380°C) · Cả PS10-1A và Van chặn đều dùng trở 6.8kΩ',
-        'Còi cục bộ MS_SR: 24VDC 10mA từ EPS qua chân 6(COM)-7(NO) của 4090-9118'
-      ],
-      sequence: [
-        'Khi đầu phun vỡ, nước chảy qua van báo động làm đóng PS10-1A -> 4090-9118 báo WATERFLOW ALARM.',
-        'Tủ 4100ES ra lệnh đóng chân 6-7 trên chính module 4090-9118 đó để hú còi cục bộ tại tầng.',
-        'Nếu ai đó vặn đóng van chặn nước, 4090-9001 báo SUPERVISORY TAMPER.'
-      ],
-      notes: [
-        'Tận dụng module tích hợp 4090-9118 giúp tiết kiệm 1 module rời khi vừa giám sát công tắc áp lực vừa đóng còi tại chỗ.'
-      ],
-      goals: [
-        { id: 'g1', text: { vi: 'Kích hoạt Công tắc áp lực dòng chảy PS10-1A', zh: '觸發流水壓力開關警報', en: 'Trip Waterflow Pressure Switch' }, check: function (s) { return s.idnetOn && s.flowActive; } },
-        { id: 'g2', text: { vi: 'Kích hoạt còi cục bộ MS_SR kêu qua tiếp điểm 6-7', zh: '由 6-7 接點啟動現場蜂鳴器', en: 'Activate local buzzer via 6-7' }, check: function (s) { return s.power24On && s.buzzerRelay; } },
-        { id: 'g3', text: { vi: 'Thử nghiệm đóng van chặn OS&Y để kiểm tra cảnh báo Tamper', zh: '關閉制水閥測試監視異常', en: 'Close OS&Y valve to test Tamper alert' }, check: function (s) { return s.idnetOn && s.valveTamper; } }
-      ]
-    },
-    {
-      id: 10, slug: 'fire-pump', chapter: 3, chapterTitle: CH3,
-      title: { vi: '10. Tủ điều khiển Bơm PCCC 泵浦 (Ma trận 4 Module: 2×IO + 2×IM)', zh: '10. 消防泵浦控制與監視 (4顆模組：2×IO + 2×IM)', en: '10. Fire Pump Control & Monitoring (2×IO + 2×IM)' },
-      modules: ['2× 4090-9118 IO', '2× 4090-9001 IM'],
-      sourceRef: 'TT-2506068 #8 (p.10)',
-      cableCode: 'SS', eolValue: 6800, sceneType: 'fire_pump',
-      summary: {
-        vi: 'Tủ bơm chữa cháy tiêu chuẩn Taipei Twins dùng tới 4 module Simplex (2×IO + 2×IM) để điều khiển 2 lệnh (Khởi động / Dừng bơm) và giám sát 4 trạng thái (Đang chạy, Cạn nước, Quá tải, Mất nguồn).',
-        zh: '消防泵浦盤標準配線採用 2顆 4090-9118 (IO) 與 2顆 4090-9001 (IM)，涵蓋啟動、停止、運轉、缺水、過載與電源故障6組訊號。',
-        en: 'Full 6-signal Fire Pump panel interface using 2× 4090-9118 (IO) and 2× 4090-9001 (IM) with 4× 6.8kΩ EOLs.'
-      },
-      defaults: { idnetOn: true, power24On: true, pumpStartCmd: false, pumpStopCmd: false, pumpRunning: false, lowWater: false, overload: false, powerFail: false },
-      controls: [
-        { key: 'pumpStartCmd', type: 'toggle', label: { vi: 'IO #1 (6-7): Lệnh Khởi động Bơm', zh: 'IO #1 (6-7): 泵浦啟動指令', en: 'IO #1 (6-7): Pump Start Command' }, isAlarm: true },
-        { key: 'pumpRunning', type: 'toggle', label: { vi: 'IO #1 (1-2): Xác nhận Bơm đang chạy', zh: 'IO #1 (1-2): 泵浦運轉監視', en: 'IO #1 (1-2): Pump Run Feedback' } },
-        { key: 'pumpStopCmd', type: 'toggle', label: { vi: 'IO #2 (6-7): Lệnh Dừng Bơm', zh: 'IO #2 (6-7): 泵浦停止指令', en: 'IO #2 (6-7): Pump Stop Command' } },
-        { key: 'lowWater', type: 'toggle', label: { vi: 'IO #2 (1-2): Cảnh báo Cạn nước', zh: 'IO #2 (1-2): 缺水監視', en: 'IO #2 (1-2): Low Water Fault' }, isAlarm: true },
-        { key: 'overload', type: 'toggle', label: { vi: 'IM #1 (3-4): Quá tải động cơ (Overload)', zh: 'IM #1 (3-4): 過載監視', en: 'IM #1 (3-4): Motor Overload' }, isAlarm: true },
-        { key: 'powerFail', type: 'toggle', label: { vi: 'IM #2 (3-4): Mất nguồn tủ bơm', zh: 'IM #2 (3-4): 電源故障監視', en: 'IM #2 (3-4): Power Failure' }, isAlarm: true }
-      ],
-      terminalPairs: [
-        { id: 'w1', from: 'IO1:6-7', to: 'PUMP:START', code: 'SS', label: 'IO#1 (6-7) -> Khởi động bơm' },
-        { id: 'w2', from: 'IO1:1-2', to: 'PUMP:RUN', code: 'SS', label: 'IO#1 (1-2) -> Chạy + 6.8kΩ' },
-        { id: 'w3', from: 'IO2:6-7', to: 'PUMP:STOP', code: 'SS', label: 'IO#2 (6-7) -> Dừng bơm' },
-        { id: 'w4', from: 'IO2:1-2', to: 'PUMP:LOW', code: 'SS', label: 'IO#2 (1-2) -> Cạn nước + 6.8kΩ' },
-        { id: 'w5', from: 'IM1:3-4', to: 'PUMP:OVL', code: 'SS', label: 'IM#1 (3-4) -> Quá tải + 6.8kΩ' },
-        { id: 'w6', from: 'IM2:3-4', to: 'PUMP:PWR', code: 'SS', label: 'IM#2 (3-4) -> Mất nguồn + 6.8kΩ' }
-      ],
-      specs: [
-        '4 địa chỉ IDNet liên tiếp: 2× 4090-9118 (IO) + 2× 4090-9001 (IM)',
-        '4 ngõ vào giám sát đều là tiếp điểm khô có trở 6.8kΩ song song tại tủ bơm'
-      ],
-      sequence: [
-        'Khi có cháy hoặc tụt áp đường ống, IO #1 đóng 6-7 kích bơm chạy; tiếp điểm phụ tủ bơm báo về IO #1 (1-2).',
-        'Mọi lỗi Cạn nước / Quá tải / Mất nguồn được truyền độc lập về màn hình tủ 4100ES.'
-      ],
-      notes: [
-        'Tất cả 4 module đấu chung 1 bus IDNet nhưng phải gán 4 địa chỉ DIP switch khác nhau.'
-      ],
-      goals: [
-        { id: 'g1', text: { vi: 'Kích lệnh Khởi động Bơm (IO #1) và bật xác nhận Bơm đang chạy', zh: '啟動泵浦並確認運轉監視回報', en: 'Command Pump Start and confirm Run feedback' }, check: function (s) { return s.pumpStartCmd && s.pumpRunning && !s.pumpStopCmd; } },
-        { id: 'g2', text: { vi: 'Thử nghiệm một cảnh báo sự cố bơm (Cạn nước / Quá tải / Mất nguồn)', zh: '測試任一泵浦異常監視 (缺水/過載/電源故障)', en: 'Simulate a pump fault (Low water / Overload / Power fail)' }, check: function (s) { return s.lowWater || s.overload || s.powerFail; } },
-        { id: 'g3', text: { vi: 'Kích lệnh Dừng bơm qua IO #2 (6-7)', zh: '透過 IO #2 (6-7) 發出停止指令', en: 'Trigger Pump Stop via IO #2' }, check: function (s) { return s.pumpStopCmd; } }
-      ]
-    }
+    root.FAWired.alarmValveLesson(CH3),
+    // Lesson 10 is defined in js/data/pump-lesson.js (4. SO DO DAU DAY PHONG BOM.dwg).
+    root.FAWired.pumpLesson(CH3)
   ];
 
   root.FAWired.LESSONS = root.FAWired.LESSONS.concat(L1_10);

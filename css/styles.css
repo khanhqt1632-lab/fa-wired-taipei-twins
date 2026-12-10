@@ -674,16 +674,29 @@ html:not(.dark) .hiw-schematic-wrap { background: #f8fafc; }
   padding: 4px 8px; color: var(--text-primary); background: transparent;
   border: 1px solid var(--border-color); border-radius: 5px; cursor: pointer;
 }
-.hiw-schematic-wrap:has(.hiw-pbl-schematic, .hiw-detector-schematic, .hiw-shutter-schematic) + .hiw-legend-row { display: none; }
+.hiw-schematic-wrap:has(.hiw-pbl-schematic, .hiw-detector-schematic, .hiw-shutter-schematic, .hiw-auto-schematic, .hiw-damper-schematic, .hiw-tower-schematic) + .hiw-legend-row { display: none; }
 .hiw-schematic-wrap[data-inspected="mcp"] .pbl-conductor:not([data-component="mcp"]),
 .hiw-schematic-wrap[data-inspected="lamp"] .pbl-conductor:not([data-component="lamp"]),
 .hiw-schematic-wrap[data-inspected="phone"] .pbl-conductor:not([data-component="phone"]) { opacity: 0.36; }
 .hiw-wire-flow {
-  stroke-dasharray: 6 6;
-  animation: wireFlowAnim 0.7s linear infinite;
+  /* the conductor stays one solid line; current is shown as a soft pulsing glow, never as a broken (dashed) wire */
+  animation: wireGlow 1.1s ease-in-out infinite;
 }
-@keyframes wireFlowAnim {
-  from { stroke-dashoffset: 12; }
+@keyframes wireGlow {
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(254, 240, 138, 0)); }
+  50% { filter: drop-shadow(0 0 2.5px rgba(254, 240, 138, 0.95)); }
+}
+/* thin moving sparks drawn on top of a solid wire (the wire underneath stays continuous) */
+.hiw-wire-current {
+  stroke: #fef9c3;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 34;
+  stroke-width: 2.2px;
+  animation: wireCurrent 1.4s linear infinite;
+  pointer-events: none;
+}
+@keyframes wireCurrent {
+  from { stroke-dashoffset: 34.1; }
   to { stroke-dashoffset: 0; }
 }
 
@@ -1042,3 +1055,53 @@ html:not(.dark) .hiw-diag-item.err { color: #dc2626; }
 .hiw-wire-terminal circle { fill: #152437; stroke: #67d4f5; stroke-width: 1.8; }
 .hiw-wire-terminal:hover circle, .hiw-wire-terminal:focus-visible circle { fill: #2a617e; stroke: #ecfeff; }
 .hiw-wire-terminal.selected circle { fill: #fbbf24; stroke: #fef3c7; stroke-width: 2.4; }
+
+.hiw-device-ref {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: start;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.hiw-device-ref strong { display: block; color: var(--text-primary); }
+.hiw-device-ref img { width: 58px; height: 58px; object-fit: contain; background: white; border-radius: 4px; }
+.hiw-catalogue-photo { display: block; width: 100%; height: 135px; object-fit: contain; background: white; border-radius: 5px; }
+.hiw-modal-body .hiw-catalogue-photo { height: 195px; }
+
+.hiw-damper-wire-bar {
+  display: flex; align-items: center; gap: .55rem; flex-wrap: wrap;
+  padding: .38rem .8rem; border-top: 1px solid var(--border);
+  font-size: .78rem;
+}
+.hiw-damper-wire-bar[hidden] { display: none; }
+.hiw-damper-wire-bar select { max-width: 100%; }
+.hiw-wire-jump-key { display: inline-flex; align-items: center; gap: .28rem; color: var(--text-secondary); }
+
+/* Auto-laid-out wiring schematic: hover a wire to follow its whole net */
+.hiw-auto-schematic .hiw-net, .hiw-auto-schematic .hiw-auto-pin { transition: opacity .15s ease; }
+.hiw-auto-schematic .hiw-net { cursor: pointer; }
+.hiw-auto-schematic.hiw-net-focus .hiw-net:not(.hl) { opacity: .14; }
+.hiw-auto-schematic.hiw-net-focus .hiw-auto-pin:not(.hl) { opacity: .35; }
+.hiw-auto-schematic .hiw-net.hl .hiw-net-core { stroke-width: 3.4; }
+.hiw-auto-schematic .hiw-net-live .hiw-net-core { animation: wireGlow 1.1s ease-in-out infinite; }
+
+/* Expand the 2D schematic to a large overlay so dense diagrams stay readable */
+.hiw-schematic-expand {
+  margin-left: 6px; padding: 3px 9px; font-size: 11px; font-weight: 600; white-space: nowrap;
+  color: var(--text-primary); background: transparent; border: 1px solid var(--border-color); border-radius: 5px; cursor: pointer;
+}
+.hiw-schematic-expand:hover { border-color: #f59e0b; color: #f59e0b; }
+.hiw-schematic-card.expanded {
+  position: fixed; inset: 3vh 3vw; z-index: 900; margin: 0; overflow: auto;
+  box-shadow: 0 0 0 100vmax rgba(2, 6, 15, 0.72), 0 20px 60px rgba(0, 0, 0, 0.5);
+  display: flex; flex-direction: column;
+}
+.hiw-schematic-card.expanded .hiw-schematic-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.hiw-schematic-card.expanded .hiw-schematic { max-height: 100%; width: auto; max-width: 100%; height: 100%; }

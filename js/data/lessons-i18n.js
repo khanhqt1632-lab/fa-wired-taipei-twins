@@ -188,170 +188,106 @@
     },
 
     'sprinkler-waterflow': {
+      // Bài 9 dựng lại theo 4.1 SO DO DAU DAY ALARM VALVE.dwg
       specs: {
-        zh: [
-          '現場配線：MS 線 (1.2mm × 2C HR 380°C) · PS10-1A 壓力開關與制水閥均並聯 6.8kΩ',
-          '現場蜂鳴器 MS_SR：由 EPS 24VDC 經 4090-9118 端子 6(COM)-7(NO) 供電驅動'
-        ],
-        en: [
-          'Field Cable: MS (1.2mm × 2C HR 380°C) · Both PS10-1A pressure switch and OS&Y tamper use 6.8kΩ EOL',
-          'Local Buzzer MS_SR: 24VDC from EPS switched via 4090-9118 Pins 6(COM)-7(NO)'
-        ]
+        zh: ['GD40 端子台：L+ L− L+ L− S+ S−。EPS 24 VDC 供應 S+/S−，由端子台改接 MS 線 (1.6 mm² × 2C) 供電警鈴。',
+          'IO 4090-9118：3/4 IDNet，6 COM 接 S+，7 NO 接警鈴 (+)，1/2 監視壓力開關。',
+          '警鈴（蜂鳴器）中美 CM-FB4：24 VDC 40 mA，Ø102 mm，90 dB 以上。端子 + / −。',
+          '壓力開關 TYCO TPS10X2（雙 SPDT，4–8 psi）。端子依圖面 + / −，6.8 kΩ 終端電阻位於開關盒內。',
+          '制水閥 OS&Y DUYAR T-1425 + 監視開關 DOSY-2。IM 4 → COM，IM 3 → NO，6.8 kΩ 位於 DOSY-2 盒內。',
+          '流水檢知裝置 PROTECTOR Model H (H100-FF)：100 NB，法蘭，垂直安裝，附延遲室 RC-9 之變壓配件。'],
+        en: ['GD40 terminal block: L+ L− L+ L− S+ S−. The EPS feeds 24 VDC to S+/S−; from the block an MS cable (1.6 mm² × 2C) supplies the bell.',
+          'IO 4090-9118: 3/4 IDNet, 6 COM takes S+, 7 NO feeds the bell (+), 1/2 supervises the pressure switch.',
+          'Bell (蜂鳴器 / alarm bell) Chung Mei CM-FB4: 24 VDC 40 mA, Ø102 mm, ≥ 90 dB. Terminals + / −.',
+          'Pressure switch TYCO TPS10X2 (two SPDT sets, 4–8 psi). Terminals + / − per the drawing; the 6.8 kΩ EOL sits inside the switch.',
+          'OS&Y gate valve DUYAR T-1425 with DOSY-2 supervisory switch. IM 4 → COM, IM 3 → NO, 6.8 kΩ inside DOSY-2.',
+          'Alarm valve PROTECTOR Model H (H100-FF): 100 NB, flanged, vertical, variable-pressure trim with RC-9 retard chamber.']
       },
       sequence: {
-        zh: [
-          '撒水頭爆裂放水時，水流推動警報逆止閥使 PS10-1A 閉合 -> 4090-9118 (1-2) 回報流水火警。',
-          '4100ES 同步指令同一顆 4090-9118 閉合 6-7，鳴響該樓層流水檢知蜂鳴器 MS_SR。',
-          '若制水閥被誤關閉，閥桿開關觸發 4090-9001 (3-4) 回報 SUPERVISORY 閥門異常。'
-        ],
-        en: [
-          'When a sprinkler opens, waterflow trips PS10-1A -> 4090-9118 (1-2) reports WATERFLOW ALARM.',
-          '4100ES commands the same 4090-9118 to close 6-7, sounding the local floor buzzer MS_SR.',
-          'Closing the OS&Y isolation valve trips 4090-9001 (3-4) for a SUPERVISORY TAMPER alert.'
-        ]
+        zh: ['火警：總機收到火警，IO 6–7 由常開變閉合，警鈴 CM-FB4 鳴響，於總機復歸。',
+          '火災使撒水頭破裂：水流經流水檢知裝置，壓力開關由 NO 變閉合，IO 1–2 回報流水（系統放水滅火中）。',
+          '平時若制水閥 OS&Y 被關閉：DOSY-2 的 COM–NO 閉合，IM 3–4 回報總機異常。',
+          '制水閥關閉時撒水頭破裂：壓力下降而無水補充，壓力開關動作，IO 1–2 回報總機異常。'],
+        en: ['Fire: the FACP receives a fire signal, IO 6–7 changes from open to closed and the CM-FB4 bell rings. Reset at the FACP.',
+          'Fire bursts a sprinkler head: water flows through the alarm valve, the pressure switch changes NO → closed and IO 1–2 reports waterflow (system discharging).',
+          'With no fire, if the OS&Y gate valve is shut: DOSY-2 closes COM–NO and IM 3–4 reports a fault to the FACP.',
+          'A head bursts while the gate valve is shut: pressure drops with no make-up water, the pressure switch operates and IO 1–2 reports a fault.']
       },
       notes: {
-        zh: [
-          '善用雙功能模組 4090-9118 同時處理壓力開關監視與現場蜂鳴器啟動，可節省一顆獨立控制模組。'
-        ],
-        en: [
-          'Using dual-function 4090-9118 monitors PS10-1A and drives the local buzzer with a single address.'
-        ]
+        zh: ['IM 僅作監視，不能控制設備。', '配線依共用 3D 規則 (docs/QUY_TAC_HIEN_THI_DAY_3D.md)，以第 12 課為準。'],
+        en: ['The IM only supervises; it cannot control equipment.', 'Wires follow the shared 3D rules (docs/QUY_TAC_HIEN_THI_DAY_3D.md), lesson 12 standard.']
       }
     },
 
     'fire-pump': {
       specs: {
-        zh: [
-          '佔用 4 個連續 IDNet 位址：2× 4090-9118 (IO) + 2× 4090-9001 (IM)',
-          '4 組監視輸入接點均於消防泵浦控制盤端子台並聯 6.8kΩ 終端電阻'
-        ],
-        en: [
-          'Uses 4 consecutive IDNet addresses: 2× 4090-9118 (IO) + 2× 4090-9001 (IM)',
-          'All 4 monitored dry contacts have parallel 6.8kΩ EOL resistors at the pump controller'
-        ]
+        zh: ['GD40 端子台：LA+ LA− LB+ LB−。封閉 IDNet 迴路：LA 經 IO#1 → IO#2 → IM#1 → IM#2 回到 LB。圖面無 EPS。',
+          '泵浦控制盤 12 個端子依圖面順序：RUN 運轉監視、START 泵浦啟動、LOW 缺水監視、STOP 泵浦停止、OVL 過載監視、PWR 電源故障。',
+          'START／STOP：IO 6 COM – 7 NO 乾接點，無終端電阻，5 NC 預留。',
+          'RUN、LOW (IO 1/2) 與 OVL、PWR (IM 4/3)：NO 接點，6.8 kΩ 終端電阻跨接於泵浦控制盤內。平時 6.8 kΩ，動作時 ≈ 0 Ω。',
+          'EVERGUSH FF 系列泵浦組 (型號依設計)：主泵、穩壓泵、壓力罐及控制盤，盤面有 Run／Stop／Overload 指示燈與 Manual／Stop／Auto 切換開關。'],
+        en: ['GD40 terminal block: LA+ LA− LB+ LB−. Closed IDNet loop: LA runs through IO#1 → IO#2 → IM#1 → IM#2 and returns on LB. The drawing has no EPS.',
+          'Pump panel, 12 terminals in drawing order: RUN 運轉監視, START 泵浦啟動, LOW 缺水監視, STOP 泵浦停止, OVL 過載監視, PWR 電源故障.',
+          'START / STOP: IO 6 COM – 7 NO dry contacts, no EOL; 5 NC is spare.',
+          'RUN, LOW (IO 1/2) and OVL, PWR (IM 4/3): NO contacts with a 6.8 kΩ EOL across the pair inside the pump panel. Normal reads 6.8 kΩ, operated reads ≈ 0 Ω.',
+          'EVERGUSH FF-series pump set (model per design): main pump, jockey pump, pressure tank and control panel with Run / Stop / Overload lamps and a Manual / Stop / Auto selector.']
       },
       sequence: {
-        zh: [
-          '火災或管網失壓時，IO #1 閉合 6-7 啟動消防泵浦，並由 1-2 接收運轉確認訊號。',
-          '缺水 (IO #2)、過載 (IM #1) 與電源故障 (IM #2) 皆以獨立點位即時通報防災中心。'
-        ],
-        en: [
-          'On fire demand, IO #1 closes 6-7 to start the pump and confirms running status on Pins 1-2.',
-          'Low water (IO #2), motor overload (IM #1), and power failure (IM #2) report individually to 4100ES.'
-        ]
+        zh: ['火警：總機下令，IO#1 閉合 6–7 至泵浦啟動。切換開關在 Auto 時泵浦盤才接受指令。',
+          '泵浦運轉：運轉監視接點閉合，IO#1 1–2 讀到 ≈ 0 Ω，總機顯示泵浦運轉。',
+          '停止指令：總機閉合 IO#2 6–7 至泵浦停止，由泵浦盤邏輯停機。啟動指令於總機復歸。',
+          '全程監視缺水 (IO#2)、過載 (IM#1)、電源故障 (IM#2)。斷線或缺終端電阻時模組讀到 OPEN 並報異常。'],
+        en: ['Fire: the FACP commands IO#1 to close 6–7 into PUMP START. The pump panel accepts it only in Auto.',
+          'Pump running: the run contact closes, IO#1 1–2 reads ≈ 0 Ω and the FACP shows the pump running.',
+          'Stop: the FACP closes IO#2 6–7 into PUMP STOP and the panel stops by its own logic. Reset the start command at the FACP.',
+          'Low water (IO#2), overload (IM#1) and power failure (IM#2) stay supervised. An open wire or missing EOL reads OPEN and reports a trouble.']
       },
       notes: {
-        zh: [
-          '4 顆模組並聯於同一條 IDNet 迴路，但 DIP 撥碼必須設定為 4 個不同位址。'
-        ],
-        en: [
-          'All 4 modules tap the same IDNet SLC pair, each set to a distinct DIP switch address.'
-        ]
+        zh: ['泵浦盤端子名稱依圖面文字，已於 CAU_HOI_BAI_10_PHONG_BOM.md 確認。EVERGUSH 型錄無端子圖。',
+          '圖面未標線種：IDNet 迴路以 L 表示，泵浦盤配線以 L1 示意，依端子評分。',
+          '模組只傳送訊號給泵浦盤，不模擬消防泵浦的運轉流程。'],
+        en: ['Pump panel terminal names follow the drawing text, confirmed in CAU_HOI_BAI_10_PHONG_BOM.md. The EVERGUSH catalogue has no terminal diagram.',
+          'The drawing gives no cable codes: the IDNet loop is shown as L and the pump-panel conductors as L1, graded by endpoint.',
+          'The modules only signal the pump panel; the fire pump process itself is not simulated.']
       }
     },
 
     'indoor-smoke-damper': {
-      specs: {
-        zh: [
-          '閘門控制盤：5 端子 (共 Common-、關 Close、開 Open、移報 ×2) · S 線 2.0mm² FR',
-          '現場手動開關：1(+)、2(-)、3(COM 跨接 1+)、4(NO 與 IO 端子 7 並聯至「開」)'
-        ],
-        en: [
-          'Damper Panel: 5 terminals (Common-, Close 關, Open 開, Feedback 移報 ×2) · S-Line 2.0mm² FR',
-          'Manual Switch: 1(+), 2(-), 3(COM bridged to 1+), 4(NO wired in parallel with IO Pin 7 to Open 開)'
-        ]
-      },
-      sequence: {
-        zh: [
-          '平時待機：端子 6 接通 5 (NC)，持續送 +24V 至「關」端使排煙閘門保持氣密關閉。',
-          '火警連動或按下手動開關：端子 7 (NO) 或手動開關第 4 腳送 +24V 至「開」端轉開葉片。',
-          '閘門全開到位後，微動開關「移報」閉合回報至 4090-9118 (1-2)。'
-        ],
-        en: [
-          'Standby: Pin 6 connects to 5 (NC), applying +24V to Close (關) to keep damper blades sealed.',
-          'Fire command or manual button: Pin 7 (NO) or Manual Pin 4 feeds +24V to Open (開) to rotate blades.',
-          'Once fully open, the damper limit contact (移報) closes into 4090-9118 (1-2).'
-        ]
-      },
-      notes: {
-        zh: [
-          '手動開關與自動連動採並聯驅動「開」，即使火警迴路異常仍可現場手動開啟排煙。'
-        ],
-        en: [
-          'Parallel manual wiring to Open (開) guarantees local smoke release even if the SLC communication fails.'
-        ]
-      }
+      specs: { zh: ['GD40 端子台：L+ L− L+ L− S+ S− S+ S−。EPS 24 VDC 供應 S+/S−。', '閘門控制盤：關、共、開及兩個移報端子。6.8 kΩ 終端電阻位於盤內，跨接移報。', '手動開關：COM、NO、NC。IM 3/4 接 COM–NO，6.8 kΩ 位於盒內，NC 預留。', '外形依現場照片：吊頂式白色框與水平百葉，控制盤位於框底。'],
+        en: ['GD40 terminal block: L+ L− L+ L− S+ S− S+ S−. The EPS supplies 24 VDC to S+/S−.', 'Damper control panel: Close, COM, Open and two feedback (移報) terminals. Its 6.8 kΩ EOL sits inside, across the feedback pair.', 'Manual switch: COM, NO, NC. IM 3/4 lands on COM–NO with an internal 6.8 kΩ EOL; NC is spare.', 'Form follows the site photo: a white ceiling damper with horizontal louvres and the control box along the bottom edge.'] },
+      sequence: { zh: ['待機：S+ 經 IO 6–5 供電至「關」，S− 接「共」。', '火警：總機命令 IO 切至 6–7 供電至「開」。全開後移報閉合，IO 1/2 回報總機。', '按下手動開關：COM–NO 閉合，IM 回報 4100ES，總機經 IO 開啟。放開仍保持，於總機復歸。'],
+        en: ['Standby: S+ through IO 6–5 energizes CLOSE; S− returns on COM.', 'Fire: the FACP switches the IO to 6–7 and energizes OPEN. At full travel the feedback contact closes into IO 1/2.', 'Manual switch: COM–NO closes, the IM reports to the 4100ES and the panel opens the damper through the IO. The command latches until reset at the FACP.'] },
+      notes: { zh: ['端子名稱取自 6. DAMPER 圖面文字，配線依第 12 課已確認的接法。', '配線依共用 3D 規則 (docs/QUY_TAC_HIEN_THI_DAY_3D.md)。'],
+        en: ['Terminal names are taken from the 6. DAMPER drawing; wiring follows the arrangement confirmed in lesson 12.', 'Wires follow the shared 3D rules (docs/QUY_TAC_HIEN_THI_DAY_3D.md).'] }
     },
 
     'dual-smoke-dampers': {
-      specs: {
-        zh: [
-          'TT-2506068 p.19 圖塊誤繪兩顆 6.8kΩ；NCC FA p.13 審查紅線已明確刪除前段重複電阻。',
-          '並聯電阻公式：R_total = (6.8k × 6.8k) / (6.8k + 6.8k) = 3.4 kΩ (超出 IM/IO 正常監視範圍！)。'
-        ],
-        en: [
-          'TT-2506068 p.19 CAD block showed two 6.8kΩ symbols; NCC FA p.13 redlined the duplicate resistor out.',
-          'Parallel formula: R_total = (6.8k × 6.8k) / (6.8k + 6.8k) = 3.4 kΩ (outside valid IM/IO supervision window!).'
-        ]
-      },
-      sequence: {
-        zh: [
-          '僅於最末端閘門並聯 1 顆 6.8kΩ 時：總阻抗為 6.8kΩ -> 系統顯示 NORMAL。',
-          '若兩台閘門各裝 1 顆 6.8kΩ 並聯：總阻抗降為 3.4kΩ -> 模組判定線路異常而報錯。'
-        ],
-        en: [
-          'With a single 6.8kΩ at the last damper: loop resistance = 6.8kΩ -> NORMAL.',
-          'With two 6.8kΩ resistors in parallel: total resistance drops to 3.4kΩ -> module flags a supervision TROUBLE.'
-        ]
-      },
-      notes: {
-        zh: [
-          '接上模組端子 1-2 前，務必以三用電表實測迴路阻值確認約為 6.8 kΩ。'
-        ],
-        en: [
-          'Always measure resistance across wires landing on Pins 1-2 with a multimeter (~6.8 kΩ) before termination.'
-        ]
-      },
-      options: {
-        eolCount: {
-          one: { zh: '末端僅裝 1 顆 6.8kΩ (正確 - 6.8 kΩ)', en: 'Single 6.8kΩ at end damper (CORRECT - 6.8 kΩ)' },
-          two: { zh: '兩台閘門各裝 1 顆並聯 (錯誤 - 3.4 kΩ)', en: 'Two parallel 6.8kΩ on both (WRONG - 3.4 kΩ)' }
-        }
-      }
+      specs: { zh: ['大樓 110 VAC 供應 EPS，備用電池與輸出 24 VDC。', 'IO 1/2 監視兩個並聯定位接點。IM 3/4 監視按鈕。各自的 6.8 kΩ 位於外殼內。', '外形參考上宜 SY-M-01UL 與 SY-P-001，接線依專案。', '外形依現場照片：嵌牆式閘門，米色鋼框與水平平行百葉。控制箱橫跨整個框寬：進風防火閘門在上方，排煙閘門在下方。箱蓋有名牌、紅色指示燈，進風閘門另有「按」鈕。開蓋可見馬達、黃色端子台、繼電器與模組。'],
+        en: ['Building 110 VAC supplies the battery-backed EPS. Field equipment receives 24 VDC.', 'IO 1/2 monitors parallel end switches. IM 3/4 monitors the push station. Each circuit has its own internal 6.8 kΩ EOL.', 'Form references: Shang Yi SY-M-01UL and SY-P-001. Terminals follow the project drawing.', 'Form follows the site photos: wall-recessed dampers with a cream steel frame and parallel horizontal louvres. A full-width control box sits on top of the make-up air damper and at the bottom of the exhaust damper. The cover carries a nameplate, a red indicator and, on the make-up air damper, a push plate. Open it to see the motor, yellow terminal strip, socketed relay and module.'] },
+      sequence: { zh: ['平時供電到關，火警時切換到開。', '按鈕 3–4 → IM → 總機 → IO。放開仍保持，於總機復歸。', '任一閘門全開即回報。'],
+        en: ['Standby energizes CLOSE. A panel command selects OPEN and powers station pins 1/2.', 'Manual 3–4 → IM → FACP → IO. Release the input, then reset at the panel.', 'Either fully open damper operates the shared return.'] },
+      notes: { zh: ['關線在按鈕盒內預留。按鈕 5 NC 不接入 IM。圖中未標線種的回報線以 L1 示意，依端子評分。'], en: ['The CLOSE conductor is parked separately in the station. Station terminal 5 NC is unused. Unmarked feedback conductors are illustrated as L1 and graded by endpoint.'] }
     },
-
     'smoke-exhaust-fan': {
       specs: {
-        zh: [
-          '4090-9118 (IO)：6-7 排煙風機啟動乾接點 | 1-2 運轉監視 (6.8kΩ)',
-          '4090-9001 (IM)：3-4 風機控制盤過載/欠相故障監視 (6.8kΩ)'
-        ],
-        en: [
-          '4090-9118 (IO): 6-7 Fan start dry contact | 1-2 Running supervision (6.8kΩ)',
-          '4090-9001 (IM): 3-4 MCC overload / fault supervision (6.8kΩ)'
-        ]
-      },
+        zh: ['端子台 GD40：LA+ LA− LB+ LB−。IDNet 迴路：總機 LA → IO1 → IM1 → IO2 → IM2 → 總機 LB。本課不使用 EPS。',
+          '排煙風機控制盤：START1/START2 啟動點、RUN1/RUN2 運轉監視（接觸器 NO 接點）、FLT1/FLT2 故障監視（積熱電驛 NO 接點）。兩只 6.8 kΩ 終端電阻裝於盤內端子台。',
+          'IO 6 COM / 7 NO 以乾接點閉合啟動點，控制電源由風機盤自備。IO 1/2 停止時 6.8 kΩ、運轉時 ≈ 0 Ω。IM 4/3 平時 6.8 kΩ、故障時 ≈ 0 Ω。',
+          'System Fan SAD-T8：圓筒軸流式、直結傳動，3–4 kW、4 極、380 V、29 000–42 000 m³/h、Ø800。耐熱馬達 250–300 °C 2 小時。三相動力線僅示意，不計分。'],
+        en: ['GD40 terminal block: LA+ LA− LB+ LB−. IDNet loop: FACP LA → IO1 → IM1 → IO2 → IM2 → FACP LB. This lesson uses no EPS.',
+          'Fan control panel 排煙風機控制盤: START1/START2 fan start (啟動點), RUN1/RUN2 run monitoring (contactor NO), FLT1/FLT2 fault monitoring (overload relay NO). Both 6.8 kΩ EOLs sit on the panel terminal strip.',
+          'IO 6 COM / 7 NO closes a dry contact into the fan start input; the panel supplies its own control power. IO 1/2 reads 6.8 kΩ stopped and ≈ 0 Ω running. IM 4/3 reads 6.8 kΩ normal and ≈ 0 Ω on a fault.',
+          'System Fan SAD-T8: round-case axial fan, direct drive, 3–4 kW, 4-pole, 380 V, 29,000–42,000 m³/h, Ø800, fire-rated motor 250–300 °C for 2 h. The 3-phase power cable is illustrative and not graded.'] },
       sequence: {
-        zh: [
-          '1. 防煙區劃探測器或手動開關動作 -> 先連動開啟排煙閘門與進風風門。',
-          '2. 經總機或控盤延時計時 5–10 秒，確保風門葉片完全開啟 (避免負壓吸扁風管)。',
-          '3. 閉合 4090-9118 (6-7) 啟動排煙機，並由 (1-2) 確認運轉回報。'
-        ],
-        en: [
-          '1. Smoke zone detector or manual switch activates -> Smoke & make-up air dampers open first.',
-          '2. 5–10s delay timer elapses so damper blades reach full open position (preventing duct implosion).',
-          '3. 4090-9118 closes 6-7 to start the exhaust fan and confirms airflow/run status on 1-2.'
-        ]
-      },
+        zh: ['待機：IO 6–7 開路，兩台風機停止。各盤 IO 1/2 與 IM 3/4 均為 6.8 kΩ。',
+          '火警：4100ES 同時閉合 IO1 與 IO2 的 6–7。盤面在自動時啟動風機，接觸器閉合 RUN1–RUN2，IO 回報運轉。',
+          '命令保持至總機復歸。積熱電驛跳脫時風機停止，FLT1–FLT2 閉合，IM 回報故障。有命令但 IO 收不到運轉回報（盤面停止、接觸器未吸合）時總機顯示故障。'],
+        en: ['Standby: IO 6–7 open, both fans stopped. Each panel reads 6.8 kΩ on IO 1/2 and IM 3/4.',
+          'Fire: the 4100ES closes 6–7 on IO1 and IO2 together. A panel in Auto starts its fan, the contactor closes RUN1–RUN2 and the IO reports the run.',
+          'The command latches until the FACP reset. An overload trip stops the fan, closes FLT1–FLT2 and the IM reports a fault. A command without run feedback (panel Off, contactor not pulled in) shows as a trouble.'] },
       notes: {
-        zh: [
-          '切勿在排煙閘門尚未開啟前直接啟動大風量排煙機。'
-        ],
-        en: [
-          'Never start high-static smoke exhaust fans before dampers have opened.'
-        ]
-      }
+        zh: ['風機盤端子名稱依 7. FAN 圖面：啟動點、運轉監視、故障監視。圖面未標線種：IDNet 迴路以 L 線表示，往風機盤三組線路以 L1 示意。', '配線依通用規則（docs/QUY_TAC_HIEN_THI_DAY_3D.md，以第 12 課為準）。'],
+        en: ['Panel terminal names follow the 7. FAN drawing: 啟動點, 運轉監視, 故障監視. The drawing gives no cable codes: the IDNet loop is drawn as Line L and the three panel circuits as Line L1.', 'Wiring follows the common rules (docs/QUY_TAC_HIEN_THI_DAY_3D.md, lesson 12 standard).'] }
     },
 
     'parking-fire-shutter': {

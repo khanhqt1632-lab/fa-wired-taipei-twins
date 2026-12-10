@@ -17,6 +17,7 @@
   var selectedCableCode = 'L';
   var wireEol = 0;
   var cableLengthM = 120;
+  var damperTimers = {};
   var shutterTravelTimer = null;
   var towerTimers = [null, null];
   var completedGoals = {};
@@ -36,6 +37,8 @@
   }
 
   function selectLesson(slug, pushUrl) {
+    Object.values(damperTimers).forEach(function (t) { clearTimeout(t.timer); });
+    damperTimers = {};
     clearTimeout(shutterTravelTimer);
     shutterTravelTimer = null;
     towerTimers.forEach(clearTimeout);
@@ -132,6 +135,7 @@
   function makeControlHtml(ctrl) {
     var val = state[ctrl.key];
     var label = I18n.pick(ctrl.label);
+    if (ctrl.type === 'action') return '<button type="button" class="hiw-action-btn" data-panel-reset>' + label + '</button>';
     if (ctrl.type === 'toggle') {
       return [
         '<div class="hiw-control-row" data-key="' + ctrl.key + '">',
@@ -157,6 +161,11 @@
   }
 
   function bindControls(container) {
+    var reset = container.querySelector('[data-panel-reset]');
+    if (reset) reset.onclick = function () {
+      state.panelLatched = false; state.manualInitiated = false;
+      renderAll();
+    };
     container.querySelectorAll('.hiw-seg button').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var key = btn.closest('[data-key]').getAttribute('data-key');
@@ -234,7 +243,7 @@
         '<div class="hiw-quick-group"><label>' + I18n.t('cableTypeLabel') + '</label><select id="wire-cable-select" class="hiw-select-sm">' +
         codes.map(function (c) { return '<option value="' + c + '" ' + (c === selectedCableCode ? 'selected' : '') + '>Line ' + c + '</option>'; }).join('') +
         '</select></div>',
-        (currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter') ? '' : '<div class="hiw-quick-group"><label>' + I18n.t('eolSelectLabel') + '</label><select id="wire-eol-select" class="hiw-select-sm">' +
+        (currentLesson.sceneType === 'dual_dampers' || currentLesson.sceneType === 'pump_room' || currentLesson.sceneType === 'fan_panel' || currentLesson.sceneType === 'alarm_valve' || currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter') ? '' : '<div class="hiw-quick-group"><label>' + I18n.t('eolSelectLabel') + '</label><select id="wire-eol-select" class="hiw-select-sm">' +
         eols.map(function (eo) { return '<option value="' + eo.val + '" ' + (Number(wireEol) === eo.val ? 'selected' : '') + '>' + eo.text + '</option>'; }).join('') +
         '</select></div>',
         '<button class="hiw-action-btn" id="btn-auto-wire">⚡ ' + I18n.t('autoWire') + '</button>',
@@ -336,6 +345,24 @@
     }
 
     var sim = Sim.evaluate(currentLesson, state, cableLengthM, wiringCheck);
+    if (sim.fans) state.panelLatched = sim.fans.latched;
+    if (sim.dampers) {
+      state.panelLatched = sim.dampers.latched;
+      if (sim.dampers.manual) state.manualInitiated = true;
+      ['inlet','exhaust'].forEach(function (id,i) {
+        var target = sim.dampers[id+'Target'], key = id+'Open', pending = damperTimers[id];
+        if (pending && pending.target !== target) {
+          clearTimeout(pending.timer); delete damperTimers[id];
+        }
+        if (!!state[key] !== target && !damperTimers[id]) {
+          damperTimers[id] = { target: target, timer: setTimeout(function () {
+            delete damperTimers[id]; state[key] = target; renderAll();
+          }, 1050 + i*300) };
+        }
+      });
+    }
+    if (sim.pumpRoom) state.panelLatched = sim.pumpRoom.latched;
+    if (sim.alarmValve) state.panelLatched = sim.alarmValve.latched;
     if (sim.shutterState && sim.shutterState.descending) {
       if (shutterTravelTimer === null) {
         shutterTravelTimer = setTimeout(function () {
@@ -372,8 +399,8 @@
     // HUD
     document.getElementById('hud-lesson-badge').textContent = 'CH' + currentLesson.chapter + ' · #' + currentLesson.id;
     document.getElementById('hud-lesson-title').textContent = I18n.pick(currentLesson.title);
-    document.getElementById('hud-idnet').textContent = 'IDNet ' + sim.idnetV + 'V · ' + sim.idnetMa.toFixed(1) + ' mA';
-    document.getElementById('hud-dc').textContent = sim.dcV + 'VDC · ' + sim.dcMa + ' mA';
+    document.getElementById('hud-idnet').textContent = 'IDNet ' + sim.idnetV + 'V' + (sim.dampers ? '' : ' · ' + sim.idnetMa.toFixed(1) + ' mA');
+    document.getElementById('hud-dc').textContent = sim.dcV + 'VDC' + (sim.dampers ? '' : ' · ' + sim.dcMa + ' mA');
     document.getElementById('hud-eol').textContent = 'EOL ' + sim.eolText;
     var stEl = document.getElementById('hud-state');
     stEl.textContent = sim.sysState;
@@ -406,9 +433,18 @@
     document.getElementById('parts-live-list').innerHTML = sim.parts.map(function (p) {
       return '<div class="hiw-part-row"><div><strong>' + p.name + '</strong><div style="font-size:11px;color:var(--text-secondary)">' + p.detail + '</div></div><span class="hiw-part-badge badge-' + p.cls + '">' + p.status + '</span></div>';
     }).join('');
-    document.getElementById('parts-specs-list').innerHTML = I18n.lessonArr(currentLesson, 'specs').map(function (sp) {
+    document.getElementById('parts-specs-list').innerHTML = root.FAWired.lessonDevices(currentLesson).map(function (dev) {
+      return '<button type="button" class="hiw-device-ref" data-device="' + dev.id + '">' +
+        (dev.image ? '<img loading="lazy" src="' + dev.image + '" alt="">' : '') +
+        '<span><strong>' + dev.model + '</strong>' + I18n.pick(dev.specs) + '</span></button>';
+    }).join('') + I18n.lessonArr(currentLesson, 'specs').map(function (sp) {
       return '<div class="hiw-spec-item"><strong>' + currentLesson.sourceRef + '</strong>' + sp + '</div>';
     }).join('');
+
+    document.getElementById('parts-specs-list').onclick = function (event) {
+      var ref = event.target.closest('[data-device]');
+      if (ref) root.FAWired.openDeviceModal(root.FAWired.CATALOGUE_DEVICES.find(function (dev) { return dev.id === ref.dataset.device; }));
+    };
 
     // Inspector: Maths Tab
     document.getElementById('maths-length-val').textContent = cableLengthM + ' m';
@@ -447,11 +483,12 @@
     var modal = document.getElementById('device-modal');
     document.getElementById('modal-device-title').textContent = dev.model + ' — ' + dev.brand;
     document.getElementById('modal-device-body').innerHTML = [
+      dev.image ? '<img class="hiw-catalogue-photo" src="' + dev.image + '" alt="' + dev.model + '">' : '',
       '<p><strong>' + I18n.t('modalName') + '</strong> ' + I18n.pick(dev.name) + '</p>',
       '<p><strong>' + I18n.t('modalSpecs') + '</strong> ' + I18n.pick(dev.specs) + '</p>',
       '<p><strong>' + I18n.t('modalPinout') + '</strong> <code>' + I18n.pick(dev.pinout) + '</code></p>',
       '<p><strong>' + I18n.t('modalEol') + '</strong> ' + I18n.pick(dev.eol) + '</p>',
-      '<p><strong>' + I18n.t('modalSource') + '</strong> ' + dev.source + '</p>',
+      '<p><strong>' + I18n.t('modalSource') + '</strong> ' + (dev.url ? '<a href="' + dev.url + '" target="_blank" rel="noopener noreferrer">' + dev.source + '</a>' : dev.source) + '</p>',
       '<button class="hiw-action-btn" id="modal-go-lesson">⚡ ' + I18n.t('modalGoLesson') + '</button>'
     ].join('');
     modal.hidden = false;
@@ -481,6 +518,19 @@
 
   function init() {
     schematicViewport = Schematic.initViewport(document.getElementById('schematic-2d-wrap'), Stage3D.selectWireTerminal);
+    (function () {
+      var card = document.getElementById('schematic-card'), btn = document.getElementById('schematic-expand-btn');
+      if (!card || !btn) return;
+      function setExpanded(on) {
+        card.classList.toggle('expanded', on);
+        document.body.classList.toggle('hiw-schematic-open', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.setAttribute('data-i18n', on ? 'schematicCollapse' : 'schematicExpand');
+        btn.textContent = I18n.t(on ? 'schematicCollapse' : 'schematicExpand');
+      }
+      btn.addEventListener('click', function () { setExpanded(!card.classList.contains('expanded')); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && card.classList.contains('expanded')) setExpanded(false); });
+    })();
     Stage3D.init(document.getElementById('fa-stage-canvas'), document.getElementById('stage-canvas-wrap'), {
       onInspect: function (id) {
         var diagram = document.getElementById('schematic-2d-wrap');
@@ -554,6 +604,7 @@
         wireEol = 0;
         state.facpOpen = true;
         if (currentLesson.sceneType === 'pbl') state.coverOpen = true;
+        if (currentLesson.sceneType === 'dual_dampers' || currentLesson.sceneType === 'pump_room' || currentLesson.sceneType === 'fan_panel' || currentLesson.sceneType === 'alarm_valve') state.coversOpen = true;
         if (currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter') state.shutterPanelOpen = true;
       }
       this.classList.toggle('active', wireMode);

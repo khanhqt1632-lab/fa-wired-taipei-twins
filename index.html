@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FA Wired — Mô Phỏng Đấu Nối Hệ Thống Báo Cháy &amp; PCCC (Taipei Twins C1/D1)</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/styles.css?v=shutter14" />
+  <link rel="stylesheet" href="css/styles.css?v=wire3d1" />
   <script src="vendor/three.min.js" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';document.head.appendChild(s);"></script>
 </head>
 <body>
@@ -127,6 +127,11 @@
             </div>
           </div>
 
+          <div class="hiw-damper-wire-bar" id="damper-wire-bar" hidden>
+            <label for="damper-wire-select" id="damper-wire-label"></label>
+            <select id="damper-wire-select" class="hiw-select-sm"></select>
+            <span class="hiw-wire-jump-key"><svg aria-hidden="true" viewBox="0 0 30 20" width="30" height="20"><path d="M15 1v3m0 6v9 M1 13h8c1 0 1-6 6-6s5 6 6 6h8" fill="none" stroke="currentColor" stroke-width="2"/></svg><span id="damper-jump-label"></span></span>
+          </div>
           <!-- Bottom Quick-Controls Bar -->
           <div class="hiw-quick-bar" id="quick-controls-bar"></div>
         </div>
@@ -152,12 +157,13 @@
               </div>
               <div id="inspector-controls" class="hiw-controls-list"></div>
             </div>
-            <div class="hiw-card">
+            <div class="hiw-card hiw-schematic-card" id="schematic-card">
               <div class="hiw-card-head">
                 <h3 data-i18n="schematicTitle">Sơ đồ nguyên lý 2D (Đồng bộ trực tiếp)</h3>
                 <span class="hiw-source-tag" id="schematic-source-tag">TT-2506068</span>
+                <button type="button" class="hiw-schematic-expand" id="schematic-expand-btn" data-i18n="schematicExpand" aria-pressed="false">Phóng to</button>
               </div>
-              <p class="hiw-schematic-hint" id="schematic-2d-hint" data-i18n="schematicMouse">Cuộn để thu phóng · Giữ chuột giữa để kéo · Nhấp đúp chuột giữa để đặt lại</p>
+              <p class="hiw-schematic-hint" id="schematic-2d-hint"><span data-i18n="schematicMouse">Cuộn để thu phóng · Giữ chuột giữa để kéo · Nhấp đúp chuột giữa để đặt lại</span> · <span data-i18n="schematicHover">Rê chuột lên một dây để làm nổi cả mạch của nó</span></p>
               <div class="hiw-schematic-wrap" id="schematic-2d-wrap" aria-describedby="schematic-2d-hint"></div>
               <div class="hiw-legend-row">
                 <span class="leg"><i style="background:#f97316"></i> <span data-i18n="legIdnet">IDNet L (SLC)</span></span>
@@ -254,20 +260,28 @@
   </div>
 
   <!-- Ordered Classic Scripts (file:// zero-CORS compatible) -->
-  <script defer src="js/i18n.js?v=wire2d"></script>
+  <script defer src="js/i18n.js?v=wire-layout1"></script>
   <script defer src="js/audio.js"></script>
-  <script defer src="js/data/catalogue-devices.js?v=shutter14-cabinet"></script>
+  <script defer src="js/data/catalogue-devices.js?v=b10-b13-b9"></script>
   <script defer src="js/data/catalogue-cables.js?v=cables"></script>
   <script defer src="js/data/system-risers.js"></script>
-  <script defer src="js/data/lessons-ch1-3.js?v=shutter14-cabinet"></script>
-  <script defer src="js/data/lessons-ch4-6.js?v=tower15-relay-feedback"></script>
-  <script defer src="js/data/lessons-i18n.js?v=tower15-relay-feedback"></script>
-  <script defer src="js/engine/simulator.js?v=tower15-relay-feedback"></script>
-  <script defer src="js/engine/stage3d-models.js?v=tower15-relay-feedback"></script>
-  <script defer src="js/engine/stage3d-core.js?v=tower15-relay-feedback"></script>
-  <script defer src="js/engine/schematic2d.js?v=tower15-relay-feedback"></script>
-  <script defer src="js/views/catalogue-view.js?v=cables"></script>
+  <script defer src="js/data/pump-lesson.js?v=b10"></script>
+  <script defer src="js/data/alarm-valve-lesson.js?v=b9"></script>
+  <script defer src="js/data/lessons-ch1-3.js?v=b10-b9"></script>
+  <script defer src="js/data/damper-lesson.js?v=photo12"></script>
+  <script defer src="js/data/damper11-lesson.js?v=d11"></script>
+  <script defer src="js/data/fan-lesson.js?v=b13"></script>
+  <script defer src="js/data/lessons-ch4-6.js?v=d11-b13"></script>
+  <script defer src="js/data/lessons-i18n.js?v=b10-b13-b9"></script>
+  <script defer src="js/engine/simulator.js?v=b10-b13-b9"></script>
+  <script defer src="js/engine/damper-wiring.js?v=wire12std"></script>
+  <script defer src="js/engine/alarm-valve-scene.js?v=b9"></script>
+  <script defer src="js/engine/stage3d-models.js?v=b10-b13-b9"></script>
+  <script defer src="js/engine/stage3d-core.js?v=b10-b13-b9"></script>
+  <script defer src="js/engine/schematic-auto.js?v=wire3d1"></script>
+  <script defer src="js/engine/schematic2d.js?v=b10-b13-b9"></script>
+  <script defer src="js/views/catalogue-view.js?v=shared-equipment"></script>
   <script defer src="js/views/riser-view.js"></script>
-  <script defer src="js/views/app.js?v=tower15-relay-feedback"></script>
+  <script defer src="js/views/app.js?v=b10-b13-b9"></script>
 </body>
 </html>
