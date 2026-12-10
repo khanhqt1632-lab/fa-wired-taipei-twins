@@ -31,7 +31,7 @@
 5. **Khóa từ `ER_D` (`#15, #16`)**: `4090-9002` chân `6(COM)-5(NC)` Fail-Safe (mất điện nhả cửa).
 6. **Thang máy (`#14`)**: `4090-9002` chân `6-7` tiếp điểm khô không điện áp.
 7. **Bể nước (`#1`)**: `4090-9001` + `6.8kΩ` tại phao.
-8. **Sprinkler (`#9`)**: `PS10-1A` (`IO 1-2`), Van chặn (`IM 3-4`), Còi `MS_SR` (`IO 6-7`).
+8. **Sprinkler (`#9`, bản vẽ 4.1 ALARM VALVE)**: van báo động PROTECTOR H100 + trim RC-9; công tắc áp lực TYCO `TPS10X2` (`IO 1-2`, EOL `6.8kΩ` trong hộp); van chặn DUYAR T-1425 + `DOSY-2` (`IM 3-4`, EOL `6.8kΩ` trong hộp); chuông `CM-FB4` 24VDC (`MS_SR`, `IO 6-7` đóng nguồn S từ domino).
 9. **Bơm PCCC (`#8`)**: Ma trận `2×IO + 2×IM` (Khởi động, Dừng, Chạy, Cạn nước, Quá tải, Mất nguồn).
 10. **Van hút khói & Cấp gió (`#6, #17`)**: `IO` đóng/mở `5(NC)=關, 7(NO)=開`, song song hộp mở tay. Lưu ý chỉ dùng **1 trở `6.8kΩ`** duy nhất ở van cuối (`NCC FA p.13`).
 11. **Quạt hút khói (`#7, #18`)**: Mở van -> Trễ `5–10s` -> Chạy quạt (`IO 6-7`).
