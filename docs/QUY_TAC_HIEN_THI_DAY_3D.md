@@ -50,3 +50,4 @@ Chuẩn chung lấy theo **Bài 12 – Van hút khói và van lấy gió khẩn 
 
 - `js/engine/damper-wiring.js`: mặt phẳng, xòe dây, tìm điểm giao, cầu vượt Z.
 - `js/engine/stage3d-core.js`: `flatStyle`, `damperRoute`, `detectorRoute`, `shutterRoute`, `roundedRoute`, thanh Truy dây.
+- `SHUTTER_LANES` trong `stage3d-core.js`: làn riêng cho từng dây của Bài 14–15 (mỗi dây một làn, không dây nào chạy qua chân đấu không thuộc nó). Khi mở tủ cửa hoặc tháo đầu báo, chân đấu đổi vị trí nên một số dây có hai lộ trình.

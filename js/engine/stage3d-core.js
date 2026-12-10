@@ -314,11 +314,67 @@
     return path;
   }
 
-  function shutterRoute(start, end, connection, index) {
+  // Lessons 14 and 15 · one lane per conductor on the z = 0.17 plane (docs/QUY_TAC_HIEN_THI_DAY_3D.md).
+  // No two wires share a lane or pass over a screw they do not land on; the few crossings that the
+  // terminal order makes unavoidable are bridged in Z by DamperWiring.plan.
+  // Each entry gives the bends between the two screws: V(x) = vertical lane, H(y) = horizontal lane.
+  var SHUTTER_LANES = (function () {
+    function V(x) { return function (s, e) { return [[x, s.y], [x, e.y]]; }; }
+    function H(y) { return function (s, e) { return [[s.x, y], [e.x, y]]; }; }
+    function path(list) { return function (s, e) { return list.map(function (p) { return [p[0] === 's' ? s.x : p[0] === 'e' ? e.x : p[0], p[1] === 's' ? s.y : p[1] === 'e' ? e.y : p[1]]; }); }; }
+    var elbow = path([['e', 's']]); // across to the far screw's column, then straight in
+    function rise(d) { return function (s, e) { return [[s.x, s.y + d], [e.x, s.y + d]]; }; }
+    // Opening a cabinet (or exposing a detector base) moves the screws, so some lanes have two forms.
+    function either(key, open, shut) { return function (s, e, st) { return (st[key] ? open : shut)(s, e, st); }; }
+    // Lesson 15 cabinet: closed, DOWN NO sits above DOWN COM and both leave to the right (one bridge);
+    // opened, the inner screws sit side by side and both leads drop first, so they never meet.
+    function motor(drop, com) {
+      return function (s, e, st) {
+        if (st.shutterPanelOpen) return [[s.x, s.y - drop], [e.x, s.y - drop]];
+        return com ? [[s.x + 0.10, s.y], [s.x + 0.10, s.y - 0.16], [e.x, s.y - 0.16]] : [[e.x, s.y]];
+      };
+    }
+    return {
+      // Lesson 14 · parking fire shutter
+      la1: V(-1.719), la2: V(-1.639), p1: V(-1.617), p2: V(-1.697), l1: V(-1.42), l2: V(-1.495),
+      // Opened, L+ and L- sit side by side, so both leads come up from below at their own height.
+      c1: either('shutterPanelOpen', path([[0.692, 's'], [0.692, 2.20], ['e', 2.20]]), V(0.692)),
+      c2: either('shutterPanelOpen', path([[0.772, 's'], [0.772, 2.13], ['e', 2.13]]), V(0.772)),
+      m1: H(2.40), m2: path([[2.70, 's'], [2.70, 2.15], ['e', 2.15]]),
+      f1: path([['s', 0.06], [3.56, 0.06], [3.56, 2.62], [-1.36, 2.62], [-1.36, 'e']]),
+      f2: path([['s', 0.11], [3.48, 0.11], [3.48, 2.55], [-1.30, 2.55], [-1.30, 'e']]),
+      f3: rise(0.04), f4: rise(0.04),
+      // Detector heads on: the four screws of each head share one row. Heads off: L1/L2 sit low and
+      // C1/C2 high on the base, so the L chain runs below and the C chain above (one bridge on z2).
+      z1: elbow,
+      z2: either('showDetectorTerminals', path([[-0.50, 's'], [-0.50, 0.78], ['e', 0.78]]), H(0.24)),
+      z3: either('showDetectorTerminals', H(0.30), H(0.45)),
+      z4: either('showDetectorTerminals', H(0.74), H(0.20)),
+      z5: either('showDetectorTerminals', path([['s', 0.36], [0.56, 0.36], [0.56, 1.06], ['e', 1.06]]), H(0.80)),
+      z6: H(0.90),
+      // Lesson 15 · twin tower shutters
+      'srcLA+': V(-2.06), 'srcLA-': V(-2.00), 'srcLB+': V(-1.94), 'srcLB-': V(-1.88),
+      'busLA+': V(-1.16), 'busLA-': V(-1.22), 'busLB+': V(-1.28), 'busLB-': V(-1.34),
+      'eps+': V(-1.71), 'eps-': path([['s', 0.05], [-1.76, 0.05], [-1.76, 'e']]),
+      common: path([[-1.42, 's'], [-1.42, 0.64], [-0.40, 0.64], [-0.40, 'e']]),
+      'k1+': V(-0.10), 'k1-': path([[-1.48, 's'], [-1.48, 0.56], ['e', 0.56]]),
+      'k2+': H(2.12), 'k2-': path([[0.22, 's'], [0.22, 2.24], [2.44, 2.24], [2.44, 'e']]),
+      dryA1: elbow, dryB1: elbow, dryA2: elbow, dryB2: elbow,
+      down1: motor(0.13), down2: motor(0.13), com1: motor(0.07, true), com2: motor(0.07, true),
+      posA1: rise(0.03), posB1: rise(0.03), posA2: rise(0.03), posB2: rise(0.03),
+      return1: path([['s', 0.09], [3.82, 0.09], [3.82, 2.46], [-1.09, 2.46], [-1.09, 'e']]),
+      return2: path([['s', 0.15], [3.76, 0.15], [3.76, 2.40], [-1.04, 2.40], [-1.04, 'e']])
+    };
+  })();
+
+  function shutterRoute(start, end, connection, index, state) {
     if (!start || !end) return null;
     var z = 0.17;
     var points = [start, new THREE.Vector3(start.x, start.y, z)];
-    if (connection.branch === 'extension') {
+    var lanes = SHUTTER_LANES[connection.id];
+    if (lanes) {
+      lanes(start, end, state || {}).forEach(function (p) { points.push(new THREE.Vector3(p[0], p[1], z)); });
+    } else if (connection.branch === 'extension') {
       var above = Math.max(start.y, end.y) + (connection.pole ? 0.31 : 0.38);
       points.push(new THREE.Vector3(start.x - 0.04, start.y, z), new THREE.Vector3(start.x - 0.04, above, z),
         new THREE.Vector3(end.x - 0.04, above, z), new THREE.Vector3(end.x - 0.04, end.y, z));
@@ -1001,9 +1057,9 @@
         if (p.code === 'F' && 'lampWireOn' in state) flow = isPbl && p.id === 'fb' ? state.phonePlugged : state.lampWireOn && state.power24On;
         if (p.code === 'B' && 'auxCoPowerOn' in state) flow = flow && state.auxCoPowerOn;
         var start = endpoint(k1, k2), end = endpoint(k2, k1);
-        var points = av ? AVS.route(start, end, p, flat.plane) : fans ? fanRoute(start, end, p) : pumpRoom ? pumpRoute(start, end, p) : sim.dampers ? damperRoute(start, end, p) : cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, p, idx) : isShutter ? shutterRoute(start, end, p, idx) : null;
+        var points = av ? AVS.route(start, end, p, flat.plane) : fans ? fanRoute(start, end, p) : pumpRoom ? pumpRoute(start, end, p) : sim.dampers ? damperRoute(start, end, p) : cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, p, idx) : isShutter ? shutterRoute(start, end, p, idx, state) : null;
         drawRoute(start, end, p, flow, idx, { direction: direction, muted: mutedDamperWire(p), smallSignal: flatStyle, radius: cabinetWire ? 0.004 : lesson.detector && state.traceWire ? 0.021 : flatStyle ? 0.012 : isPbl ? 0.016 : 0.03,
-          compact: isShutter || !!lesson.detector || board12, points: points, orthogonal: !!points });
+          compact: isShutter || !!lesson.detector || board12, points: points, orthogonal: !!points, cabinet: cabinetWire });
       });
     } else {
       // Interactive Terminal-to-Terminal Wiring Mode: draw ONLY user customWires
@@ -1045,15 +1101,18 @@
           direction = connection.branch === 'idnet' ? 1 : 0;
         }
         var points = av ? AVS.route(start, end, connection, flat.plane) : fans ? fanRoute(start, end, connection) : pumpRoom ? pumpRoute(start, end, connection) : sim.dampers ? damperRoute(start, end, connection) : cabinetWire ? [start, end] : lesson.detector ? detectorRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx)
-          : isShutter ? shutterRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx) : null;
+          : isShutter ? shutterRoute(start, end, connection, routeIndex >= 0 ? routeIndex : idx, state) : null;
         drawRoute(start, end, cable, flow, idx, { direction: direction, muted: mutedDamperWire(cable), smallSignal: flatStyle, radius: cabinetWire ? 0.004 : flatStyle ? 0.012 : isPbl ? 0.016 : 0.03,
-          compact: isShutter || !!lesson.detector || board12, points: points, orthogonal: !!points });
+          compact: isShutter || !!lesson.detector || board12, points: points, orthogonal: !!points, cabinet: cabinetWire });
       });
     }
 
     if (flatStyle) {
-      flat.plan(flatRoutes, roundedRoute);
+      // The short 10 kΩ leads inside an open shutter cabinet start on the same screw as the field wire:
+      // they are not crossings, so they skip the bridge planner.
+      flat.plan(flatRoutes.filter(function (r) { return !r.options.cabinet; }), roundedRoute);
       flatRoutes.forEach(function (r) {
+        if (r.options.cabinet) { r.curve = roundedRoute(r.points); r.gaps = []; r.jumps = []; }
         r.options.curve = r.curve;
         r.options.gaps = r.gaps;
         r.mesh = drawInsulatedCable(r.start, r.end, r.wire, r.flow, r.index, r.options);
