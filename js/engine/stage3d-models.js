@@ -1836,7 +1836,7 @@
           });
 
           var resistors = [['EOL68', '6.8 kΩ', 2.77, 0.238]];
-          if (!suffix) resistors.push(['EOL33', '3.3 kΩ', -0.11, 0.99]);
+          if (!suffix) resistors.push(['EOL33', '3.3 kΩ', 0.01, 0.99]);
           resistors.forEach(function (r) {
             var x = r[2], y = r[3];
             var depth = r[0] === 'EOL68' ? 0.072 : 0;
@@ -1875,7 +1875,19 @@
         } else {
           var shutter = sim.shutterState;
           assembly(g, shutter, '');
-          [-0.72, -0.11].forEach(function (x, i) {
+          // Bài 14 · domino as in 2.SO DO DAU DAY CUA SAP.dwg: LA± LB± P± between the 4100ES and the modules.
+          var pins14 = ['LA+', 'LA-', 'LB+', 'LB-', 'P+', 'P-'];
+          var block14 = buildDomino(pins14.map(function (pin) { return { key: 'DOM:' + pin, label: pin }; }), false);
+          block14.group.position.set(-2.21, 1.37, -0.04);
+          block14.group.scale.setScalar(1.4);
+          block14.group.userData.inspect = 'domino';
+          g.add(block14.group);
+          pins14.forEach(function (pin, i) {
+            screws.push({ key: 'DOM:' + pin, mesh: block14.poles[i][0] });
+            terminalSides['DOM:' + pin] = block14.poles[i][1];
+          });
+          details.domino = { part: block14.group, anchor: block14.cover, name: 'GD40-25A-12P' };
+          [-0.60, 0.01].forEach(function (x, i) {
             detector({ heat: true }, { id: 'DET' + (i + 1), x: x, y: 0.55, scale: 0.55, fitted: true,
               alarm: shutter.detectorAlarm && i === 0, pins: ['L1', 'C1', 'L2', 'C2'], title: 'CM-WS25L · ' + (i + 1) });
           });

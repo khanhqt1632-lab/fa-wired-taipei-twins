@@ -301,14 +301,14 @@
     'parking-fire-shutter': {
       specs: {
         zh: [
-          '4100ES 的 IDNet 接至 IO 3–4 與 MM 3–4；P 線 24 VDC 接至 MM 1–2。',
+          '4100ES 的 IDNet LA± 經端子台接至 IO 3/4，串接至 MM 3/4，再經端子台 LB± 回到 4100ES。P 線 24 VDC 由 4100ES 經端子台 P± 接至 MM 1/2。',
           'IO 6（COM）和 7（NO）接至控制盤 L+ 和 L−，10 kΩ 電阻跨接於控制盤內的 L+ 和 L−。下降 NO/COM 接至捲門組件。',
           'IO 1–2 直接監視定位開關常開接點 13–14，6.8 kΩ 電阻跨接在開關兩端。',
           'Schneider XCKD2118N12：30 × 30 × 73 mm 金屬本體、塑膠滾輪搖臂、13–14 常開和 21–22 常閉接點。',
           'MM 7–8 監視兩只 CM-WS25L；3.3 kΩ 電阻跨接在第二只探測器 L2–C2。'
         ],
         en: [
-          '4100ES IDNet goes to IO 3–4 and MM 3–4. The 24 VDC P line supplies MM 1–2.',
+          '4100ES IDNet LA± runs through the terminal block to IO 3/4, continues to MM 3/4, then returns through terminal block LB± to the 4100ES. The 24 VDC P line runs 4100ES → terminal block P± → MM 1/2.',
           'IO 6 (COM) and 7 (NO) go to panel L+ and L−. The 10 kΩ resistor bridges L+ and L− inside the shutter panel. Descent NO/COM goes to the shutter assembly.',
           'IO 1–2 monitors the normally open limit contact 13–14 directly. The 6.8 kΩ resistor bridges 13–14 at the switch.',
           'Schneider XCKD2118N12 uses a 30 × 30 × 73 mm metal body, a plastic roller lever, 13–14 NO and 21–22 NC contacts.',
@@ -326,8 +326,8 @@
         ]
       },
       notes: {
-        zh: ['門旁的上升／停止／下降按鈕及控制盤 FB NO/COM 端子留空。', 'DWG 標示定位功能。3D 外觀與接點編號採用型錄中的 XCKD2118N12 作為示例。', '3.3 kΩ 終端電阻位於第二只探測器上方。'],
-        en: ['The local Up/Stop/Down station and the panel FB NO/COM terminals are unwired.', 'The DWG identifies the position function. The 3D model and contact numbering use XCKD2118N12 from the catalogue as a reference.', 'The 3.3 kΩ end-of-line resistor sits above the second detector.']
+        zh: ['門旁的上升／停止／下降按鈕及控制盤 FB NO/COM 端子留空。', 'DWG 標示定位功能。3D 外觀與接點編號採用型錄中的 XCKD2118N12 作為示例。', '3.3 kΩ 終端電阻位於第二只探測器上方。', '端子台 GD40-25A-12P 位於 IO 與 MM 旁，與圖面端子台位置相同。每條 IDNet 與 P 線導線各佔一個端子。'],
+        en: ['The local Up/Stop/Down station and the panel FB NO/COM terminals are unwired.', 'The DWG identifies the position function. The 3D model and contact numbering use XCKD2118N12 from the catalogue as a reference.', 'The 3.3 kΩ end-of-line resistor sits above the second detector.', 'The GD40-25A-12P terminal block sits beside the IO and MM, as in the drawing. Every IDNet and P-line conductor lands on its own terminal.']
       }
     },
 

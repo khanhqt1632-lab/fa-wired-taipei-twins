@@ -36,6 +36,7 @@
 10. **Van hút khói & Cấp gió (`#6, #17`)**: `IO` đóng/mở `5(NC)=關, 7(NO)=開`, song song hộp mở tay. Lưu ý chỉ dùng **1 trở `6.8kΩ`** duy nhất ở van cuối (`NCC FA p.13`).
 11. **Quạt hút khói (`#7, #18`)**: Mở van -> Trễ `5–10s` -> Chạy quạt (`IO 6-7`).
 12. **Cửa cuốn chống cháy (`#4, #21`)**: `IO 6-7` có trở `10kΩ` vào `L+/L-`; `IO 1-2` giám sát `定位 6.8kΩ`; nhóm 4 cửa dùng 4 Rơ-le `DC24V`.
+    - **Bài 14 (2.SO DO DAU DAY CUA SAP.dwg)**: 4100ES `IDNet LA±` → domino GD40-25A-12P `DOM:LA±` → `IO 3/4` → `MM 3/4` → `DOM:LB±` → 4100ES `IDNet LB±`; Line P: 4100ES `P±` → `DOM:P±` → `MM 1/2`.
 13. **Xả nước Thông tầng (`#5` & `SIMPLEX 1010906`)**: Logic `AND` (Khói + Lửa `IR3`) -> Hộp `放水模組箱` (`4090-9005 SRP`) mở van điện từ `SDR`.
 14. **CO2 (`#11`)**: Tủ `4004R` Cross-Zone xuất 3 tiếp điểm `故障 / 警報 / 釋放` qua `3× 4090-9001`.
 15. **Bosch PA (`1131226` & `DS-26005`)**: 20 tủ Rack 41U (`C1: 9`, `D1: 11`), Amp `PRA-AD608` (600W + 600W dự phòng), `PLL-ZSP-TW` cưỡng bức dây `Z` 100V.

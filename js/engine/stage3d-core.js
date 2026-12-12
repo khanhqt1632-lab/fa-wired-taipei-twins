@@ -336,21 +336,24 @@
     }
     return {
       // Lesson 14 · parking fire shutter
-      la1: V(-1.719), la2: V(-1.639), p1: V(-1.617), p2: V(-1.697), l1: V(-1.42), l2: V(-1.495),
+      // 4100ES → domino (left poles), then domino (right poles) → IO 3/4 and MM 1–4 (2.SO DO DAU DAY CUA SAP.dwg).
+      la1: V(-2.12), la2: V(-2.08), lb1: V(-2.04), lb2: V(-2.00), p1: V(-1.96), p2: V(-1.92),
+      d1: V(-1.45), d2: V(-1.41), r1: V(-1.50), r2: V(-1.54), q1: V(-1.58), q2: V(-1.62),
+      l1: V(-1.37), l2: V(-1.33),
       // Opened, L+ and L- sit side by side, so both leads come up from below at their own height.
       c1: either('shutterPanelOpen', path([[0.692, 's'], [0.692, 2.20], ['e', 2.20]]), V(0.692)),
       c2: either('shutterPanelOpen', path([[0.772, 's'], [0.772, 2.13], ['e', 2.13]]), V(0.772)),
       m1: H(2.40), m2: path([[2.70, 's'], [2.70, 2.15], ['e', 2.15]]),
-      f1: path([['s', 0.06], [3.56, 0.06], [3.56, 2.62], [-1.36, 2.62], [-1.36, 'e']]),
-      f2: path([['s', 0.11], [3.48, 0.11], [3.48, 2.55], [-1.30, 2.55], [-1.30, 'e']]),
+      f1: path([['s', 0.06], [3.56, 0.06], [3.56, 2.62], [-1.21, 2.62], [-1.21, 'e']]),
+      f2: path([['s', 0.11], [3.48, 0.11], [3.48, 2.55], [-1.15, 2.55], [-1.15, 'e']]),
       f3: rise(0.04), f4: rise(0.04),
       // Detector heads on: the four screws of each head share one row. Heads off: L1/L2 sit low and
       // C1/C2 high on the base, so the L chain runs below and the C chain above (one bridge on z2).
       z1: elbow,
-      z2: either('showDetectorTerminals', path([[-0.50, 's'], [-0.50, 0.78], ['e', 0.78]]), H(0.24)),
+      z2: either('showDetectorTerminals', path([[-0.38, 's'], [-0.38, 0.78], ['e', 0.78]]), H(0.24)),
       z3: either('showDetectorTerminals', H(0.30), H(0.45)),
       z4: either('showDetectorTerminals', H(0.74), H(0.20)),
-      z5: either('showDetectorTerminals', path([['s', 0.36], [0.56, 0.36], [0.56, 1.06], ['e', 1.06]]), H(0.80)),
+      z5: either('showDetectorTerminals', path([['s', 0.36], [0.68, 0.36], [0.68, 1.06], ['e', 1.06]]), H(0.80)),
       z6: H(0.90),
       // Lesson 15 · twin tower shutters
       'srcLA+': V(-2.06), 'srcLA-': V(-2.00), 'srcLB+': V(-1.94), 'srcLB-': V(-1.88),
@@ -798,7 +801,7 @@
         built.group.position.set(lesson.detector ? -0.47 : -0.12, 0.88, lesson.detector ? -0.382 : 0.2);
       } else if (mCount === 2) {
         built.group.scale.set(0.78, 0.78, 0.78);
-        built.group.position.set(isShutter ? -0.97 : -0.12, idx === 0 ? (isShutter ? 1.89 : 1.48) : 0.56, isShutter ? -0.06 : 0.2);
+        built.group.position.set(isShutter ? -0.82 : -0.12, idx === 0 ? (isShutter ? 1.89 : 1.48) : 0.56, isShutter ? -0.06 : 0.2);
       } else {
         var col = idx % 2;
         var row = Math.floor(idx / 2);

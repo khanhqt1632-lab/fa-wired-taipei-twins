@@ -328,9 +328,10 @@
   function renderShutter(container, lesson, sim, wiring) {
     var pins = {};
     var boxes = [
-      ['FACP', '4100ES FACP', 24, 201, 151, 141, [], ['IDNet+', 'IDNet-', 'P+', 'P-']],
-      ['IO', '4090-9118 · IO', 323, 56, 151, 140, [['1', '1 MON+'], ['2', '2 MON−'], ['3', '3 IDNet+'], ['4', '4 IDNet−']], [['5', '5 NC'], ['6', '6 COM'], ['7', '7 NO']]],
-      ['MM', '4090-9101 · MM', 323, 359, 151, 140, [['1', '1 +24 V'], ['2', '2 0 V'], ['3', '3 IDNet+'], ['4', '4 IDNet−']], [['5', '5'], ['6', '6'], ['7', '7 IDC+'], ['8', '8 IDC−']]],
+      ['FACP', '4100ES FACP', 20, 180, 110, 190, [], [['IDNet LA+', 'LA+'], ['IDNet LA-', 'LA−'], ['IDNet LB+', 'LB+'], ['IDNet LB-', 'LB−'], ['P+', 'P+'], ['P-', 'P−']]],
+      ['DOM', 'GD40-25A-12P', 156, 180, 88, 190, [['LA+', 'LA+'], ['LA-', 'LA−'], ['LB+', 'LB+'], ['LB-', 'LB−'], ['P+', 'P+'], ['P-', 'P−']], []],
+      ['IO', '4090-9118 · IO', 383, 56, 151, 140, [['1', '1 MON+'], ['2', '2 MON−'], ['3', '3 IDNet+'], ['4', '4 IDNet−']], [['5', '5 NC'], ['6', '6 COM'], ['7', '7 NO']]],
+      ['MM', '4090-9101 · MM', 383, 359, 151, 140, [['1', '1 +24 V'], ['2', '2 0 V'], ['3', '3 IDNet+'], ['4', '4 IDNet−']], [['5', '5'], ['6', '6'], ['7', '7 IDC+'], ['8', '8 IDC−']]],
       ['SHUTTER', L('Tủ điều khiển cửa', '鐵捲門控制盤', 'Shutter control panel'), 693, 56, 185, 194,
         ['L+', 'L-', 'BATT+', 'BATT-', 'FB NO', 'FB COM'], ['DOWN NO', 'DOWN NC', 'DOWN COM', 'AC 1', 'AC 2']],
       ['MOTOR', L('Cụm cửa 60A', '60A 捲門', '60A shutter'), 941, 56, 150, 95, ['DOWN', 'COM'], []],
@@ -342,10 +343,22 @@
       ['EOL33', '3.3 kΩ', 929, 473, 85, 93, ['A', 'B'], []]
     ];
     var required = new Set(lesson.terminalPairs.flatMap(function (wire) { return [wire.from, wire.to]; }));
+    var domOut = {};
     var deviceArt = boxes.map(function (device) {
       var id = device[0], x = device[2], y = device[3], w = device[4];
       var art = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + device[5] + '" rx="7" fill="#16243a" stroke="#64748b"/>' +
-        '<text x="' + (x + w / 2) + '" y="' + (y + 21) + '" text-anchor="middle" font-size="13" font-weight="700">' + escapeXml(device[1]) + '</text>';
+        '<text x="' + (x + w / 2) + '" y="' + (y + 21) + '" text-anchor="middle" font-size="' + (id === 'DOM' ? 10 : 13) + '" font-weight="700">' + escapeXml(device[1]) + '</text>';
+      if (id === 'DOM') {
+        // Bài 14 domino (2.SO DO DAU DAY CUA SAP.dwg): FACP lands on the left, modules leave from the right.
+        device[6].forEach(function (pin, i) {
+          var py = y + 43 + i * 25;
+          pins['DOM:' + pin[0]] = [x, py];
+          domOut['DOM:' + pin[0]] = [x + w, py];
+          art += '<path d="M ' + (x + 32) + ' ' + py + ' H ' + (x + w) + '" stroke="#64748b"/>' +
+            '<text x="' + (x + 9) + '" y="' + (py + 4) + '" font-size="11">' + escapeXml(pin[1]) + '</text>';
+        });
+        return art;
+      }
       device.slice(6).forEach(function (terminals, side) {
         terminals.forEach(function (pin, i) {
           var key = id + ':' + (Array.isArray(pin) ? pin[0] : pin);
@@ -384,8 +397,8 @@
       return art;
     }).join('');
 
-    var lanes = { la1: 217, la2: 236, l1: 267, l2: 281,
-      p1: 216, p2: 228, c1: 657, c2: 677,
+    var lanes = { d1: 252, d2: 264, r1: 288, r2: 300, q1: 312, q2: 324, l1: 358, l2: 370,
+      c1: 657, c2: 677,
       m1: 888, m2: 906, f3: 908, f4: 894, z1: 597, z2: 612 };
     function referenceFor(wire) {
       return lesson.terminalPairs.find(function (pair) {
@@ -395,10 +408,10 @@
     function route(wire) {
       var spec = referenceFor(wire);
       if (!spec) return '';
-      var from = pins[spec.from], to = pins[spec.to];
+      var from = (!/^FACP:/.test(spec.to) && domOut[spec.from]) || pins[spec.from], to = pins[spec.to];
       var lane = lanes[spec.id] || (from[0] + to[0]) / 2;
       if (spec.id === 'f1' || spec.id === 'f2') {
-        var x = spec.id === 'f1' ? 295 : 307;
+        var x = spec.id === 'f1' ? 335 : 347;
         var y = spec.id === 'f1' ? 325 : 305;
         var approach = spec.id === 'f1' ? 906 : 888;
         return 'M ' + from.join(' ') + ' H ' + approach + ' V ' + y + ' H ' + x + ' V ' + to[1] + ' H ' + to[0];
@@ -419,7 +432,9 @@
     container.innerHTML = '<svg class="hiw-schematic hiw-shutter-schematic" viewBox="0 0 1120 605" role="group" aria-label="' +
       L('Sơ đồ đấu dây cửa cuốn tầng hầm', '停車場捲門接線圖', 'Parking shutter wiring diagram') +
       '" xmlns="http://www.w3.org/2000/svg"><g fill="#e2e8f0" font-family="system-ui">' + deviceArt + wires +
-      Object.keys(pins).map(function (key) { return wireTerminal(key, pins[key][0], pins[key][1], 5); }).join('') + '</g></svg>';
+      [pins, domOut].map(function (ports) {
+        return Object.keys(ports).map(function (key) { return wireTerminal(key, ports[key][0], ports[key][1], 5); }).join('');
+      }).join('') + '</g></svg>';
   }
 
   var pblPaired = false;
