@@ -10,7 +10,25 @@
   var Schematic = root.FAWired.Schematic2D;
   var schematicViewport;
 
-  var currentLesson = LESSONS[0];
+  // Bài tạm khóa do chưa đủ thông tin. Muốn mở lại bài nào thì xóa số bài đó khỏi danh sách này.
+  var LOCKED_LESSON_IDS = [4, 5, 7, 8, 16, 17, 18, 20, 21, 22];
+  function isLocked(lesson) { return !!lesson && LOCKED_LESSON_IDS.indexOf(lesson.id) >= 0; }
+  function firstOpenLesson() {
+    for (var i = 0; i < LESSONS.length; i++) if (!isLocked(LESSONS[i])) return LESSONS[i];
+    return LESSONS[0];
+  }
+  function stepOpenLesson(from, dir) {
+    for (var i = LESSONS.indexOf(from) + dir; i >= 0 && i < LESSONS.length; i += dir) {
+      if (!isLocked(LESSONS[i])) return LESSONS[i];
+    }
+    return null;
+  }
+  root.FAWired.isLessonLocked = function (slug) {
+    for (var i = 0; i < LESSONS.length; i++) if (LESSONS[i].slug === slug) return isLocked(LESSONS[i]);
+    return false;
+  };
+
+  var currentLesson = firstOpenLesson();
   var currentView = 'workbench';
   var state = {};
   var wireMode = false;
@@ -31,9 +49,9 @@
 
   function getLessonBySlug(slug) {
     for (var i = 0; i < LESSONS.length; i++) {
-      if (LESSONS[i].slug === slug) return LESSONS[i];
+      if (LESSONS[i].slug === slug) return isLocked(LESSONS[i]) ? firstOpenLesson() : LESSONS[i];
     }
-    return LESSONS[0];
+    return firstOpenLesson();
   }
 
   function selectLesson(slug, pushUrl) {
@@ -100,6 +118,14 @@
       chapters[ch].items.forEach(function (l) {
         var isDone = completedGoalCount(l) === l.goals.length;
         var isActive = l.slug === currentLesson.slug;
+        if (isLocked(l)) {
+          html += '<button class="hiw-lesson-item locked" disabled aria-disabled="true" title="' + I18n.t('lessonLocked') + '" data-slug="' + l.slug + '">';
+          html += '<span class="hiw-lesson-num">🔒</span>';
+          html += '<span class="hiw-lesson-meta"><span class="hiw-lesson-name">' + l.id + '. ' + I18n.pick(l.title).replace(/^\d+\.\s*/, '') + '</span>';
+          html += '<span class="hiw-lesson-lock-note">' + I18n.t('lessonLocked') + '</span>';
+          html += '</span></button>';
+          return;
+        }
         html += '<button class="hiw-lesson-item ' + (isActive ? 'active ' : '') + (isDone ? 'completed' : '') + '" data-slug="' + l.slug + '">';
         html += '<span class="hiw-lesson-num">' + (isDone ? '✓' : l.id) + '</span>';
         html += '<span class="hiw-lesson-meta"><span class="hiw-lesson-name">' + I18n.pick(l.title).replace(/^\d+\.\s*/, '') + '</span>';
@@ -110,7 +136,7 @@
     });
     listEl.innerHTML = html;
 
-    listEl.querySelectorAll('.hiw-lesson-item').forEach(function (btn) {
+    listEl.querySelectorAll('.hiw-lesson-item:not(.locked)').forEach(function (btn) {
       btn.addEventListener('click', function () {
         AudioFX.click();
         selectLesson(btn.getAttribute('data-slug'), true);
@@ -469,8 +495,8 @@
     // Footer Prev/Next
     var idx = LESSONS.indexOf(currentLesson);
     document.getElementById('footer-lesson-counter').textContent = I18n.t('lessonOf').replace('{n}', idx + 1).replace('{total}', LESSONS.length);
-    document.getElementById('btn-prev-lesson').disabled = idx <= 0;
-    document.getElementById('btn-next-lesson').disabled = idx >= LESSONS.length - 1;
+    document.getElementById('btn-prev-lesson').disabled = !stepOpenLesson(currentLesson, -1);
+    document.getElementById('btn-next-lesson').disabled = !stepOpenLesson(currentLesson, 1);
 
     renderQuickBar();
     renderSidebar();
@@ -498,10 +524,13 @@
       '<p><strong>' + I18n.t('modalPinout') + '</strong> <code>' + I18n.pick(dev.pinout) + '</code></p>',
       '<p><strong>' + I18n.t('modalEol') + '</strong> ' + I18n.pick(dev.eol) + '</p>',
       '<p><strong>' + I18n.t('modalSource') + '</strong> ' + (dev.url ? '<a href="' + dev.url + '" target="_blank" rel="noopener noreferrer">' + dev.source + '</a>' : dev.source) + '</p>',
-      '<button class="hiw-action-btn" id="modal-go-lesson">⚡ ' + I18n.t('modalGoLesson') + '</button>'
+      root.FAWired.isLessonLocked(dev.lessonSlug)
+        ? '<button class="hiw-action-btn" disabled style="opacity:.55;cursor:not-allowed">🔒 ' + I18n.t('lessonLocked') + '</button>'
+        : '<button class="hiw-action-btn" id="modal-go-lesson">⚡ ' + I18n.t('modalGoLesson') + '</button>'
     ].join('');
     modal.hidden = false;
-    document.getElementById('modal-go-lesson').addEventListener('click', function () {
+    var goBtn = document.getElementById('modal-go-lesson');
+    if (goBtn) goBtn.addEventListener('click', function () {
       modal.hidden = true;
       switchView('workbench');
       selectLesson(dev.lessonSlug, true);
@@ -632,12 +661,12 @@
     });
 
     document.getElementById('btn-prev-lesson').addEventListener('click', function () {
-      var idx = LESSONS.indexOf(currentLesson);
-      if (idx > 0) selectLesson(LESSONS[idx - 1].slug, true);
+      var prev = stepOpenLesson(currentLesson, -1);
+      if (prev) selectLesson(prev.slug, true);
     });
     document.getElementById('btn-next-lesson').addEventListener('click', function () {
-      var idx = LESSONS.indexOf(currentLesson);
-      if (idx < LESSONS.length - 1) selectLesson(LESSONS[idx + 1].slug, true);
+      var next = stepOpenLesson(currentLesson, 1);
+      if (next) selectLesson(next.slug, true);
     });
 
     document.getElementById('lesson-search').addEventListener('input', renderSidebar);

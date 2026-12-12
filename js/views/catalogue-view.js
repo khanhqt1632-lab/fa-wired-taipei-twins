@@ -47,7 +47,9 @@
           '  <div style="font-size:11px;font-family:var(--font-mono);color:#38bdf8">Pinout: ' + I18n.pick(d.pinout) + '</div>',
           '  <div style="font-size:11px;color:#c084fc">EOL: ' + I18n.pick(d.eol) + '</div>',
           '  <div class="hiw-dev-actions">',
-          '    <button class="hiw-action-btn" data-open-lesson="' + d.lessonSlug + '">⚡ ' + L('Mở bài mô phỏng', '開啟 3D 模擬', 'Open Simulator') + '</button>',
+          (root.FAWired.isLessonLocked && root.FAWired.isLessonLocked(d.lessonSlug)
+            ? '    <button class="hiw-action-btn" disabled style="opacity:.55;cursor:not-allowed">🔒 ' + I18n.t('lessonLocked') + '</button>'
+            : '    <button class="hiw-action-btn" data-open-lesson="' + d.lessonSlug + '">⚡ ' + L('Mở bài mô phỏng', '開啟 3D 模擬', 'Open Simulator') + '</button>'),
           '    <button class="hiw-foot-btn" style="padding:4px 10px;font-size:11.5px" data-detail="' + d.id + '">' + L('Chi tiết', '詳細規格', 'Details') + '</button>',
           '  </div>',
           '</div>'

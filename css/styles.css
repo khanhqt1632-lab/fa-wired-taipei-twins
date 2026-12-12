@@ -1105,3 +1105,8 @@ html:not(.dark) .hiw-diag-item.err { color: #dc2626; }
 }
 .hiw-schematic-card.expanded .hiw-schematic-wrap { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .hiw-schematic-card.expanded .hiw-schematic { max-height: 100%; width: auto; max-width: 100%; height: 100%; }
+
+/* Bài tạm khóa (LOCKED_LESSON_IDS trong js/views/app.js) */
+.hiw-lesson-item.locked { opacity: 0.55; cursor: not-allowed; }
+.hiw-lesson-item.locked:hover { background: transparent; color: inherit; }
+.hiw-lesson-lock-note { display: block; font-size: 11px; font-style: italic; color: var(--text-muted, #888); margin-top: 2px; }
