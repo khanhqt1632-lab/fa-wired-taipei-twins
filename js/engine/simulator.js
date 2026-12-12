@@ -110,7 +110,7 @@
           var s1 = (isSwappedRelayPin(w.from, rq.from) && endpointMatches(w.to, rq.to)) ? isSwappedRelayPin(w.from, rq.from) : null;
           var s2 = (isSwappedRelayPin(w.to, rq.from) && endpointMatches(w.from, rq.to)) ? isSwappedRelayPin(w.to, rq.from) : null;
           var s3 = (isSwappedRelayPin(w.from, rq.to) && endpointMatches(w.to, rq.from)) ? isSwappedRelayPin(w.from, rq.to) : null;
-          var s4 = (isSwappedRelayPin(w.to, rq.to) && endpointMatches(w.from, rq.from)) ? isSwappedRelayPin(w.to, rq.from) : null;
+          var s4 = (isSwappedRelayPin(w.to, rq.to) && endpointMatches(w.from, rq.from)) ? isSwappedRelayPin(w.to, rq.to) : null;
           swapKind = s1 || s2 || s3 || s4;
           if (swapKind) break;
         }
@@ -122,9 +122,9 @@
           diagnostics.push({
             cls: 'err',
             text: L(
-              '❌ SAI NGUYÊN TẮC FAIL-SAFE (' + w.from + ' ↔ ' + w.to + '): Đấu nhầm chân 7 (NO) thay vì chân 5 (NC)! Khóa từ sẽ khóa chặt khi cháy!',
-              '❌ 違反 Fail-Safe 原則 (' + w.from + ' ↔ ' + w.to + ')：誤接端子 7 (NO)，應接端子 5 (NC) 常閉接點！',
-              '❌ FAIL-SAFE VIOLATION (' + w.from + ' ↔ ' + w.to + '): Wired Pin 7 (NO) instead of Pin 5 (NC)!'
+              '❌ SAI NGUYÊN TẮC FAIL-SAFE (' + w.from + ' ↔ ' + w.to + '): Đấu nhầm chân 7 (NO) thay vì chân 5 (NC)! Lúc chờ thiết bị mất điện, khi cháy lại có điện!',
+              '❌ 違反 Fail-Safe 原則 (' + w.from + ' ↔ ' + w.to + ')：誤接端子 7 (NO)，應接端子 5 (NC) 常閉接點！平時失電，火警時反而通電！',
+              '❌ FAIL-SAFE VIOLATION (' + w.from + ' ↔ ' + w.to + '): Wired Pin 7 (NO) instead of Pin 5 (NC)! The load loses power in standby and is powered during a fire!'
             )
           });
         } else if (swapKind === 'nc_instead_of_no') {
@@ -228,7 +228,7 @@
     var rawScore = totalChecks > 0 ? ((earnedPoints - wrongCount * 0.25) / totalChecks) * 100 : 100;
     var score = Math.max(0, Math.min(100, Math.round(rawScore)));
     var allComplete = matchedCount === reqs.length && wrongCount === 0 && eolOk;
-    if (lesson.sceneType === 'dual_dampers' || lesson.sceneType === 'alarm_valve' || lesson.sceneType === 'fan_panel' || lesson.sceneType === 'pump_room' || lesson.sceneType === 'pbl' || lesson.sceneType === 'fire_shutter' || lesson.sceneType === 'multi_shutter' || lesson.detector) allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
+    if (lesson.sceneType === 'dual_dampers' || lesson.sceneType === 'alarm_valve' || lesson.sceneType === 'door_holder' || lesson.sceneType === 'fan_panel' || lesson.sceneType === 'pump_room' || lesson.sceneType === 'pbl' || lesson.sceneType === 'fire_shutter' || lesson.sceneType === 'multi_shutter' || lesson.detector) allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
     var allPerfect = allComplete && (lesson.eolValue > 0 || eolNum === 0);
 
     if (allPerfect) {
@@ -258,6 +258,10 @@
     if (lesson.sceneType === 'multi_shutter') overrides.towerMissing = missingBranches;
     if (lesson.sceneType === 'dual_dampers') overrides.damperMissing = missingBranches;
     if (lesson.sceneType === 'alarm_valve') overrides.valveMissing = missingBranches;
+    if (lesson.sceneType === 'door_holder') {
+      overrides.holderMissing = missingBranches;
+      if (hasNcNoSwap) overrides.holderNoWired = true;
+    }
     if (lesson.sceneType === 'fan_panel') overrides.fanMissing = missingBranches;
     if (lesson.sceneType === 'pump_room') overrides.pumpMissing = missingBranches;
     if (lesson.detector) {
@@ -309,6 +313,7 @@
     );
     var parts = [];
     var detectorState = null, shutterState = null, tower = null, dampers = null, pumpRoom = null, fans = null, alarmValve = null, avMaths = null;
+    var doorHolder = null, dhMaths = null, screenLine = null;
     var relayEnergized = false;
     var loadActive = false;
 
@@ -400,29 +405,6 @@
         parts = [
           { name: '4090-9002 (RM)', detail: relayEnergized ? L('Rơ-le ĐÓNG (6 -> 7 NO)', '繼電器閉合 (6 -> 7 NO)', 'Relay CLOSED (6 -> 7 NO)') : L('Rơ-le NHẢ (6 -> 5 NC)', '繼電器釋放 (6 -> 5 NC)', 'Relay IDLE (6 -> 5 NC)'), status: relayEnergized ? 'ALARM' : 'OK', cls: relayEnergized ? 'alarm' : 'ok' },
           { name: L('Còi đèn HRL / SSM24', '聲光警報器 HRL', 'Horn/Strobe HRL'), detail: loadActive ? L('Đang hú & chớp (145 mA)', '鳴響閃爍中 (145 mA)', 'Sounding & Flashing (145 mA)') : L('Tắt', '靜止', 'Silent'), status: loadActive ? 'ALARM' : 'OFF', cls: loadActive ? 'alarm' : 'off' }
-        ];
-        break;
-
-      case 'mag_lock':
-        relayEnergized = !!(s.idnetOn && s.relayActive);
-        loadActive = !!(s.power24On && !relayEnergized);
-        if (loadActive) dcMa += (s.doorMode === 'dual' ? 240 : 120);
-        if (relayEnergized) {
-          sysState = 'ALARM'; bannerClass = 'alarm';
-          bannerText = L('FAIL-SAFE NHẢ CỬA: 4090-9002 mở chân 5 (NC) -> Ngắt 24V nhả khóa từ ER_D!', 'FAIL-SAFE 釋放門扣：4090-9002 斷開端子 5 (NC) -> 切斷 24V 打開逃生門！', 'FAIL-SAFE RELEASE: 4090-9002 opened Pin 5 (NC) -> De-energized ER_D door locks!');
-        } else if (!s.power24On) {
-          sysState = 'TROUBLE'; bannerClass = 'trouble';
-          bannerText = L('Mất nguồn EPS Line R -> Khóa từ tự nhả an toàn!', '失去 EPS R線電源 -> 磁力門扣自動斷電釋放！', 'EPS R-Line lost -> Magnetic locks fail-safe released!');
-        } else {
-          bannerText = L(
-            'Bình thường: Chân 6-5 (NC) đóng kín cấp 24VDC giữ ' + (s.doorMode === 'dual' ? '2 khóa từ.' : '1 khóa từ.'),
-            '平時正常：端子 6-5 (NC) 導通供電 24VDC 吸住' + (s.doorMode === 'dual' ? '雙門磁力門扣。' : '單門磁力門扣。'),
-            'Normal standby: Pins 6-5 (NC) supply 24VDC holding ' + (s.doorMode === 'dual' ? 'dual magnetic locks.' : 'single magnetic lock.')
-          );
-        }
-        parts = [
-          { name: '4090-9002 (RM)', detail: relayEnergized ? L('MỞ tiếp điểm 6-5 (NC)', '斷開 6-5 (NC)', 'OPENED 6-5 (NC)') : L('ĐÓNG tiếp điểm 6-5 (NC)', '導通 6-5 (NC)', 'CLOSED 6-5 (NC)'), status: relayEnergized ? 'ALARM' : 'LIVE', cls: relayEnergized ? 'alarm' : 'live' },
-          { name: L('Khóa từ ER_D', '磁力門扣 ER_D', 'Mag-Lock ER_D'), detail: loadActive ? L('Đang HÚT GIỮ CỬA', '通電吸合鎖門中', 'ENERGIZED (Locked)') : L('ĐÃ NHẢ CỬA THOÁT HIỂM', '已斷電釋放逃生門', 'RELEASED (Unlocked)'), status: loadActive ? 'LIVE' : 'OK', cls: loadActive ? 'live' : 'ok' }
         ];
         break;
 
@@ -631,6 +613,16 @@
         var avr = root.FAWired.AlarmValveScene.evaluate(lesson, s, idnetV, dcV);
         alarmValve = avr.state; sysState = avr.sysState; bannerClass = avr.bannerClass; bannerText = avr.bannerText;
         parts = avr.parts; eolText = avr.eolText; loadActive = avr.loadActive; relayEnergized = avr.relayEnergized; dcMa = avr.dcMa; avMaths = avr.maths;
+        break;
+      }
+
+      case 'door_holder': {
+        // Bài 6: DoorHolderScene.evaluate (js/engine/door-holder-scene.js)
+        if (s.holderFault === 'eps') dcV = 0;
+        var dhr = root.FAWired.DoorHolderScene.evaluate(lesson, s, idnetV, dcV);
+        doorHolder = dhr.state; sysState = dhr.sysState; bannerClass = dhr.bannerClass; bannerText = dhr.bannerText;
+        parts = dhr.parts; eolText = dhr.eolText; loadActive = dhr.loadActive; relayEnergized = dhr.relayEnergized; dcMa = dhr.dcMa;
+        dhMaths = dhr.maths; screenLine = dhr.screenLine;
         break;
       }
 
@@ -917,7 +909,7 @@
           '接線錯誤：模組端子 5 (NC) 與 7 (NO) 接錯！請查看下方檢核報告。',
           'WIRING ERROR: Swapped Pin 5 (NC) and Pin 7 (NO) on module! Check report below.'
         );
-      } else if (wiringCheck.matchedCount < wiringCheck.totalRequired || !wiringCheck.eolOk || !!dampers || !!alarmValve) {
+      } else if (wiringCheck.matchedCount < wiringCheck.totalRequired || !wiringCheck.eolOk || !!dampers || !!alarmValve || !!doorHolder) {
         sysState = 'TROUBLE'; bannerClass = 'trouble';
         bannerText = L(
           'CHƯA ĐẤU ĐỦ MẠCH (' + wiringCheck.matchedCount + '/' + wiringCheck.totalRequired + ' dây · Điểm ' + wiringCheck.score + '%): Hãy nối đủ chân ốc và lắp trở EOL.',
@@ -979,8 +971,9 @@
         { title: 'IM · PUSH', formula: 'R = ' + dampers.stationOhms, note: 'IM 3–4' }];
     }
     if (alarmValve) maths = avMaths;
+    if (doorHolder) maths = dhMaths;
     return {
-      dampers: dampers, pumpRoom: pumpRoom, fans: fans, alarmValve: alarmValve, tower: tower, idnetV: idnetV, idnetMa: idnetMa, dcV: dcV, dcMa: dcMa,
+      dampers: dampers, pumpRoom: pumpRoom, fans: fans, alarmValve: alarmValve, doorHolder: doorHolder, screenLine: screenLine, tower: tower, idnetV: idnetV, idnetMa: idnetMa, dcV: dcV, dcMa: dcMa,
       eolText: eolText, sysState: sysState, bannerClass: bannerClass, bannerText: bannerText,
       parts: parts, maths: maths, detectorState: detectorState, shutterState: shutterState, relayEnergized: relayEnergized, loadActive: loadActive,
       cable: cable

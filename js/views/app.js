@@ -171,6 +171,7 @@
         var key = btn.closest('[data-key]').getAttribute('data-key');
         state[key] = btn.getAttribute('data-val') === 'true';
         if (key === 'headFitted' && currentLesson.detector) state.detectorExploded = state[key] ? '' : 'ADDR1';
+        if (key === 'doorPush') state.leafHeld1 = state.leafHeld2 = state.doorPush;
         AudioFX.relay();
         renderAll();
         if (state[key] && (key === 'relayOpen1' || key === 'relayOpen2')) Stage3D.inspectPart(key === 'relayOpen1' ? 'relay-sample' : 'relay-k2');
@@ -243,7 +244,7 @@
         '<div class="hiw-quick-group"><label>' + I18n.t('cableTypeLabel') + '</label><select id="wire-cable-select" class="hiw-select-sm">' +
         codes.map(function (c) { return '<option value="' + c + '" ' + (c === selectedCableCode ? 'selected' : '') + '>Line ' + c + '</option>'; }).join('') +
         '</select></div>',
-        (currentLesson.sceneType === 'dual_dampers' || currentLesson.sceneType === 'pump_room' || currentLesson.sceneType === 'fan_panel' || currentLesson.sceneType === 'alarm_valve' || currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter') ? '' : '<div class="hiw-quick-group"><label>' + I18n.t('eolSelectLabel') + '</label><select id="wire-eol-select" class="hiw-select-sm">' +
+        (currentLesson.sceneType === 'dual_dampers' || currentLesson.sceneType === 'pump_room' || currentLesson.sceneType === 'fan_panel' || currentLesson.sceneType === 'alarm_valve' || currentLesson.sceneType === 'door_holder' || currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter') ? '' : '<div class="hiw-quick-group"><label>' + I18n.t('eolSelectLabel') + '</label><select id="wire-eol-select" class="hiw-select-sm">' +
         eols.map(function (eo) { return '<option value="' + eo.val + '" ' + (Number(wireEol) === eo.val ? 'selected' : '') + '>' + eo.text + '</option>'; }).join('') +
         '</select></div>',
         '<button class="hiw-action-btn" id="btn-auto-wire">⚡ ' + I18n.t('autoWire') + '</button>',
@@ -363,6 +364,14 @@
     }
     if (sim.pumpRoom) state.panelLatched = sim.pumpRoom.latched;
     if (sim.alarmValve) state.panelLatched = sim.alarmValve.latched;
+    if (sim.doorHolder) {
+      // Bài 6: FACP chốt tín hiệu cháy đến khi Reset; cánh đã nhả thì giữ đóng đến khi người đẩy lại vào hít.
+      state.panelLatched = sim.doorHolder.latched;
+      if (sim.doorHolder.latched) state.holderFired = true;
+      state.leafHeld1 = sim.doorHolder.held[0];
+      state.leafHeld2 = sim.doorHolder.held[1];
+      state.doorPush = state.leafHeld1 || state.leafHeld2;
+    }
     if (sim.shutterState && sim.shutterState.descending) {
       if (shutterTravelTimer === null) {
         shutterTravelTimer = setTimeout(function () {
@@ -551,6 +560,7 @@
           var key = action.split(':')[1];
           if (key in state) {
             state[key] = !state[key];
+            if (key === 'doorPush') state.leafHeld1 = state.leafHeld2 = state.doorPush;
             AudioFX.relay();
             renderAll();
             if (state[key] && (key === 'relayOpen1' || key === 'relayOpen2')) Stage3D.inspectPart(key === 'relayOpen1' ? 'relay-sample' : 'relay-k2');
@@ -604,7 +614,7 @@
         wireEol = 0;
         state.facpOpen = true;
         if (currentLesson.sceneType === 'pbl') state.coverOpen = true;
-        if (currentLesson.sceneType === 'dual_dampers' || currentLesson.sceneType === 'pump_room' || currentLesson.sceneType === 'fan_panel' || currentLesson.sceneType === 'alarm_valve') state.coversOpen = true;
+        if (currentLesson.sceneType === 'dual_dampers' || currentLesson.sceneType === 'pump_room' || currentLesson.sceneType === 'fan_panel' || currentLesson.sceneType === 'alarm_valve' || currentLesson.sceneType === 'door_holder') state.coversOpen = true;
         if (currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter') state.shutterPanelOpen = true;
       }
       this.classList.toggle('active', wireMode);

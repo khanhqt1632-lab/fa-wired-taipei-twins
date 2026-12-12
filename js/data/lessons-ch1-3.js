@@ -226,51 +226,8 @@
         { id: 'g3', text: { vi: 'Tắt lệnh báo cháy để kiểm tra rơ-le tự nhả về trạng thái chờ', zh: '復歸火警確認繼電器釋放', en: 'Reset alarm to return relay to standby' }, check: function (s) { return s.idnetOn && s.power24On && !s.relayActive; } }
       ]
     },
-    {
-      id: 6, slug: 'magnetic-door-lock', chapter: 2, chapterTitle: CH2,
-      title: { vi: '6. Khóa từ cửa thoát hiểm 磁力門扣 (Fail-Safe NC 6-5)', zh: '6. 磁力門扣與控制模組 4090-9002 (NC 6-5)', en: '6. Magnetic Door Holder ER_D (Fail-Safe NC 6-5)' },
-      modules: ['4090-9002 RM', 'ER_D'],
-      sourceRef: 'TT-2506068 #15 & #16 (pp.17–18)',
-      cableCode: 'R', eolValue: 0, sceneType: 'mag_lock',
-      summary: {
-        vi: 'Nguyên lý Fail-Safe: Bình thường khóa từ luôn được cấp 24VDC qua cặp tiếp điểm Thường Đóng NC (6-5) để giữ cửa. Khi có cháy, rơ-le 4090-9002 tác động mở cặp 6-5, ngắt điện nhả cửa thoát hiểm.',
-        zh: 'Fail-Safe 斷電開門原理：平時 24VDC 經 6(COM)-5(NC) 吸住門扣；火災時繼電器切換斷開 5(NC)，門扣釋放關閉防火門。',
-        en: 'Fail-Safe NC wiring: 24VDC holds magnetic locks via 6(COM)-5(NC). On fire alarm, 4090-9002 breaks 6-5 to release doors.'
-      },
-      defaults: { idnetOn: true, power24On: true, relayActive: false, doorMode: 'dual' },
-      controls: [
-        { key: 'doorMode', type: 'select', label: { vi: 'Cấu hình cửa (1 hoặc 2 cánh)', zh: '門扣配置 (單門/雙門)', en: 'Door Configuration' }, options: [
-          { value: 'dual', label: '2 Khóa từ song song (TT #15)' },
-          { value: 'single', label: '1 Khóa từ đơn (TT #16)' }
-        ]},
-        { key: 'power24On', type: 'toggle', label: { vi: 'Nguồn EPS 24VDC (Line R)', zh: 'EPS 24VDC 電源 (R 線)', en: 'EPS 24VDC Supply (R-Line)' } },
-        { key: 'idnetOn', type: 'toggle', label: { vi: 'Bus IDNet (Chân 3, 4)', zh: 'IDNet 訊號線 (3, 4)', en: 'IDNet SLC (Pins 3, 4)' } },
-        { key: 'relayActive', type: 'toggle', label: { vi: 'Báo cháy -> Ngắt điện nhả khóa từ', zh: '火警動作 -> 切斷門扣電源', en: 'Fire Alarm -> Release Doors' }, isAlarm: true }
-      ],
-      terminalPairs: [
-        { id: 'w1', from: 'FACP:IDNet+', to: 'RM:3(+IDNET)', code: 'L', label: 'IDNet+ -> RM Chân 3' },
-        { id: 'w2', from: 'FACP:IDNet-', to: 'RM:4(-IDNET)', code: 'L', label: 'IDNet- -> RM Chân 4' },
-        { id: 'w3', from: 'EPS:R+', to: 'RM:6(COM)', code: 'R', label: 'Line R +24V -> RM Chân 6 (COM)' },
-        { id: 'w4', from: 'RM:5(NC)', to: 'ERD:+', code: 'R', label: 'RM Chân 5 (NC) -> ER_D (+)' },
-        { id: 'w5', from: 'EPS:0V', to: 'ERD:-', code: 'R', label: 'Line R 0V -> ER_D (-)' }
-      ],
-      specs: [
-        '4090-9002 (RM): Chân 6 (COM) nối +EPS, Chân 5 (NC) nối song song dương ER_D, Chân 7 (NO) bỏ trống',
-        'Cáp nguồn: Line R 2.0mm² × 2C FR (840°C)'
-      ],
-      sequence: [
-        'Bình thường: Rơ-le nghỉ -> Chân 6 nối Chân 5 (NC) -> Cuộn hút ER_D có điện 24VDC giữ cửa.',
-        'Khi có cháy hoặc mất điện EPS: Mạch 6-5 hở -> ER_D mất điện -> Cửa tự đóng/nhả khóa an toàn.'
-      ],
-      notes: [
-        'Tuyệt đối không đấu nhầm sang chân 7 (NO) vì sẽ làm khóa chỉ hút khi có cháy (ngược chuẩn an toàn PCCC).'
-      ],
-      goals: [
-        { id: 'g1', text: { vi: 'Đảm bảo khóa từ ER_D đang hút giữ cửa ở trạng thái bình thường (NC)', zh: '確認平時正常狀態下磁力門扣通電吸住', en: 'Verify magnetic locks energized in standby (NC)' }, check: function (s) { return s.power24On && !s.relayActive; } },
-        { id: 'g2', text: { vi: 'Kích hoạt báo cháy làm rơ-le ngắt chân 5 (NC) để nhả cửa', zh: '觸發火警切斷 5(NC) 釋放門扣', en: 'Trigger alarm to break 5(NC) and release doors' }, check: function (s) { return s.idnetOn && s.relayActive; } },
-        { id: 'g3', text: { vi: 'Chuyển đổi thử giữa cấu hình 1 cửa và 2 cửa song song', zh: '切換測試單門與雙門並聯配置', en: 'Switch between single and dual parallel doors' }, check: function (s) { return s.doorMode === 'single'; } }
-      ]
-    },
+    // Bài 6: js/data/door-holder-lesson.js (8.CUA TU.dwg, RM 4090-9002 NC 5–6, 2 × ER/D)
+    root.FAWired.doorHolderLesson(CH2),
     {
       id: 7, slug: 'elevator-recall', chapter: 2, chapterTitle: CH2,
       title: { vi: '7. Liên động thu hồi thang máy 電梯 (Tiếp điểm khô NO 6-7)', zh: '7. 電梯迫降連動控制模組 4090-9002 (乾接點 NO)', en: '7. Elevator Emergency Recall (Dry Contact NO 6-7)' },

@@ -9,7 +9,7 @@
 | Mã Module | Ký hiệu | Nguồn | Chân IDNet | Chân Giám sát / Rơ-le | Trở EOL |
 |---|---|---|---|---|---|
 | `4090-9001` | `IM` | IDNet | `1 (+), 2 (-)` | `3 (IN-), 4 (IN+)` | `6.8 kΩ` |
-| `4090-9002` | `RM` | IDNet | `3 (+), 4 (-)` | `5 (NC), 6 (COM), 7 (NO)` | Không |
+| `4090-9002` | `RM` | IDNet | `3 (+), 4 (-)` | `5 (NC), 6 (COM), 7 (NO)`; `1, 2, 8` ô trống | Không |
 | `4090-9101` | `MM` | IDNet + 24V (`1,2`) | `3 (+), 4 (-)` | `7 (IDC+), 8 (IDC-)` | `3.3 kΩ` |
 | `4090-9118` | `IO` | IDNet | `3 (+), 4 (-)` | `1-2 (MON)`, `5(NC), 6(COM), 7(NO)` | `6.8 kΩ` (hoặc `10 kΩ` cửa cuốn) |
 | `4090-9116` | `ISO` | IDNet | `3-4 (Port A)` | `7-8 (Port B)` | Không (Max 10Ω) |
@@ -28,7 +28,7 @@
 2. **Đầu báo Khói & Khói+CO (`#12`)**: Khói 2 dây IDNet; Khói+CO 4 dây (IDNet + 24V Line B).
 3. **Đầu báo thường (`#10`)**: `4090-9101` (`1-2` 24V P, `7-8` `L1/C1` + `3.3kΩ`).
 4. **Chuông đèn (`#20`)**: `4090-9002` chân `6(COM)-7(NO)` đóng nguồn EPS.
-5. **Khóa từ `ER_D` (`#15, #16`)**: `4090-9002` chân `6(COM)-5(NC)` Fail-Safe (mất điện nhả cửa).
+5. **Hít cửa từ `ER/D` trên cửa chống cháy 2 cánh (Bài 6, bản vẽ `8.CUA TU.dwg`)**: Domino `LA+ LA− LB+ LB− R+ R−`; vòng IDNet Class A về chung `RM 3 / 4`; `R+` cấp song song `ER#1 +`, `ER#2 +`; `R−` → `RM 5 (NC)`, `RM 6 (COM)` → `ER#1 −`, `ER#2 −`. Chờ: 5–6 đóng, ER hít giữ cửa mở (0,05 A/cái). Cháy: RM tác động, 5–6 hở, ER nhả, bộ tự đóng đóng cửa (fail-safe). Không EOL, FACP không phát hiện đứt dây ra ER. Mã `R` là nguồn cửa từ, `S` là nguồn damper. `RM 4090-9002` theo `8.1 MODULE RM.pdf` (S4090-0002-6): chân 1, 2, 8 là ô trống.
 6. **Thang máy (`#14`)**: `4090-9002` chân `6-7` tiếp điểm khô không điện áp.
 7. **Bể nước (`#1`)**: `4090-9001` + `6.8kΩ` tại phao.
 8. **Sprinkler (`#9`, bản vẽ 4.1 ALARM VALVE)**: van báo động PROTECTOR H100 + trim RC-9; công tắc áp lực TYCO `TPS10X2` (`IO 1-2`, EOL `6.8kΩ` trong hộp); van chặn DUYAR T-1425 + `DOSY-2` (`IM 3-4`, EOL `6.8kΩ` trong hộp); chuông `CM-FB4` 24VDC (`MS_SR`, `IO 6-7` đóng nguồn S từ domino).

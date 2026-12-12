@@ -1000,6 +1000,7 @@
     if (sim.pumpRoom) return renderPumpRoom(container, lesson, sim, wiringCheck);
     if (sim.dampers) return renderDampers(container, lesson, sim, wiringCheck);
     if (sim.alarmValve && root.FAWired.AlarmValveScene) return root.FAWired.AlarmValveScene.render2D(container, lesson, sim, wiringCheck);
+    if (sim.doorHolder && root.FAWired.DoorHolderScene) return root.FAWired.DoorHolderScene.render2D(container, lesson, sim, wiringCheck);
     if (lesson.detector) return renderDetector(container, lesson, state, sim, wiringCheck);
     if (lesson.sceneType === 'multi_shutter') return renderTower(container, lesson, sim, wiringCheck);
     if (lesson.sceneType === 'fire_shutter') return renderShutter(container, lesson, sim, wiringCheck);

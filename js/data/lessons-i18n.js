@@ -87,37 +87,45 @@
     'magnetic-door-lock': {
       specs: {
         zh: [
-          '4090-9002 (RM)：端子 6 (COM) 接 +EPS，端子 5 (NC) 並聯輸出至磁力門扣 ER_D (+)，端子 7 (NO) 留空',
-          '電源電纜：R 線 2.0mm² × 2C FR (840°C 耐燃電纜)'
+          '端子台 GD40-25A-12P：LA+ LA− LB+ LB− R+ R−。EPS 24 VDC 供應 R+/R−。R 為防火門磁力門扣電源 (S 為排煙閘門電源)。',
+          'RM 4090-9002 繼電器 IAM：3 +IDNET、4 −IDNET、5 N.C.、6 COM、7 N.O.；1、2、8 留空。C 接點 2 A @ 24 VDC，黑色塑膠外殼，鍍鋅鋼板安裝板，裝於 4" 方型盒。',
+          'IDNet Class A 迴路於 RM 往返：LA+ 與 LB+ 共接端子 3，LA− 與 LB− 共接端子 4。',
+          '磁力門扣 ER/D × 2：圓形電磁鐵裝於牆面嵌入面板，圓形吸附座裝於門扇。24 VDC，待機每只 0.05 A，火警 0 A (型錄 3-45)。斷電即釋放 (fail-safe)。',
+          '1 小時鋼製防火門，門框 1800 × 2100，雙扇各 900，朝避難方向開啟，每扇裝自動關門器，附順位器、撥桿把手及「非本公司人員 請勿進入」標示。',
+          'ER 輸出迴路無終端電阻，總機無法偵測 ER 線路斷線。'
         ],
         en: [
-          '4090-9002 (RM): Pin 6 (COM) to +EPS, Pin 5 (NC) to parallel ER_D (+), Pin 7 (NO) unused',
-          'Power Cable: R-Line 2.0mm² × 2C FR (840°C fire-resistant)'
+          'GD40-25A-12P block: LA+ LA− LB+ LB− R+ R−. The 24 VDC EPS feeds R+/R−. Code R supplies the door holders (S supplies the dampers).',
+          'RM 4090-9002 Relay IAM: 3 +IDNET, 4 −IDNET, 5 N.C., 6 COM, 7 N.O.; pins 1, 2 and 8 unused. Form C 2 A @ 24 VDC, black thermoplastic housing, galvanized mounting plate, 4" square box.',
+          'IDNet Class A loop out and back at the RM: LA+ and LB+ share pin 3, LA− and LB− share pin 4.',
+          'ER/D door holder × 2: round electromagnet on a flush wall plate, round armature on the leaf. 24 VDC, 0.05 A each in standby, 0 A in alarm (catalogue 3-45). Releases on power loss (fail-safe).',
+          '1-hour steel fire door, 1800 × 2100 frame, two 900 leaves opening toward the escape route, a closer on each leaf, a sequence coordinator 順位器, lever handles and the sign "非本公司人員 請勿進入".',
+          'The ER circuit has no EOL, so the FACP cannot detect a broken wire to an ER.'
         ]
       },
       sequence: {
         zh: [
-          '平時正常：繼電器未激磁 -> 端子 6 與 5 (NC) 導通 -> ER_D 線圈持續獲電 24VDC 吸住門扇。',
-          '火警或 EPS 斷電：6-5 迴路斷開 -> 磁力門扣失電釋放，確保逃生門可自由推開。'
+          '待機：RM 未動作，5–6 (NC) 閉合。R+ 直接並聯供電給 ER#1 與 ER#2，R− 經 5–6 至兩只 ER。推門吸附於電磁鐵，門保持開啟供人員通行。',
+          '火警：總機鎖存火警訊號並經 IDNet 命令 RM 動作。5–6 斷開，兩只 ER 失電，關門器將兩扇門關閉 (順位器使左側副扇先關、右側主扇後關)，以區劃防火區劃。',
+          '解除火警輸入後於總機復歸：RM 復歸，5–6 再度閉合，ER 通電，但門仍保持關閉，直到人員再將門推回吸附。',
+          'EPS 失電：兩只 ER 失電，防火門自動關閉 (斷電安全)，總機顯示電源異常。'
         ],
         en: [
-          'Normal standby: Relay de-energized -> 6 connects to 5 (NC) -> 24VDC energizes ER_D locks to hold doors.',
-          'Fire alarm or EPS loss: 6-5 opens -> ER_D de-energizes immediately, unlocking escape doors (Fail-Safe).'
+          'Standby: the RM is idle and 5–6 (NC) is closed. R+ feeds ER#1 and ER#2 in parallel, R− runs through 5–6 to both ERs. Push the leaves onto the magnets and the door stays open for people to pass.',
+          'Fire: the FACP latches the fire signal and operates the RM over IDNet. 5–6 opens, both ERs release and the closers shut both leaves (the sequence coordinator closes the left inactive leaf first, the right active leaf last) to separate the fire compartments.',
+          'Clear the fire input, then Reset at the FACP: the RM returns, 5–6 closes again and the ERs are powered, but the door stays shut until someone pushes the leaves back onto the holders.',
+          'EPS power lost: both ERs release, the door closes (fail-safe) and the FACP reports a power fault.'
         ]
       },
       notes: {
         zh: [
-          '嚴禁誤接至端子 7 (NO)，否則平時門鎖不吸合、火災時反而鎖死逃生門！'
+          '嚴禁誤接至端子 7 (NO)：待機時 ER 無電，門無法保持開啟；火警時 RM 閉合 6–7 反而使 ER 通電，違反 fail-safe 原則。',
+          '配線依共通規則繪製 (docs/QUY_TAC_HIEN_THI_DAY_3D.md)，以第 12 課為標準。已移除門禁電磁鎖 (第 11 題)。'
         ],
         en: [
-          'Never wire magnetic locks to Pin 7 (NO), which would lock escape doors during a fire!'
+          'Never wire to pin 7 (NO): in standby the ERs have no power and cannot hold the door, and on alarm the RM closes 6–7 and powers them, which breaks the fail-safe rule.',
+          'Wires follow the common rules (docs/QUY_TAC_HIEN_THI_DAY_3D.md) with lesson 12 as the standard. The access-control maglock was removed (question 11).'
         ]
-      },
-      options: {
-        doorMode: {
-          dual: { zh: '雙門並聯磁力門扣 (TT #15)', en: 'Dual Parallel Locks (TT #15)' },
-          single: { zh: '單門磁力門扣 (TT #16)', en: 'Single Door Lock (TT #16)' }
-        }
       }
     },
 

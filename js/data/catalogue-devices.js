@@ -93,20 +93,20 @@
       lessonSlug: 'light-a-lamp'
     },
     {
-      id: '4090-9002', model: '4090-9002 (RM)', brand: 'Simplex', category: 'module',
+      id: '4090-9002', image: 'assets/devices/4090-9002.webp', model: '4090-9002 (RM)', brand: 'Simplex', category: 'module',
       name: { vi: 'Module điều khiển Rơ-le địa chỉ (Relay IAM)', zh: '控制模組 4090-9002 (RM)', en: 'Addressable Form-C Relay IAM' },
       specs: {
-        vi: 'Nguồn IDNet (1 địa chỉ) · Tiếp điểm Form-C SPDT 2A @ 24VDC / 0.5A @ 120VAC · 105×105×35 mm',
-        zh: 'IDNet 供電 (1 個位址) · Form-C SPDT 繼電器 2A @ 24VDC / 0.5A @ 120VAC · 105×105×35 mm',
-        en: 'IDNet loop-powered (1 address) · Form-C SPDT 2A @ 24VDC / 0.5A @ 120VAC · 105×105×35 mm'
+        vi: 'Nguồn lấy từ IDNet (1 địa chỉ) · Tiếp điểm C (SPDT) 2 A @ 24 VDC tải thuần, 1 A @ 24 VDC tải cảm, 0,5 A @ 120 VAC · 105 × 105 × 35 mm · vỏ nhựa đen, tấm gá thép mạ kẽm · lắp hộp vuông 4" · nắp 4090-9801 (116 mm) / 4090-9802 (109 mm)',
+        zh: 'IDNet 供電 (1 個位址) · C 接點 (SPDT) 2 A @ 24 VDC 阻性、1 A @ 24 VDC 感性、0.5 A @ 120 VAC · 105 × 105 × 35 mm · 黑色塑膠外殼、鍍鋅鋼板安裝板 · 裝於 4" 方型盒 · 面板 4090-9801 (116 mm) / 4090-9802 (109 mm)',
+        en: 'IDNet loop-powered (1 address) · Form C (SPDT) 2 A @ 24 VDC resistive, 1 A @ 24 VDC inductive, 0.5 A @ 120 VAC · 105 × 105 × 35 mm · black thermoplastic housing, galvanized mounting plate · 4" square box · trim 4090-9801 (116 mm) / 4090-9802 (109 mm)'
       },
       pinout: {
-        vi: '3: +IDNET | 4: -IDNET | 5: N.C. (Khóa từ) | 6: COM | 7: N.O. (Chuông/Thang máy) | 1,2,8: Trống',
-        zh: '3: +IDNET | 4: -IDNET | 5: N.C. (磁力門扣) | 6: COM | 7: N.O. (聲光/電梯) | 1,2,8: 空腳',
-        en: '3: +IDNET | 4: -IDNET | 5: N.C. (Mag-Lock) | 6: COM | 7: N.O. (Horn/Elevator) | 1,2,8: Empty'
+        vi: '3: +IDNET | 4: −IDNET | 5: N.C. (hít cửa từ ER/D) | 6: COM | 7: N.O. (còi đèn / thang máy) | 1, 2, 8: ô trống, không có cọc',
+        zh: '3: +IDNET | 4: −IDNET | 5: N.C. (磁力門扣 ER/D) | 6: COM | 7: N.O. (聲光 / 電梯) | 1、2、8：空位，無端子',
+        en: '3: +IDNET | 4: −IDNET | 5: N.C. (ER/D door holder) | 6: COM | 7: N.O. (horn-strobe / elevator) | 1, 2, 8: empty, no screw'
       },
       eol: NONE_EOL,
-      source: '5. SIMPLEX-Datasheet / 4090-0002.pdf',
+      source: 'DS-25001-2 · 8.1 MODULE RM.pdf (S4090-0002-6) · catalogue 3-77',
       lessonSlug: 'magnetic-door-lock'
     },
     {
@@ -444,6 +444,30 @@
       specs: { vi: '24 VDC 40 mA · Ø102 mm · thép 1,8 mm · 340 g · ≥ 90 dB/m · đỏ', zh: '24 VDC 40 mA · Ø102 mm · 1.8 mm 鋼板 · 340 g · 90 dB/M 以上 · 紅色', en: '24 VDC 40 mA · Ø102 mm · 1.8 mm steel · 340 g · ≥ 90 dB/m · red' },
       pinout: '4.1 ALARM VALVE · + ← IO 7 · − ← DOM S− (MS)', eol: '—',
       source: 'DS-25001-2 · BUZZER.pdf (3-19)', lessonSlug: 'sprinkler-waterflow'
+    },
+    {
+      id: 'er-d-holder', model: 'ER/D 磁力門扣', image: 'assets/devices/er-d-holder.webp', brand: '—', category: 'field',
+      name: { vi: 'Hít cửa từ cửa chống cháy (nam châm ER + đế hít D)', zh: '防火門磁力門扣 (壁掛電磁鐵 ER + 門扇吸附座 D)', en: 'Fire door electromagnetic holder (wall magnet ER + door armature D)' },
+      specs: {
+        vi: '24 VDC · chờ 0,05 A/cái, báo cháy 0 A (catalogue 3-45) · mặt âm tường 80 × 130 mm, nam châm Ø64 nhô 40 mm, đế hít Ø60 trên tấm 60 × 60 nhô 30 mm · mất điện là nhả (fail-safe) · hình theo ảnh thực tế, chưa có model',
+        zh: '24 VDC · 待機每只 0.05 A，火警 0 A (型錄 3-45) · 嵌入面板 80 × 130 mm，電磁鐵 Ø64 凸出 40 mm，吸附座 Ø60 (60 × 60 底板) 凸出 30 mm · 斷電即釋放 (fail-safe) · 依現場照片繪製，未指定型號',
+        en: '24 VDC · 0.05 A each in standby, 0 A in alarm (catalogue 3-45) · flush plate 80 × 130 mm, Ø64 magnet projecting 40 mm, Ø60 armature on a 60 × 60 base projecting 30 mm · releases on power loss (fail-safe) · drawn from the site photo, no model specified'
+      },
+      pinout: { vi: '+ ← DOM R+ (song song ER#1, ER#2) · − ← RM 6 (COM), qua NC 5–6 về DOM R−', zh: '+ ← DOM R+ (ER#1、ER#2 並聯) · − ← RM 6 (COM)，經常閉 5–6 回 DOM R−', en: '+ ← DOM R+ (ER#1, ER#2 in parallel) · − ← RM 6 (COM), through NC 5–6 to DOM R−' },
+      eol: NONE_EOL,
+      source: '8.CUA TU.dwg · ER_D_HOLDER_de_xuat.dxf · 8. REPORT / CAU_HOI_BAI_6_CUA_TU', lessonSlug: 'magnetic-door-lock'
+    },
+    {
+      id: 'fire-door-2leaf', model: '防火門 1800 × 2100', image: 'assets/devices/fire-door-2leaf.webp', brand: '—', category: 'field',
+      name: { vi: 'Cửa chống cháy 1 giờ thường mở (常時開放式防火門)', zh: '常時開放式防火門 (1 小時)', en: 'Normally open 1-hour fire door' },
+      specs: {
+        vi: 'Thép 1 giờ · khung 1800 × 2100, hai cánh 900 · mở theo hướng thoát nạn · mỗi cánh một bộ tự đóng 門弓器, bộ chỉnh thứ tự đóng 順位器, tay gạt · biển "非本公司人員 請勿進入" · khi cháy tự đóng (建築技術規則 第76條)',
+        zh: '1 小時鋼製 · 門框 1800 × 2100，雙扇各 900 · 朝避難方向開啟 · 每扇自動關門器、順位器、撥桿把手 · 「非本公司人員 請勿進入」標示 · 火警時自動關閉 (建築技術規則第 76 條)',
+        en: '1-hour steel · 1800 × 2100 frame, two 900 leaves · opens toward the escape route · a closer on each leaf, sequence coordinator 順位器, lever handles · sign "非本公司人員 請勿進入" · closes automatically on fire (Building Technical Regulations art. 76)'
+      },
+      pinout: { vi: 'Không có cọc điện. ER/D giữ hai cánh mở, mất điện thì bộ tự đóng kéo cánh đóng.', zh: '無電氣端子。ER/D 吸住兩扇門，失電時關門器將門關閉。', en: 'No electrical terminals. The ER/D holders keep both leaves open; on power loss the closers shut them.' },
+      eol: NONE_EOL,
+      source: 'Site photo · 8. REPORT / CAU_HOI_BAI_6_CUA_TU (9, 10)', lessonSlug: 'magnetic-door-lock'
     },
     {
       id: 'deluge-zone', model: 'RFD-3000 + PROC023 + 一齊開放閥', brand: 'Simplex / Protector', category: 'deluge_co2',

@@ -110,7 +110,8 @@
   /* Datasheet pin maps (4090-0001 / 0002 / 0003 / 0005 / 0007) */
   var PIN_DEFS = {
     IM: { count: 4, model: '4090-9001', pins: { 1: '+IDNET', 2: '-IDNET', 3: 'IN-', 4: 'IN+' } },
-    RM: { count: 8, model: '4090-9002', pins: { 1: null, 2: null, 3: '+IDNET', 4: '-IDNET', 5: 'N.C.', 6: 'COM', 7: 'N.O.', 8: null } },
+    // 8.1 MODULE RM (S4090-0002): 8 cọc, 1, 2, 8 để trống. Cùng vỏ và tấm gá mạ kẽm với 4090-9118.
+    RM: { count: 8, model: '4090-9002', emptyBlocks: true, pins: { 1: null, 2: null, 3: '+IDNET', 4: '-IDNET', 5: 'N.C.', 6: 'COM', 7: 'N.O.', 8: null } },
     IO: { count: 8, model: '4090-9118', pins: { 1: 'MON+', 2: 'MON-', 3: '+IDNET', 4: '-IDNET', 5: 'N.C.', 6: 'COM', 7: 'N.O.', 8: null } },
     MM: { count: 8, model: '4090-9101', pins: { 1: '+24V', 2: '0V', 3: '+IDNET', 4: '-IDNET', 5: 'ZPWR+', 6: 'ZPWR-', 7: 'IDC+', 8: 'IDC-' } },
     ISO: { count: 8, model: '4090-9116', pins: { 1: null, 2: null, 3: '+IDNET A', 4: '-IDNET A', 5: null, 6: null, 7: '+IDNET B', 8: '-IDNET B' } },
@@ -121,7 +122,7 @@
   function buildModule(dev, type, sim) {
     var def = PIN_DEFS[type] || PIN_DEFS.IO;
     if (type === 'MM') return buildZoneModule(dev, def, sim);
-    if (type === 'IO') return buildRelayIAM(dev, def, sim);
+    if (type === 'IO' || type === 'RM') return buildRelayIAM(dev, def, sim);
     var g = new THREE.Group();
     var screws = [];
     var small = def.count === 4;
@@ -205,7 +206,7 @@
   // Front assembly and square back box shown in Simplex S4090-0007 and 574-874.
   function buildRelayIAM(dev, definition, sim) {
     var group = new THREE.Group(), screws = [];
-    group.name = 'Simplex 4090-9118 Relay IAM';
+    group.name = 'Simplex ' + definition.model + ' Relay IAM';
     mountedBox(group, [0.93, 0.92, 0.045], [0, 0, -0.049], 0x767f85, 0x434a51);
     [-1, 1].forEach(function (side) {
       mountedBox(group, [0.037, 0.95, 0.29], [side * 0.456, 0, 0.048], 0x9ba6af, 0x535f68, { metal: 0.64 });
@@ -232,7 +233,7 @@
     mountedBox(group, [0.23, 0.32, 0.013], [0, -0.125, 0.32], 0xd9ddd9, 0x728086);
     var face = label('SIMPLEX', { h: 0.037, fontSize: 28, color: '#202625', bg: '#d9ddd9' });
     face.position.set(0, -0.035, 0.332); group.add(face);
-    var pid = label('4090-9118', { h: 0.036, fontSize: 28, color: '#202625', bg: '#d9ddd9' });
+    var pid = label(definition.model, { h: 0.036, fontSize: 28, color: '#202625', bg: '#d9ddd9' });
     pid.position.set(0, -0.087, 0.332); group.add(pid);
     mountedBox(group, [0.20, 0.06, 0.020], [0, -0.215, 0.335], 0x16191b, 0x353d42);
     for (var i = 0; i < 8; i++) {
@@ -241,21 +242,30 @@
     var on = sim.idnetV > 0;
     var led = sphere(0.021, on ? 0xf43f35 : 0x631c1c, on);
     led.position.set(0.194, -0.225, 0.34); group.add(led);
-    for (var pin = 1; pin <= 7; pin++) {
+    var flatBoard = !!(sim.dampers || sim.pumpRoom || sim.fans || sim.alarmValve || sim.doorHolder);
+    var lastPin = definition.emptyBlocks ? definition.count : 7;
+    for (var pin = 1; pin <= lastPin; pin++) {
       var x = pin <= 4 ? -0.292 : 0.292;
       var y = 0.261 - ((pin - 1) % 4) * 0.173;
-      var key = dev + ':' + pin;
-      mountedBox(group, [0.133, 0.145, 0.074], [x, y, 0.298], 0xe0e3dd, 0x697177);
-      var terminal = screw(key, true);
-      terminal.scale.setScalar(0.66);
-      terminal.position.set(x, y, 0.341);
-      group.add(terminal); screws.push({ key: key, mesh: terminal });
-      var flatBoard = !!(sim.dampers || sim.pumpRoom || sim.fans || sim.alarmValve);
-      var pinTag = label(sim.tower && pin >= 5 ? String(pin) : pin + ' ' + definition.pins[pin], { h: flatBoard ? 0.061 : 0.045, fontSize: 24 });
+      var used = !!definition.pins[pin];
+      var key = used ? dev + ':' + pin : null;
+      if (used) {
+        mountedBox(group, [0.133, 0.145, 0.074], [x, y, 0.298], 0xe0e3dd, 0x697177);
+        var terminal = screw(key, true);
+        terminal.scale.setScalar(0.66);
+        terminal.position.set(x, y, 0.341);
+        group.add(terminal);
+        screws.push({ key: key, mesh: terminal });
+      } else {
+        // 4090-9002: vị trí 1, 2, 8 chỉ là ô trống, không có cọc (S4090-0002 trang 1).
+        mountedBox(group, [0.09, 0.13, 0.012], [x, y, 0.318], 0x0b0d0f, 0x2a3036);
+      }
+      var pinTag = label(sim.tower && pin >= 5 ? String(pin) : pin + ' ' + (definition.pins[pin] || '—'), { h: flatBoard ? 0.061 : 0.045, fontSize: 24,
+        bg: used ? undefined : 'rgba(51,65,85,0.85)', border: used ? undefined : 'rgba(100,116,139,0.6)' });
       pinTag.position.set(x * 1.6, y + (flatBoard ? 0.058 : 0), 0.355); group.add(pinTag);
     }
-    if (sim.dampers || sim.pumpRoom || sim.fans || sim.alarmValve) {
-      var modelLabel = label((sim.pumpRoom ? dev.replace(/(\d)$/, ' #$1') : sim.fans ? dev : 'IO') + ' · 4090-9118', { h: 0.12 });
+    if (flatBoard || definition.emptyBlocks) {
+      var modelLabel = label((sim.pumpRoom ? dev.replace(/(\d)$/, ' #$1') : sim.fans || sim.doorHolder || definition.emptyBlocks ? dev : 'IO') + ' · ' + definition.model, { h: 0.12 });
       modelLabel.position.set(0, 0.61, 0.22);
       group.add(modelLabel);
     }
@@ -465,7 +475,7 @@
     m(group, [0.94, 0.48, 0.09], [0, 2.38, 0.13], 0x101820, edge);
     var fg = sim.sysState === 'ALARM' ? '#ef4444' : sim.sysState === 'NORMAL' ? '#6ee7b7' : '#facc15';
     var screen = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.3),
-      new THREE.MeshBasicMaterial({ map: screenTex('SIMPLEX 4100ES', sim.sysState, 'IDNet ' + sim.idnetV + 'V', fg) }));
+      new THREE.MeshBasicMaterial({ map: screenTex('SIMPLEX 4100ES', sim.sysState, sim.screenLine || 'IDNet ' + sim.idnetV + 'V', fg) }));
     screen.position.set(-0.10, 2.39, 0.18);
     group.add(screen);
     [0xef4444, 0xf59e0b, 0xeab308, 0x22c55e].forEach(function (color, i) {
@@ -497,7 +507,8 @@
       }
       var gland = cyl(0.037, 0.037, 0.025, 20, 0x18222d);
       gland.rotation.z = Math.PI / 2;
-      gland.position.set(0.59, 1.77 - index * (sim.dampers || sim.alarmValve ? 0.094 : endpoints.length > 8 ? 0.11 : 0.15), sim.dampers || sim.alarmValve ? 0.125 : -0.04);
+      var benchGland = !!(sim.dampers || sim.alarmValve || sim.doorHolder);
+      gland.position.set(0.59, 1.77 - index * (benchGland ? 0.094 : endpoints.length > 8 ? 0.11 : 0.15), benchGland ? 0.125 : -0.04);
       group.add(gland);
       cableEntries.push({ key: ep.key, mesh: gland });
     });
@@ -678,6 +689,7 @@
     var active = !!(sim.loadActive || sim.sysState === 'ALARM');
     var s = state;
     if (lesson.sceneType === 'alarm_valve' && root.FAWired.AlarmValveScene) return root.FAWired.AlarmValveScene.buildField(lesson, state, sim, root.FAWired.StageModels.prims);
+    if (lesson.sceneType === 'door_holder' && root.FAWired.DoorHolderScene) return root.FAWired.DoorHolderScene.buildField(lesson, state, sim, root.FAWired.StageModels.prims);
 
     function glowLamp(color, on, r) {
       var m = sphere(r || 0.1, on ? color : 0x475569, on);
@@ -1076,30 +1088,6 @@
           var fl = new THREE.PointLight(0xfffbeb, 1.6, 4); fl.position.set(0, 0.62, 0.7); g.add(fl);
         }
         var lb = label('聲光警報 HRL 24VDC', { h: 0.08 }); lb.position.set(0, 1.7, 0); g.add(lb);
-        break;
-      }
-
-      case 'mag_lock': {
-        var count = s.doorMode === 'dual' ? 2 : 1;
-        var released = !(s.power24On && !(s.idnetOn && s.relayActive));
-        for (var d = 0; d < count; d++) {
-          var ox = count === 2 ? (d === 0 ? -0.46 : 0.46) : 0;
-          var frame = box(0.84, 1.8, 0.1, 0x475569); frame.position.set(ox, 0.9, -0.25); g.add(frame);
-          var pivot = new THREE.Group();
-          pivot.position.set(ox + (d === 0 ? -0.38 : 0.38), 0, -0.15);
-          var door = box(0.74, 1.66, 0.06, 0x94a3b8, 0x334155);
-          door.position.set(d === 0 ? 0.37 : -0.37, 0.85, 0);
-          door.userData = { clickAction: 'toggle:relayActive' };
-          pivot.add(door);
-          var plate = box(0.18, 0.12, 0.04, 0x64748b); plate.position.set(d === 0 ? 0.37 : -0.37, 0.4, 0.05); pivot.add(plate);
-          g.add(pivot);
-          var dir = d === 0 ? -1 : 1;
-          anim.lerps.push({ key: 'door' + d, target: released ? 0.9 * dir : 0, apply: (function (pv) { return function (v) { pv.rotation.y = v; }; })(pivot) });
-          var mag = box(0.3, 0.16, 0.14, released ? 0x64748b : 0x22c55e, 0x0f172a, { emissive: released ? 0 : 0x16a34a, ei: released ? 0 : 0.5 });
-          mag.position.set(ox, 0.4, -0.38); g.add(mag);
-        }
-        var lb = label(released ? L('ER_D: ĐÃ NHẢ CỬA', 'ER_D: 門扣已釋放', 'ER_D: DOOR RELEASED') : L('ER_D: ĐANG HÚT (24V)', 'ER_D: 通電吸合 (24V)', 'ER_D: LOCKED (24V)'), { h: 0.08, color: released ? '#fca5a5' : '#86efac' });
-        lb.position.set(0, 1.95, 0); g.add(lb);
         break;
       }
 

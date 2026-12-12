@@ -88,7 +88,7 @@
   fa('F', 'Đèn chỉ thị', 'Position indicator lamp', '1.6', false, red, '', '標示燈');
   fa('F-TEL', 'Điện thoại trên tuyến F', 'Telephone on Line F', '1.2', false, black, 'DWG: F', '電話線');
   fa('P', 'Nguồn module', 'Module power', '2.0', true, red, '', '模組電源');
-  fa('R', 'Nguồn khóa từ', 'Magnetic lock supply', '2.0', true, red);
+  fa('R', 'Nguồn hít cửa từ (cửa chống cháy)', 'Fire door holder supply', '2.0', true, red, '', '磁力門扣電源');
   fa('R1', 'Điều khiển khóa từ', 'Magnetic lock control', '1.6', false, black);
   fa('G', 'Nguồn đầu dò gas', 'Gas detector supply', '2.0', true, red);
   fa('G1', 'Điều khiển gas', 'Gas leak control', '1.6', false, black);

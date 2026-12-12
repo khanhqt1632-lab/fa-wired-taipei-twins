@@ -247,7 +247,7 @@
   }
 
   function isDamperBoard() {
-    return currentLessonSlug === 'dual-smoke-dampers' || currentLessonSlug === 'indoor-smoke-damper' || currentLessonSlug === 'fire-pump' || currentLessonSlug === 'smoke-exhaust-fan' || currentLessonSlug === 'sprinkler-waterflow';
+    return currentLessonSlug === 'dual-smoke-dampers' || currentLessonSlug === 'indoor-smoke-damper' || currentLessonSlug === 'fire-pump' || currentLessonSlug === 'smoke-exhaust-fan' || currentLessonSlug === 'sprinkler-waterflow' || currentLessonSlug === 'magnetic-door-lock';
   }
 
   function damperOverviewDistance() {
@@ -533,6 +533,7 @@
       PUSH: words('Nút nhấn','手動開關','Station'), DOM: 'Domino', PUMP: words('Tủ bơm','泵浦控制盤','Pump panel'), FAN1: words('Tủ quạt hút khói','排煙機盤','Exhaust fan panel'), FAN2: words('Tủ quạt cấp khí bù','補風機盤','Make-up fan panel'), EOLV: 'EOL ' + words('van','閘門','damper'),
       EOLP: 'EOL ' + words('nút nhấn','開關','station') };
     if (root.FAWired.AlarmValveScene) Object.assign(names, root.FAWired.AlarmValveScene.pinNames(words));
+    if (root.FAWired.DoorHolderScene) Object.assign(names, root.FAWired.DoorHolderScene.pinNames(words));
     function pinName(key) {
       var parts = key.split(':');
       return (names[parts[0]] || parts[0]) + ' · ' + parts[1];
@@ -679,7 +680,7 @@
       panel: sourceList.filter(function (ep) { return ep.dev === 'FACP' || ep.dev === 'FA'; }),
       eps: hasEPS, epsPins: sourceList.filter(function (ep) { return ep.dev === 'EPS'; }),
       other: sourceList.filter(function (ep) { return !['FACP', 'FA', 'EPS'].includes(ep.dev); }),
-      fieldStrip: !['pbl', 'fire_shutter', 'multi_shutter', 'dual_dampers', 'pump_room', 'fan_panel', 'alarm_valve', 'detector_loop'].includes(lesson.sceneType) && fieldList.length > 0,
+      fieldStrip: !['pbl', 'fire_shutter', 'multi_shutter', 'dual_dampers', 'pump_room', 'fan_panel', 'alarm_valve', 'door_holder', 'detector_loop'].includes(lesson.sceneType) && fieldList.length > 0,
       fields: fieldList, modules: modList
     };
   }
@@ -706,9 +707,12 @@
     var isShutter = lesson.sceneType === 'fire_shutter' || !!tower;
     // Lesson 12 wire standard (docs/QUY_TAC_HIEN_THI_DAY_3D.md): flat orthogonal routes, rounded bends,
     // fanned leads at shared screws and Z bridges where unconnected wires cross.
-    var pumpRoom = sim.pumpRoom, fans = sim.fans, board12 = !!(sim.dampers || pumpRoom || fans || sim.alarmValve);
-    // Bài 9 (alarm_valve, js/engine/alarm-valve-scene.js) dùng bảng gá và vị trí thiết bị chuẩn như Bài 12.
-    var av = sim.alarmValve, AVS = root.FAWired.AlarmValveScene, bench = sim.dampers || av;
+    var pumpRoom = sim.pumpRoom, fans = sim.fans, board12 = !!(sim.dampers || pumpRoom || fans || sim.alarmValve || sim.doorHolder);
+    // Bài 9 (alarm_valve, js/engine/alarm-valve-scene.js) và Bài 6 (door_holder, js/engine/door-holder-scene.js)
+    // dùng bảng gá và vị trí thiết bị chuẩn như Bài 12; mô phỏng, dây và mô hình hiện trường nằm trong module riêng.
+    var av = sim.alarmValve || sim.doorHolder, bench = sim.dampers || av;
+    var AVS = sim.doorHolder ? root.FAWired.DoorHolderScene : root.FAWired.AlarmValveScene;
+    var avTrace = sim.doorHolder ? state.holderTrace : state.valveTrace;
     var flatStyle = board12 || !!lesson.detector || isShutter;
     detailTargets = {};
     detailCables = [];
@@ -785,7 +789,7 @@
         flat.align(built.group, built.screws[0].mesh, flat.plane);
       } else if (bench) {
         built.group.scale.setScalar(0.86);
-        built.group.position.set(-1.22, mInfo.type === 'IO' ? 1.84 : 0.53, 0);
+        built.group.position.set(-1.22, mInfo.type === 'RM' ? 2.05 : mInfo.type === 'IO' ? 1.84 : 0.53, 0);
         flat.align(built.group, built.screws[0].mesh, flat.plane);
       } else if (tower) {
         built.group.scale.setScalar(0.77);
@@ -897,6 +901,8 @@
     updateDetailCables();
 
     function endpoint(key, peer) {
+      var sceneEnd = av && AVS.endpoint ? AVS.endpoint(key, peer, field) : null;
+      if (sceneEnd) return sceneEnd;
       var oppositeSide = field.terminalSides[key];
       if (oppositeSide) {
         var outlet = sim.dampers && /^(INLET|EXHAUST):/.test(key)
@@ -1019,10 +1025,10 @@
         points: options.points, wire: wire, options: options, start: start, end: end, flow: flow, index: index });
     }
     function mutedDamperWire(wire) {
-      if (av) return !!(wire.traceGroup && state.valveTrace && state.valveTrace !== 'all' && state.valveTrace !== wire.traceGroup);
+      if (av) return !!(wire.traceGroup && avTrace && avTrace !== 'all' && avTrace !== wire.traceGroup);
       if (fans) return !!(wire.traceGroup && state.fanTrace && state.fanTrace !== 'all' && state.fanTrace !== wire.traceGroup);
       if (pumpRoom) return !!(wire.traceGroup && state.pumpTrace && state.pumpTrace !== 'all' && state.pumpTrace !== wire.traceGroup);
-      var trace = sim.dampers ? state.damperTrace : av ? state.valveTrace : '';
+      var trace = sim.dampers ? state.damperTrace : '';
       return !!trace && !!wire.traceGroup && trace !== 'all' && trace !== wire.traceGroup;
     }
     function touchesCabinetResistor(connection) {
@@ -1044,6 +1050,7 @@
       allGuided.forEach(function (p, idx) {
         if (sim.dampers && !state.coversOpen && (p.branch === 'eolValve' || p.branch === 'eolPush')) return;
         if (av && !state.coversOpen && /^eol/.test(p.branch)) return;
+        if (av && AVS.skip && AVS.skip(p, state)) return;
         if (pumpRoom && !state.coversOpen && /^eol/.test(p.branch)) return;
         if (fans && !state.coversOpen && /^eol/.test(p.branch || '')) return;
         if (lesson.detector && !root.FAWired.isDetectorWireVisible(state, p)) return;
