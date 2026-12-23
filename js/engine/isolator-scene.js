@@ -72,7 +72,7 @@
         b.tag(b.g, txt, x, 1.90, 0.12, 0.06, { color: k.opened[i] ? '#fca5a5' : '#86efac' });
       });
       [0, 1].forEach(function (i) {
-        var x = i ? 2.24 : 0, g = b.body(x, 1.28, 0.62, 0.62, 0x89949c, { id: 'det' + (i + 1), name: '4098-9714 #' + (i + 1), title: '4098-9714 #' + (i + 1), titleGap: 0.36 });
+        var x = i ? 2.24 : 0, g = b.body(x, 1.36, 0.64, 0.86, 0x89949c, { id: 'det' + (i + 1), name: '4098-9714 #' + (i + 1), title: '4098-9714 #' + (i + 1), titleGap: 0.12 });
         b.detector(g, 0, 0.05, 0.22, i === 1 && k.alarm);
         if (i === 1 && k.smoke) b.smoke(g, 0, 0.18, 0.28);
         b.strip('DET' + (i + 1), ['IN+', 'IN-', 'OUT+', 'OUT-'], x - 0.21, 1.70, { dir: 'h', pitch: 0.14, side: 'd', labelH: 0.04 });
@@ -81,14 +81,9 @@
       });
       b.tag(b.g, L('Đoạn 1', '第 1 段', 'Section 1'), 0, 2.86, 0.05, 0.075); b.tag(b.g, L('Đoạn 2', '第 2 段', 'Section 2'), 2.24, 2.86, 0.05, 0.075);
       if (k.cut1) b.tag(b.g, L('✕ Đứt dây', '✕ 斷線', '✕ Open'), -0.45, 2.62, 0.12, 0.065, { color: '#fecaca' });
-      // 4090-9117: hộp module nhựa đen trên tấm gá, cọc ghi theo tên trong bảng dữ liệu.
-      var p = b.body(0.55, 0.42, 0.72, 0.62, 0xb8c0c6, { d: 0.1, id: 'piso', name: '4090-9117', finish: { metal: 0.6, rough: 0.35 } });
-      b.box(p, [0.44, 0.44, 0.07], [0, -0.02, 0.0], 0x191d20, 0x343b42);
-      b.face(p, ['SIMPLEX', '4090-9117', 'POWER ISOLATOR'], 0.26, 0.15, 0, -0.06, 0.037, { bg: '#d9ddd9' });
-      b.lamp(p, 0.14, 0.12, 0.05, k.pshort ? 0xfacc15 : 0x22c55e, k.piso, 0.02);
-      b.strip('PISO', ['24VA+', '24VA-'], 0.17, 0.50, { side: 'r', labelH: 0.038 });
-      b.strip('PISO', ['24VB+', '24VB-'], 0.93, 0.50, { side: 'l', labelH: 0.038 });
-      b.strip('PISO', ['IDNet+', 'IDNet-'], 0.45, 0.76, { dir: 'h', pitch: 0.2, side: 'u', labelH: 0.038 });
+      // 4090-9117: bo mạch hở trên tấm gá, dựng theo hình trong S4090-0006.
+      var p = b.P.buildPowerIsolator('PISO', k.piso, k.pshort); p.group.position.set(0.62, 0.42, 0); p.group.scale.setScalar(0.76); b.g.add(p.group);
+      FA.DamperWiring.align(p.group, p.screws[0].mesh, 0); b.avoid(0.62, 0.42, 0.80, 0.84); b.screws = b.screws.concat(p.screws); b.detail('piso', p.group, '4090-9117', 1.2, 1.0);
       var l = b.body(2.75, 0.42, 1.0, 0.62, 0x8b98a5, { id: 'load', name: '24 VDC', title: L('Nhánh 24 VDC phía sau', '後端 24 VDC 支路', 'Downstream 24 VDC branch') });
       b.lamp(l, 0.15, 0.08, 0.02, 0x22c55e, k.load, 0.045);
       b.tag(l, k.load ? '24 V' : '0 V', 0.15, -0.12, 0.05, 0.08, { color: k.load ? '#86efac' : '#fca5a5' });

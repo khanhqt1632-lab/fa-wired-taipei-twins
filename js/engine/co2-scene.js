@@ -80,17 +80,19 @@
       b.domino(['LA+', 'LA-', 'LB+', 'LB-']);
       ['故障', '警報', '釋放'].forEach(function (n, i) { b.tag(b.g, 'IM #' + (i + 1) + ' · ' + n, -1.40, 3.20 - i * 1.22 - 0.56, 0.05, 0.06, { color: k.point[i] === 'closed' ? '#fca5a5' : '#fde68a' }); });
       // Tủ 4004R
-      var p = b.body(0.95, 1.86, 1.95, 3.45, 0xb3261e, { d: 0.26, id: 'p4004', name: '4004R', title: 'Simplex 4004R · 4004-9302' });
+      var p = b.body(0.95, 1.86, 1.95, 3.45, 0xb3261e, { d: 0.26, swing: 1.55, id: 'p4004', name: '4004R', title: 'Simplex 4004R · 4004-9302' });
       b.box(p, [1.05, 2.9, 0.02], [0, 0, -0.03], 0x1f2937, 0x0f172a);
       b.face(p, ['4004R', k.released ? 'RELEASED' : k.holding ? 'ABORT ' + k.count + ' s' : k.stage === 2 ? 'RELEASE IN ' + k.count + ' s' : k.stage ? 'ALARM' : k.fault ? 'TROUBLE' : s.maint ? 'SUPERVISORY' : 'NORMAL'], 0.86, 0.40, 0, 1.10, 0.01, { bg: '#0b2a1c', color: k.stage ? '#f87171' : k.fault || s.maint ? '#facc15' : '#86efac' });
       [['ZONE 1', k.z1], ['ZONE 2', k.z2], ['ABORT', k.holding], ['RELEASED', k.released], ['TROUBLE', k.fault], ['SUPERVISORY', !!s.maint]].forEach(function (r, i) {
         b.lamp(p, -0.34, 0.68 - i * 0.17, 0.02, i > 3 ? 0xfacc15 : 0xef4444, r[1], 0.028); b.tag(p, r[0], 0.08, 0.68 - i * 0.17, 0.02, 0.05);
       });
       b.cylZ(p, 0.07, 0.05, -0.25, -0.60, 0.0, s.maint ? 0xfacc15 : 0x9ca3af, { metal: 0.7 }); b.tag(p, L('Khóa bảo trì', '維護開關', 'Maintenance'), 0.14, -0.60, 0.03, 0.05);
-      [-0.24, 0.24].forEach(function (x) { b.box(p, [0.42, 0.42, 0.10], [x, -1.13, 0], 0x111827); }); b.tag(p, L('Ắc quy 24 V', '24 V 電池', '24 V batteries'), 0, -1.13, 0.07, 0.05);
+      // Ruột tủ: bo mạch chính, nguồn và ắc quy; cọc nằm hai bên trong tủ.
+      b.board(p.cab, 0, 0.92, 0.95, 0.80, 9); b.board(p.cab, 0, 0.05, 0.95, 0.62, 6); b.batteries(p.cab, -1.13, 0.42, 0.42);
+      b.rail(p.cab, -0.86, 0, 3.1, true); b.rail(p.cab, 0.87, 0, 3.2, true);
       [[3.20, 'FLT', '故障'], [1.98, 'ALM', '警報'], [0.76, 'REL', '釋放']].forEach(function (r, i) {
         b.strip('P4004', [[r[1] + '1', r[2] + ' 1'], [r[1] + '2', r[2] + ' 2']], 0.09, r[0] + 0.15, { side: 'r', pitch: 0.30, labelH: 0.045 });
-        b.eol('EOL' + (i + 1), 6800, -0.16, r[0], true);
+        b.eol('EOL' + (i + 1), 6800, 0.44, r[0], true);
       });
       [['IDC1', 3.36], ['IDC2', 2.82], ['NAC1', 2.28], ['NAC2', 1.74], ['RAC1', 1.20], ['SPM1', 0.82], ['SPM2', 0.42]].forEach(function (r) {
         b.strip('P4004', [[r[0] + ' +', r[0] + '+'], [r[0] + ' -', r[0] + '-']], 1.82, r[1] + 0.08, { side: 'l', pitch: 0.16, labelH: 0.038 });
@@ -109,7 +111,7 @@
       b.box(mb, [0.20, 0.06, 0.06], [0.26, k.pull ? -0.19 : -0.10, 0.03], 0xffffff); b.tag(mb, L('Kéo để xả', '手動啟動', 'Pull to release'), 0.24, -0.29, 0.05, 0.038);
       b.strip('MBOX', ['+', '-'], 2.65, 0.38, { side: 'r', pitch: 0.2, labelH: 0.04 }); b.eol('EOLM', 3300, 2.88, 0.28, true);
       // Phòng dầu được bảo vệ
-      var r = b.body(5.28, 3.18, 2.3, 1.35, 0x4b5563, { d: 0.05, id: 'room', name: L('Phòng dầu C1', 'C1 油室', 'C1 oil room') });
+      var r = b.body(5.28, 3.18, 2.3, 1.35, 0x4b5563, { fixed: true, d: 0.05, id: 'room', name: L('Phòng dầu C1', 'C1 油室', 'C1 oil room') });
       b.tag(r, L('Phòng dầu C1 · 159,1 kg CO₂', 'C1 油室 · 159.1 kg CO₂', 'C1 oil room · 159.1 kg CO₂'), 0, 0.56, 0.05, 0.062);
       b.cylX(r, 0.24, 1.1, 0.35, -0.34, 0.02, 0x92400e, { metal: 0.4 }); b.cylX(r, 0.03, 2.0, 0, 0.36, 0.05, 0xb91c1c);
       [-0.6, 0.05, 0.7].forEach(function (x) { b.cylY(r, 0.045, 0.09, x, 0.29, 0.05, 0xd1d5db, { metal: 0.7 }); if (k.energized && k.gas > 0) b.smoke(r, x, -0.12, 0.2, 0xe0f2fe, 4); });

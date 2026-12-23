@@ -55,7 +55,7 @@
       controls: [
         toggle('smoke', 'Khói tới đầu báo 4098-9714 trên vòng FACP', '煙霧到達火警迴路 4098-9714', 'Smoke at the 4098-9714 on the FACP loop'),
         toggle('flame', 'Lửa trong sảnh, đầu báo lửa NITTAN thấy', '挑空區火焰，NITTAN 火焰探測器動作', 'Flames in the atrium seen by the NITTAN detectors'),
-        toggle('coversOpen', 'Mở nắp che cọc', '開啟端子蓋', 'Open terminal covers'),
+        toggle('coversOpen', 'Mở cửa toàn bộ tủ và hộp thiết bị xem cọc', '開啟所有盤體與設備箱門查看端子', 'Open all cabinet and device doors to see the terminals'),
         Kit.select('kitTrace', tr('Truy dây trên 3D', '追蹤 3D 配線', 'Trace 3D wiring'), [
           ['all', 'Tất cả dây', '全部線路', 'All wires'], ['link', 'Vòng IDNet và nguồn P', '火警總機 IDNet 迴路與 P 電源', 'FACP IDNet loop and P supply'],
           ['cp', 'FACP ↔ tủ trung tâm', '火警總機 ↔ 中央控制盤', 'FACP ↔ central panel'],

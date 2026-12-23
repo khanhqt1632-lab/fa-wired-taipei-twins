@@ -27,7 +27,7 @@
       controls: [
         toggle('fireInput', 'Tín hiệu cháy tại FACP', '總機火警輸入', 'FACP fire input'),
         toggle('silence', 'Tắt âm tại FACP', '總機靜音', 'Silence at the FACP'),
-        toggle('coversOpen', 'Mở nắp còi đèn xem cọc', '開蓋查看聲光端子', 'Open horn strobe covers'),
+        toggle('coversOpen', 'Mở cửa tủ EPS và mặt còi đèn xem cọc', '開啟 EPS 箱門與聲光面蓋查看端子', 'Open the EPS door and horn strobe fronts to see the terminals'),
         Kit.select('kitTrace', tr('Truy dây trên 3D', '追蹤 3D 配線', 'Trace 3D wiring'), [
           ['all', 'Tất cả dây', '全部線路', 'All wires'], ['bus', 'Vòng IDNet', 'IDNet 迴路', 'IDNet loop'],
           ['power', 'EPS + đến RM 6 (COM)', 'EPS + 至 RM 6 (COM)', 'EPS + to RM 6 (COM)'],

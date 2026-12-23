@@ -42,7 +42,7 @@
       controls: [
         toggle('heat1', 'Phòng dầu nóng quá 57 °C (đầu báo 135 °F)', '油室超過 57 °C (135 °F 探測器)', 'Oil room above 57 °C (135 °F detector)'),
         toggle('heat2', 'Phòng dầu nóng quá 90 °C (đầu báo 194 °F)', '油室超過 90 °C (194 °F 探測器)', 'Oil room above 90 °C (194 °F detector)'),
-        toggle('coversOpen', 'Mở nắp che cọc', '開啟端子蓋', 'Open terminal covers'),
+        toggle('coversOpen', 'Mở cửa toàn bộ tủ và hộp thiết bị xem cọc', '開啟所有盤體與設備箱門查看端子', 'Open all cabinet and device doors to see the terminals'),
         Kit.select('kitTrace', tr('Truy dây trên 3D', '追蹤 3D 配線', 'Trace 3D wiring'), [
           ['all', 'Tất cả dây', '全部線路', 'All wires'], ['bus', 'Vòng IDNet qua 3 IM', 'IDNet 迴路經 3 只 IM', 'IDNet loop through 3 IMs'],
           ['im', 'Lỗi, báo động, đã xả về 3 IM', '故障、警報、釋放至 3 只 IM', 'Fault, alarm, released to 3 IMs'],

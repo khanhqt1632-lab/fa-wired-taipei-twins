@@ -60,15 +60,16 @@
       b.tag(g, k.level + ' %LEL', 0.26, -0.20, 0.06, 0.07, { color: k.level >= ALARM_AT ? '#fca5a5' : '#86efac' });
       b.tag(g, 'ALARM 1 ' + (k.alarm1 ? L('đóng', '閉合', 'closed') : L('hở', '開路', 'open')), 0.26, -0.38, 0.06, 0.052, { color: k.alarm1 ? '#fca5a5' : '#e2e8f0' });
       b.tag(g, 'TROUBLE ' + (k.troubleClosed ? L('đóng', '閉合', 'closed') : L('hở', '開路', 'open')), 0.26, -0.52, 0.06, 0.052, { color: k.troubleClosed ? '#e2e8f0' : '#fde68a' });
+      b.board(g.cab, 0.26, -0.18, 0.58, 0.72, 9); b.cylZ(g.cab, 0.13, 0.08, 0.26, 0.42, -0.05, 0xb8bec4, { metal: 0.7, rough: 0.3 });
       b.strip('GAS', [['DC-', '1 −DC'], ['DC+', '2 +DC'], ['3', '3 AL1'], ['4', '4 AL1'], ['5', '5 AL2'], ['6', '6 AL2'], ['7', '7 TRB'], ['8', '8 TRB']], 0.56, 2.46, { side: 'r', pitch: 0.155, labelH: 0.042 });
       b.eol('EOL68', 6800, 0.93, 2.07, true);
       // Đèn báo rò gas: hộp tường, chụp vàng
-      var l = b.body(3.35, 2.45, 0.75, 0.72, 0xcbd5e1, { d: 0.12, id: 'gaslamp', name: L('Đèn báo rò gas', '瓦斯漏氣表示燈', 'Gas warning lamp'), title: '瓦斯漏氣表示燈' });
+      var l = b.body(3.35, 2.45, 0.75, 0.72, 0xcbd5e1, { d: 0.12, hinge: 'l', id: 'gaslamp', name: L('Đèn báo rò gas', '瓦斯漏氣表示燈', 'Gas warning lamp'), title: '瓦斯漏氣表示燈' });
       var lens = b.cylZ(l, 0.19, 0.12, 0.08, 0.08, 0.04, k.lamp ? 0xfde047 : 0x8a7a2a, { emissive: k.lamp ? 0xfacc15 : 0, ei: k.lamp ? 1.3 : 0, rough: 0.25 }); if (k.lamp) b.blink(lens, 5);
       b.face(l, ['瓦斯漏氣'], 0.46, 0.11, 0.08, -0.24, -0.02, { bg: '#fef08a', color: '#7f1d1d' });
       b.strip('GASLAMP', ['+', '-'], 3.05, 2.60, { side: 'r', pitch: 0.17 });
       // Bếp gas và ống dẫn
-      var c = b.body(3.0, 0.72, 2.3, 1.3, 0x6b7280, { d: 0.06, id: 'kitchen', name: L('Bếp', '廚房', 'Kitchen') });
+      var c = b.body(3.0, 0.72, 2.3, 1.3, 0x6b7280, { fixed: true, d: 0.06, id: 'kitchen', name: L('Bếp', '廚房', 'Kitchen') });
       b.box(c, [1.0, 0.46, 0.2], [0.35, -0.38, 0.05], 0xd1d5db, 0x475569, { metal: 0.6, rough: 0.35 });
       [0.12, 0.58].forEach(function (x) { b.cylY(c, 0.12, 0.03, x, -0.13, 0.08, 0x111827); if (!k.latched) { var fl = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.09, 14), new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.8 })); fl.position.set(x, -0.07, 0.08); c.add(fl); } });
       b.cylX(c, 0.03, 0.9, -0.58, -0.42, 0.06, 0xfacc15, { rough: 0.5 }); b.cylY(c, 0.03, 1.05, -1.03, 0.08, 0.06, 0xfacc15, { rough: 0.5 });

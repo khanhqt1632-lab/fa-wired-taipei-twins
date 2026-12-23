@@ -246,6 +246,7 @@
 
   function Builder(state, sim, P) {
     this.s = state; this.sim = sim; this.k = sim.kit; this.P = P; this.open = !!state.coversOpen;
+    this.cx = view(sim.kit.sceneType).cx; this.doors = [];
     this.g = new THREE.Group(); this.screws = []; this.terminalSides = {}; this.details = {}; this.rects = [];
     this.anim = { spinners: [], blinkers: [], lerps: [], pulses: [] };
   }
@@ -269,15 +270,41 @@
       var m = this.P.sphere(r || 0.022, on ? color : 0x4b5563, on); m.position.set(x, y, z); parent.add(m); return m;
     },
     blink: function (mesh, freq) { this.anim.blinkers.push({ mat: mesh.material, hi: 1.7, lo: 0.1, freq: freq || 9 }); },
-    // Thân thiết bị: hộp nằm sau mặt phẳng đi dây, tự khai báo vùng dây phải tránh.
+    /* Thân thiết bị là một tủ có cửa: vỏ hộp bao quanh mặt phẳng đi dây, cọc nằm bên trong, cả mặt trước là cánh cửa.
+     * Trả về nhóm gắn trên mặt cửa để vẽ màn hình, đèn, nút; phần bên trong vẽ vào nhóm trả về.cab.
+     * opts.fixed: khối đặc không có cọc (phòng, bếp). opts.glass: cửa khung có kính. opts.double: hai cánh.
+     * opts.hinge: 'l' hoặc 'r'; mặc định bản lề ở phía xa tâm cảnh để cánh mở không che ruột tủ. */
     body: function (x, y, w, h, color, opts) {
       opts = opts || {};
-      var g = this.group(x, y, 0), d = opts.d || 0.24;
-      this.box(g, [w, h, d], [0, 0, -0.03 - d / 2], color, opts.edge, opts.finish || { rough: 0.55, metal: 0.2 });
-      this.avoid(x, y, w, h);
+      var self = this, g = this.group(x, y, 0), d = opts.d || 0.24, finish = opts.finish || { rough: 0.55, metal: 0.2 }, front = g;
+      if (opts.fixed) this.box(g, [w, h, d], [0, 0, -0.03 - d / 2], color, opts.edge, finish);
+      else {
+        var F = opts.front || 0.10, back = -0.03 - d, depth = F - back, t = 0.022, mid = back + depth / 2;
+        this.box(g, [w, h, t], [0, 0, back + t / 2], opts.inner || 0xd5dade, opts.edge, { rough: 0.7 });
+        [-1, 1].forEach(function (sd) {
+          self.box(g, [t, h, depth], [sd * (w - t) / 2, 0, mid], color, opts.edge, finish); self.box(g, [w, t, depth], [0, sd * (h - t) / 2, mid], color, opts.edge, finish);
+        });
+        var right = opts.hinge ? opts.hinge === 'r' : x > this.cx, leaves = opts.double ? [[-1, w / 2], [1, w / 2]] : [[right ? 1 : -1, w]];
+        leaves.forEach(function (lf, i) {
+          var sd = lf[0], lw = lf[1], pivot = self.group(sd * w / 2, 0, F + t / 2, g), px = -sd * lw / 2;
+          pivot.userData.clickAction = 'toggle:coversOpen';
+          if (opts.glass) {
+            [-1, 1].forEach(function (e) { self.box(pivot, [0.07, h, t], [px + e * (lw - 0.07) / 2, 0, 0], color, opts.edge, finish); self.box(pivot, [lw, 0.07, t], [px, e * (h - 0.07) / 2, 0], color, opts.edge, finish); });
+            var pane = self.box(pivot, [lw - 0.12, h - 0.12, 0.006], [px, 0, 0], 0xcfe5ee, false, { opacity: self.open ? 0.08 : 0.14, rough: 0.12 }); pane.material.depthWrite = false;
+          } else self.box(pivot, [lw - 0.006, h - 0.006, t], [px, 0, 0], color, opts.edge, finish);
+          var kx = -sd * (lw - 0.035), ks = Math.min(0.16, h * 0.22);
+          self.box(pivot, [0.022, ks, 0.026], [kx, 0, t], 0x2b3138, 0x0f172a, { metal: 0.5 });
+          [-1, 1].forEach(function (e) { self.box(pivot, [0.018, Math.min(0.12, h * 0.16), 0.02], [-sd * 0.008, e * h * 0.34, t / 2], 0x8b949b, 0x374151, { metal: 0.6 }); });
+          self.anim.lerps.push({ key: 'door-' + (opts.id || x + ',' + y) + i, target: self.open ? 1 : 0, apply: function (v) { pivot.rotation.y = sd * (opts.swing || (w > 1 ? 1.62 : 1.85)) * v; } });
+          if (!i) front = self.group(px + (opts.double ? w / 4 : 0), 0, t / 2 + 0.03, pivot);
+        });
+        this.doors.push(front);
+      }
+      if (!opts.pass) this.avoid(x, y, w, h);
       if (opts.title) this.tag(g, opts.title, 0, h / 2 + (opts.titleGap || 0.09), 0.08, opts.titleH || 0.075, { color: '#fbbf24' });
       if (opts.id) { g.userData.inspect = 'kit-' + opts.id; this.detail(opts.id, g, opts.name || opts.title, Math.max(h * 1.25, 0.8), w); }
-      return g;
+      front.cab = g;
+      return front;
     },
     avoid: function (x, y, w, h, cost) { this.rects.push([x - w / 2 - 0.02, y - h / 2 - 0.02, x + w / 2 + 0.02, y + h / 2 + 0.02, cost]); },
     detail: function (id, part, name, minHeight, w) {
@@ -305,8 +332,8 @@
         t.position.set(px + (side === 'l' ? -off : side === 'r' ? off : 0), py + (side === 'u' ? 0.085 : side === 'd' ? -0.085 : 0), 0.05);
         g.add(t);
       });
-      if (opts.cover !== false) {
-        // Nắp che cọc: đóng thì phủ kín hàng cọc, mở thì lật ra sau mép trên.
+      if (opts.cover) {
+        // Hộp nối dây nhỏ không có cửa riêng (hộp đèn âm trần): nắp hộp lật cả mặt.
         var pivot = this.group(cx, cy + (dir === 'v' ? len / 2 : 0.05), 0.03, g);
         var cw = dir === 'h' ? len + 0.03 : 0.11, ch = dir === 'h' ? 0.11 : len + 0.03;
         var lid = this.box(pivot, [cw, ch, 0.012], [0, -ch / 2, 0.012], opts.coverColor || 0x64748b, 0x1e293b, { rough: 0.6 });
@@ -360,7 +387,7 @@
         self.screws.push({ key: 'DOM:' + pin, mesh: block.poles[i][0] });
         self.terminalSides['DOM:' + pin] = block.poles[i][1];
       });
-      this.avoid(-2.47, 1.36, 0.10, 1.12, 40);
+      this.avoid(-2.47, 1.36, 0.24, 1.14, 60);
     },
     // Đầu báo tròn kiểu khói/nhiệt/lửa trên đế; đèn sáng khi báo.
     detector: function (parent, x, y, r, on, opts) {
@@ -386,7 +413,19 @@
         m.position.set(x, y + f[1] * k / 2, z + i * 0.03); parent.add(m); self.anim.pulses.push({ mat: m.material, base: 0.75, amp: 0.2 });
       });
     },
+    // Ruột tủ: thanh ray, hàng máng dây hoặc khối thiết bị, tọa độ theo tâm tủ.
+    rail: function (cab, x, y, len, vertical) { return this.box(cab, vertical ? [0.05, len, 0.02] : [len, 0.05, 0.02], [x, y, -0.05], 0xaab2b8, 0x6b7280, { metal: 0.6 }); },
+    batteries: function (cab, y, w, h) {
+      var self = this; [-1, 1].forEach(function (sd) { self.box(cab, [w, h, 0.16], [sd * (w / 2 + 0.02), y, -0.10], 0x1f2937, 0x0f172a); self.box(cab, [0.05, 0.03, 0.03], [sd * (w / 2 + 0.02) - 0.08, y + h / 2 + 0.012, -0.06], 0xef4444, false); self.box(cab, [0.05, 0.03, 0.03], [sd * (w / 2 + 0.02) + 0.08, y + h / 2 + 0.012, -0.06], 0x111827, false); });
+      if (self.open) this.tag(cab, L('Ắc quy 24 V', '24 V 電池', '24 V batteries'), 0, y, 0.03, 0.045);
+    },
+    board: function (cab, x, y, w, h, n) {
+      this.box(cab, [w, h, 0.02], [x, y, -0.09], 0x17604d, 0x0f3d31);
+      for (var i = 0; i < (n || 6); i++) this.box(cab, [w * 0.18, h * 0.14, 0.03], [x - w * 0.30 + (i % 3) * w * 0.30, y + h * 0.28 - Math.floor(i / 3) * h * 0.28, -0.07], i % 2 ? 0x1f2937 : 0x374151, false);
+    },
     done: function () {
+      // Nhãn dán trên cửa luôn quay về người xem nên ẩn đi khi cửa đã mở.
+      if (this.open) this.doors.forEach(function (d) { d.traverse(function (o) { if (o.isSprite) o.visible = false; }); });
       return { group: this.g, anim: this.anim, screws: this.screws, cableEntries: [], internalWires: [], details: this.details,
         terminalSides: this.terminalSides, rects: this.rects };
     }
@@ -402,10 +441,12 @@
   function standardRects(sceneType, topo) {
     var list = [];
     if (!SCENES[sceneType].noFacp) list.push([-4.02, 0.25, -2.99, 2.70, 40]);
-    if (topo.eps) list.push([-2.81, 0.09, -1.99, 0.63, 12]);
+    if (topo.eps) list.push([-2.81, 0.09, -1.99, 0.63, 16]);
     topo.modules.forEach(function (m) {
       var p = modulePose(sceneType, m.dev), z = MODULE_SIZE[m.type];
       list.push([p[0] - z[0] * p[2] / 2, p[1] - z[1] * p[2] / 2, p[0] + z[0] * p[2] / 2, p[1] + z[1] * p[2] / 2, 9]);
+      // Chừa chỗ cho nhãn tên module.
+      list.push(m.type === 'IM' ? [p[0] - 0.36 * p[2], p[1] - 0.55 * p[2], p[0] + 0.36 * p[2], p[1] - 0.44 * p[2], 4] : [p[0] - 0.42 * p[2], p[1] + 0.52 * p[2], p[0] + 0.42 * p[2], p[1] + (m.type === 'MM' ? 0.56 : 0.70) * p[2], 4]);
     });
     return list;
   }

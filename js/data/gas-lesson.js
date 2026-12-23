@@ -33,7 +33,7 @@
           ['det', 'Đầu dò tự báo hỏng (TROUBLE)', '檢知器自檢故障 (TROUBLE)', 'Detector self-test fault (TROUBLE)'],
           ['cut', 'Đứt dây tín hiệu về IO', '至 IO 訊號線斷線', 'Broken signal wire to the IO'],
           ['eps', 'Mất nguồn 24 VDC', '24 VDC 失電', '24 VDC lost']]),
-        toggle('coversOpen', 'Mở nắp đầu dò xem 8 cọc', '開蓋查看檢知器 8 端子', 'Open the detector to see its 8 terminals'),
+        toggle('coversOpen', 'Mở mặt đầu dò, hộp đèn và tủ EPS xem cọc', '開啟檢知器、表示燈與 EPS 箱門查看端子', 'Open the detector, lamp and EPS fronts to see the terminals'),
         Kit.select('kitTrace', tr('Truy dây trên 3D', '追蹤 3D 配線', 'Trace 3D wiring'), [
           ['all', 'Tất cả dây', '全部線路', 'All wires'], ['bus', 'Vòng IDNet', 'IDNet 迴路', 'IDNet loop'],
           ['power', 'Nguồn G đến đầu dò và IO 6', 'G 電源至檢知器與 IO 6', 'G supply to the detector and IO 6'],

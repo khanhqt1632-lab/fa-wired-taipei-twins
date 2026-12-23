@@ -118,159 +118,207 @@
     SRP: { count: 8, model: '4090-9005', pins: { 1: 'SOL+', 2: 'SOL-', 3: '+IDNET', 4: '-IDNET', 5: '24V+', 6: '24V-', 7: null, 8: null } }
   };
 
-  /* Addressable module with every screw position 1..8 per datasheet */
+  /* ------------------------------------------------------------------
+   * Module Simplex 4090, vẽ theo hình trong bảng dữ liệu:
+   * 4090-9002 (S4090-0002), 4090-9118 (S4090-0007), 4090-9101 (S4090-0003), 4090-9116 (S4090-0005): cùng một vỏ,
+   * hai tai mạ kẽm có lỗ khóa ở bốn góc, nhãn chân ở tai trên, thân đen có máng cọc hai bên, nhãn trắng và DIP 8 vị trí.
+   * 4090-9001 (S4090-0001): khối đen 40 × 44 × 32 mm, tai treo ở trên, cọc thò ra hai bên.
+   * ------------------------------------------------------------------ */
+  var FACE_TEXT = {
+    '4090-9002': ['RELAY MODULE', 'INST. INSTR. 574-184'], '4090-9118': ['30V 1mA MAX', 'RELAY MODULE', 'INST. INSTR. 574-874'],
+    '4090-9101': ['INDOOR DRY APPLICATION', 'INITIATING MODULE', 'INST. INSTR. 574-183'], '4090-9116': ['ADDRESSABLE IDNET ISOLATOR', 'INST. INSTR. 574-872']
+  };
+  function drawn(w, h, k, paint, transparent) {
+    var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    var x = c.getContext('2d'); x.scale(k, k); x.textBaseline = 'middle'; paint(x);
+    var tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: !!transparent }));
+  }
+  function roundPath(x, l, t, w, h, r) {
+    x.beginPath(); x.moveTo(l + r, t); x.arcTo(l + w, t, l + w, t + h, r); x.arcTo(l + w, t + h, l, t + h, r); x.arcTo(l, t + h, l, t, r); x.arcTo(l, t, l + w, t, r); x.closePath();
+  }
+  function write(x, text, px, py, size, max, align) { x.font = '600 ' + size + 'px Arial, sans-serif'; x.textAlign = align || 'left'; x.fillText(text, px, py, max); }
+  function dipSwitch(x, l, t, w, h) {
+    x.lineWidth = 0.003; x.strokeRect(l, t, w, h);
+    for (var i = 0; i < 8; i++) x.strokeRect(l + w * (0.07 + i * 0.112), t + h * 0.2, w * 0.06, h * 0.6);
+  }
+  // Tấm phẳng bo góc có lỗ, đùn dày d.
+  function plate(w, h, r, d, holes) {
+    var s = new THREE.Shape(), a = w / 2, b = h / 2;
+    s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.absarc(a - r, -b + r, r, -Math.PI / 2, 0); s.lineTo(a, b - r); s.absarc(a - r, b - r, r, 0, Math.PI / 2);
+    s.lineTo(-a + r, b); s.absarc(-a + r, b - r, r, Math.PI / 2, Math.PI); s.lineTo(-a, -b + r); s.absarc(-a + r, -b + r, r, Math.PI, 1.5 * Math.PI);
+    (holes || []).forEach(function (p) { s.holes.push(p); });
+    return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 10 });
+  }
+  // Lỗ khóa chéo: đầu tròn lớn nối rãnh hẹp hướng về tâm module.
+  function keyhole(x, y, dx, dy) {
+    var len = Math.hypot(dx, dy), a = Math.atan2(dy, dx), R = 0.036, r = 0.018, spread = Math.asin(r / R), p = new THREE.Path();
+    p.absarc(x, y, R, a + spread, a - spread + 2 * Math.PI, false);
+    p.absarc(x + Math.cos(a) * len, y + Math.sin(a) * len, r, a - Math.PI / 2, a + Math.PI / 2, false);
+    p.closePath(); return p;
+  }
+  // Cọc bắt vít mạ niken: tấm vuông và vít đầu chữ thập, bấm được khi đấu dây.
+  function nickelTerminal(group, key, x, y, z, size) {
+    mountedBox(group, [size, size, 0.02], [x, y, z - 0.012], 0xdfe3e4, 0x6b7378, { metal: 0.55, rough: 0.35 });
+    var s = cyl(size * 0.36, size * 0.36, 0.03, 20, 0xc9ced1, { metal: 0.6, rough: 0.3 });
+    s.rotation.x = Math.PI / 2; s.position.set(x, y, z); s.userData = { terminalKey: key }; group.add(s);
+    [0, 1].forEach(function (i) {
+      var slot = box(size * (i ? 0.08 : 0.46), 0.004, size * (i ? 0.46 : 0.08), 0x4b5358, false); slot.position.y = 0.0155; s.add(slot);
+      slot.userData = { terminalKey: key };
+    });
+    return s;
+  }
+
   function buildModule(dev, type, sim) {
     var def = PIN_DEFS[type] || PIN_DEFS.IO;
-    if (type === 'MM') return buildZoneModule(dev, def, sim);
-    // 4090-9116 dùng cùng kiểu vỏ 105 × 105 × 35 mm (S4090-0005).
-    if (type === 'IO' || type === 'RM' || type === 'ISO') return buildRelayIAM(dev, def, sim);
-    var g = new THREE.Group();
-    var screws = [];
-    var small = def.count === 4;
-    var W = small ? 0.8 : 1.15, H = small ? 0.8 : 1.15;
-
-    g.add(box(W, H, 0.06, 0xa8b4c4, 0x334155, { metal: 0.6, rough: 0.35 }));
-    var body = box(small ? 0.5 : 0.62, small ? 0.62 : 0.98, 0.26, 0x111827, 0x020617);
-    body.position.z = 0.15;
-    g.add(body);
-
-    var ledColor = sim.sysState === 'ALARM' ? 0xef4444 : (sim.sysState === 'TROUBLE' ? 0xeab308 : 0x22c55e);
-    var led = sphere(0.045, ledColor, true);
-    led.position.set(0, H / 2 - 0.12, 0.3);
-    g.add(led);
-
-    var perCol = def.count / 2;
-    var colX = small ? 0.29 : 0.43;
-    var top = small ? 0.16 : 0.36, step = small ? 0.32 : 0.24;
-    for (var p = 1; p <= def.count; p++) {
-      var col = p <= perCol ? -1 : 1;
-      var row = (p - 1) % perCol;
-      // The 6.1 mounting view shows IM 2/4 above 1/3.
-      if (type === 'IM' && (sim.dampers || sim.pumpRoom || sim.alarmValve || sim.kit)) row = perCol - 1 - row;
-      var y = top - row * step;
-      var fn = def.pins[p];
-      var key = fn ? dev + ':' + p : null;
-      var s = screw(key, !!fn);
-      s.position.set(col * colX, y, 0.12);
-      g.add(s);
-      if (fn) screws.push({ mesh: s, key: key });
-      var lb = label(p + ' ' + (fn || '—'), { h: small ? 0.07 : 0.065, fontSize: 30, bg: fn ? 'rgba(2,6,23,0.9)' : 'rgba(51,65,85,0.85)', border: fn ? 'rgba(245,158,11,0.6)' : 'rgba(100,116,139,0.6)' });
-      lb.position.set(col * (colX - (small ? 0.16 : 0.2)), y, 0.32);
-      g.add(lb);
-    }
-    var title = label(dev + ' · ' + def.model, { h: 0.085, color: '#fbbf24' });
-    title.position.set(0, -H / 2 - 0.09, 0.1);
-    g.add(title);
-    return { group: g, screws: screws, height: H };
+    return type === 'IM' ? buildMiniIAM(dev, def, sim) : buildFlangedIAM(dev, type, def, sim);
   }
 
-  /* Class B zone adapter, Simplex 4090-9101. */
-  function buildZoneModule(dev, definition, sim) {
-    var group = new THREE.Group();
-    group.name = '4090-9101 MM';
-    var screws = [];
-    mountedBox(group, [0.86, 0.86, 0.036], [0, 0, 0], 0xa9b2bb, 0x556171, { metal: 0.65 });
-    [-1, 1].forEach(function (side) {
-      mountedBox(group, [0.82, 0.125, 0.032], [0, side * 0.37, 0.022], 0xb2bdc6, 0x64748b, { metal: 0.65 });
-      [-1, 1].forEach(function (end) {
-        var slot = cyl(0.037, 0.037, 0.006, 18, 0x475569);
-        slot.rotation.x = Math.PI / 2;
-        slot.position.set(end * 0.31, side * 0.37, 0.044);
-        group.add(slot);
-      });
-    });
-    mountedBox(group, [0.57, 0.60, 0.25], [0, 0, 0.14], 0x15191f, 0x384251);
-    mountedBox(group, [0.22, 0.255, 0.012], [0, -0.082, 0.271], 0xbfc8cd, 0x2c3640);
-    var statusLed = sphere(0.021, sim.sysState === 'ALARM' ? 0xff3232 : 0x8a2525, sim.sysState === 'ALARM');
-    statusLed.position.set(0, 0.178, 0.277);
-    group.add(statusLed);
-    for (var pin = 1; pin <= 8; pin++) {
-      var x = pin <= 4 ? -0.235 : 0.235;
-      var y = 0.208 - ((pin - 1) % 4) * 0.136;
-      mountedBox(group, [0.114, 0.111, 0.049], [x, y, 0.269], 0x323946, 0x111820);
-      var key = dev + ':' + pin;
-      var terminal = screw(key, true);
-      terminal.scale.setScalar(0.64);
-      terminal.position.set(x, y, 0.302);
-      group.add(terminal);
-      screws.push({ key: key, mesh: terminal });
-      var pinLabel = label(pin + ' ' + definition.pins[pin], { h: 0.045, fontSize: 24 });
-      pinLabel.position.set(x + (x < 0 ? -0.11 : 0.11), y, 0.333);
-      group.add(pinLabel);
-    }
-    var title = label('4090-9101 · MM Class B', { h: 0.058 });
-    title.position.set(0, -0.40, 0.29);
-    group.add(title);
-    return { group: group, screws: screws, height: 0.86 };
+  function pinTag(group, def, pin, x, y, z, h) {
+    var fn = def.pins[pin], tag = label(pin + ' ' + (fn || '—'), { h: h, fontSize: 24,
+      bg: fn ? undefined : 'rgba(51,65,85,0.85)', border: fn ? undefined : 'rgba(100,116,139,0.6)' });
+    tag.position.set(x + (x < 0 ? -1 : 1) * tag.scale.x / 2, y, z); group.add(tag);
   }
 
-  // Front assembly and square back box shown in Simplex S4090-0007 and 574-874.
-  function buildRelayIAM(dev, definition, sim) {
-    var group = new THREE.Group(), screws = [];
-    group.name = 'Simplex ' + definition.model + ' Relay IAM';
-    mountedBox(group, [0.93, 0.92, 0.045], [0, 0, -0.049], 0x767f85, 0x434a51);
+  function buildFlangedIAM(dev, type, def, sim) {
+    var outer = new THREE.Group(), group = new THREE.Group(), screws = [], isMM = type === 'MM';
+    outer.name = 'Simplex ' + def.model; outer.add(group);
+    // Hàng cọc của 4090-9101 giữ bước 0,136 như các bài đã dựng.
+    if (isMM) group.scale.setScalar(0.786);
+    var zinc = { metal: 0.5, rough: 0.42 }, i, pin;
+    mountedBox(group, [0.86, 0.80, 0.24], [0, 0, 0.055], 0xa3acb3, 0x5b666e, zinc);
     [-1, 1].forEach(function (side) {
-      mountedBox(group, [0.037, 0.95, 0.29], [side * 0.456, 0, 0.048], 0x9ba6af, 0x535f68, { metal: 0.64 });
-      mountedBox(group, [0.90, 0.040, 0.29], [0, side * 0.456, 0.048], 0x9ba6af, 0x535f68, { metal: 0.64 });
-      var y = side * 0.458;
-      var flange = new THREE.Shape();
-      flange.moveTo(-0.50, y - 0.065); flange.lineTo(0.50, y - 0.065);
-      flange.lineTo(0.53, y - 0.039); flange.lineTo(0.53, y + 0.039);
-      flange.lineTo(0.50, y + 0.065); flange.lineTo(-0.50, y + 0.065);
-      flange.lineTo(-0.53, y + 0.039); flange.lineTo(-0.53, y - 0.039); flange.closePath();
-      [-0.42, -0.24, 0.24, 0.42].forEach(function (x) {
-        var hole = new THREE.Path();
-        if (Math.abs(x) > 0.4) {
-          hole.absellipse(x, y, 0.055, 0.023, 0, 2 * Math.PI, true, x < 0 ? side * 0.42 : -side * 0.42);
-        } else hole.absarc(x, y, 0.022, 0, 2 * Math.PI, true);
-        flange.holes.push(hole);
+      var hs = [];
+      [-1, 1].forEach(function (e) {
+        hs.push(keyhole(e * 0.40, side * 0.020, e * 0.085, -side * 0.045));
+        var eye = new THREE.Path(); eye.absarc(e * 0.235, -side * 0.028, 0.013, 0, 2 * Math.PI, true); hs.push(eye);
       });
-      var strap = new THREE.Mesh(new THREE.ExtrudeGeometry(flange, { depth: 0.029, bevelEnabled: false }),
-        std(0xc0c8cc, { metal: 0.63, rough: 0.35 }));
-      strap.position.z = 0.193;
-      group.add(strap);
+      var flange = new THREE.Mesh(plate(1.12, 0.155, 0.045, 0.026, hs), std(0xc3cad0, zinc));
+      flange.position.set(0, side * 0.462, 0.182); addEdges(flange, 0x6b7780); group.add(flange);
+      mountedBox(group, [0.86, 0.07, 0.03], [0, side * 0.415, 0.166], 0xb4bdc4, 0x5b666e, zinc);
+      [-1, 1].forEach(function (e) {
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.006, 8, 20), std(0xd6dce0, zinc)); ring.position.set(e * 0.235, side * 0.434, 0.209); group.add(ring);
+      });
+      mountedBox(group, [0.035, 0.56, 0.05], [side * 0.425, 0, 0.185], 0xb4bdc4, 0x5b666e, zinc);
     });
-    mountedBox(group, [0.61, 0.76, 0.19], [0, 0, 0.22], 0x191d20, 0x343b42);
-    mountedBox(group, [0.23, 0.32, 0.013], [0, -0.125, 0.32], 0xd9ddd9, 0x728086);
-    var face = label('SIMPLEX', { h: 0.037, fontSize: 28, color: '#202625', bg: '#d9ddd9' });
-    face.position.set(0, -0.035, 0.332); group.add(face);
-    var pid = label(definition.model, { h: 0.036, fontSize: 28, color: '#202625', bg: '#d9ddd9' });
-    pid.position.set(0, -0.087, 0.332); group.add(pid);
-    mountedBox(group, [0.20, 0.06, 0.020], [0, -0.215, 0.335], 0x16191b, 0x353d42);
-    for (var i = 0; i < 8; i++) {
-      mountedBox(group, [0.011, 0.034, 0.008], [-0.083 + i * 0.024, -0.215 + (i === 0 ? 0.007 : -0.005), 0.35], 0xdbddce, false);
-    }
+    var shell = new THREE.Mesh(plate(0.77, 0.80, 0.03, 0.15), std(0x16191c, { rough: 0.6 })); shell.position.z = 0.155; addEdges(shell, 0x343b42); group.add(shell);
     var on = sim.idnetV > 0;
-    var led = sphere(0.021, on ? 0xf43f35 : 0x631c1c, on);
-    led.position.set(0.194, -0.225, 0.34); group.add(led);
-    var flatBoard = !!(sim.dampers || sim.pumpRoom || sim.fans || sim.alarmValve || sim.doorHolder || sim.kit);
-    var lastPin = definition.emptyBlocks ? definition.count : 7;
-    for (var pin = 1; pin <= lastPin; pin++) {
-      var x = pin <= 4 ? -0.292 : 0.292;
-      var y = 0.261 - ((pin - 1) % 4) * 0.173;
-      var used = !!definition.pins[pin];
-      var key = used ? dev + ':' + pin : null;
-      if (used) {
-        mountedBox(group, [0.133, 0.145, 0.074], [x, y, 0.298], 0xe0e3dd, 0x697177);
-        var terminal = screw(key, true);
-        terminal.scale.setScalar(0.66);
-        terminal.position.set(x, y, 0.341);
-        group.add(terminal);
-        screws.push({ key: key, mesh: terminal });
-      } else {
-        // 4090-9002: vị trí 1, 2, 8 chỉ là ô trống, không có cọc (S4090-0002 trang 1).
-        mountedBox(group, [0.09, 0.13, 0.012], [x, y, 0.318], 0x0b0d0f, 0x2a3036);
+    var face = drawn(0.77, 0.80, 620, function (x) {
+      x.fillStyle = '#171a1d'; x.fillRect(0, 0, 0.77, 0.80); x.strokeStyle = '#5b636a'; x.lineWidth = 0.003;
+      [0.012, 0.594].forEach(function (l) { roundPath(x, l, 0.02, 0.164, 0.76, 0.02); x.stroke(); });
+      x.strokeRect(0.24, 0.065, 0.29, 0.045); x.beginPath(); x.moveTo(0.185, 0.045); x.lineTo(0.585, 0.045); x.stroke();
+      for (var p = 1; p <= 8; p++) {
+        var left = p <= 4, cy = 0.40 - 0.261 + ((p - 1) % 4) * 0.173, nx = left ? 0.020 : 0.722;
+        x.strokeStyle = '#8b949b'; x.strokeRect(nx, cy - 0.024, 0.028, 0.048); x.fillStyle = '#eef1f2'; write(x, String(p), nx + 0.014, cy + 0.002, 0.034, 0.03, 'center');
+        if (!def.pins[p]) {
+          var ex = left ? 0.093 : 0.677; x.fillStyle = '#0a0c0d'; x.fillRect(ex - 0.028, cy - 0.066, 0.056, 0.132); x.strokeStyle = '#5b636a'; x.strokeRect(ex - 0.028, cy - 0.066, 0.056, 0.132);
+          // 4090-9118 và 4090-9116 có chấm tròn ở ô không có cọc; 4090-9002 để ô trống.
+          if (type !== 'RM') { x.beginPath(); x.arc(ex, cy, 0.012, 0, 7); x.stroke(); }
+        }
       }
-      var pinTag = label(sim.tower && pin >= 5 ? String(pin) : pin + ' ' + (definition.pins[pin] || '—'), { h: flatBoard ? 0.061 : 0.045, fontSize: 24,
-        bg: used ? undefined : 'rgba(51,65,85,0.85)', border: used ? undefined : 'rgba(100,116,139,0.6)' });
-      pinTag.position.set(x * 1.6, y + (flatBoard ? 0.058 : 0), 0.355); group.add(pinTag);
+      x.fillStyle = '#f4f5f2'; roundPath(x, 0.195, 0.405, 0.38, 0.40, 0.022); x.fill(); x.fillStyle = '#15181a'; x.strokeStyle = '#15181a';
+      write(x, 'SIMPLEX TIME RECORDER CO.', 0.206, 0.446, 0.027, 0.355); write(x, def.model, 0.206, 0.492, 0.050, 0.25);
+      FACE_TEXT[def.model].forEach(function (t, n) { write(x, t, 0.206, 0.538 + n * 0.031, 0.026, n || t.length < 13 ? 0.30 : 0.25); });
+      write(x, 'DATE CODE:', 0.206, 0.640, 0.025, 0.2); write(x, 'LSB', 0.206, 0.687, 0.023, 0.05);
+      x.beginPath(); x.moveTo(0.248, 0.687); x.lineTo(0.275, 0.687); x.stroke(); dipSwitch(x, 0.285, 0.664, 0.225, 0.046);
+      write(x, 'M', 0.206, 0.748, 0.052, 0.05); write(x, '_ _  -  _ _', 0.285, 0.745, 0.034, 0.24);
+      x.beginPath(); x.arc(0.520, 0.500, 0.030, 0, 7); x.stroke();
+    });
+    face.position.z = 0.3065; group.add(face);
+    var led = cyl(0.027, 0.027, 0.008, 22, on ? 0xf43f35 : 0xe4e2dc, { noEdge: true, emissive: on ? 0xf43f35 : 0, ei: on ? 0.9 : 0 });
+    led.rotation.x = Math.PI / 2; led.position.set(0.135, -0.100, 0.309); group.add(led);
+    // Nhãn chân trên tai trên, chữ đúng như bản in.
+    var legend = drawn(0.36, 0.125, 760, function (x) {
+      x.fillStyle = '#f4f5f2'; roundPath(x, 0.002, 0.002, 0.356, 0.121, 0.022); x.fill(); x.strokeStyle = '#6b7780'; x.lineWidth = 0.003; x.stroke(); x.fillStyle = '#15181a'; x.strokeStyle = '#15181a'; x.lineWidth = 0.0016;
+      for (var r = 0; r < 4; r++) {
+        var y = 0.014 + r * 0.0245; x.strokeRect(0.040, y, 0.140, 0.0245); x.strokeRect(0.180, y, 0.140, 0.0245);
+        write(x, String(r + 1), 0.026, y + 0.0135, 0.021, 0.02, 'center'); write(x, String(r + 5), 0.334, y + 0.0135, 0.021, 0.02, 'center');
+        write(x, legendText(def.pins[r + 1]), 0.110, y + 0.0135, 0.021, 0.132, 'center'); write(x, legendText(def.pins[r + 5]), 0.250, y + 0.0135, 0.021, 0.132, 'center');
+      }
+    }, true);
+    legend.position.set(0, 0.468, 0.2095); group.add(legend);
+
+    var flatBoard = !!(sim.dampers || sim.pumpRoom || sim.fans || sim.alarmValve || sim.doorHolder || sim.kit);
+    for (pin = 1; pin <= 8; pin++) {
+      var side = pin <= 4 ? -1 : 1, y = 0.261 - ((pin - 1) % 4) * 0.173;
+      if (def.pins[pin]) screws.push({ key: dev + ':' + pin, mesh: nickelTerminal(group, dev + ':' + pin, side * 0.292, y, 0.341, 0.118) });
+      if (def.pins[pin] || !sim.kit) pinTag(group, def, pin, side * (sim.kit ? 0.40 : 0.36), y + (flatBoard ? 0.062 : 0), 0.358, isMM ? 0.058 : flatBoard ? 0.061 : 0.045);
     }
-    if (flatBoard || definition.emptyBlocks) {
-      var modelLabel = label((sim.pumpRoom ? dev.replace(/(\d)$/, ' #$1') : sim.fans || sim.doorHolder || sim.kit || definition.emptyBlocks ? dev : 'IO') + ' · ' + definition.model, { h: 0.12 });
-      modelLabel.position.set(0, 0.61, 0.22);
-      group.add(modelLabel);
+    if (isMM) {
+      var zone = label(sim.kit ? dev + ' · ' + def.model : '4090-9101 · MM Class B', { h: sim.kit ? 0.12 : 0.072 }); zone.position.set(0, sim.kit ? 0.62 : -0.47, 0.26); group.add(zone);
+    } else if (flatBoard || def.emptyBlocks) {
+      var title = label((sim.pumpRoom ? dev.replace(/(\d)$/, ' #$1') : sim.fans || sim.doorHolder || sim.kit || def.emptyBlocks ? dev : 'IO') + ' · ' + def.model, { h: 0.12 });
+      title.position.set(0, 0.62, 0.22); group.add(title);
     }
-    return { group: group, screws: screws, height: 1.04 };
+    return { group: outer, screws: screws, height: isMM ? 0.86 : 1.08 };
+  }
+  function legendText(fn) { return fn ? fn.replace('ZPWR', 'ZONE PWR').replace('-', '−').replace('+', '+') : '−'; }
+
+  function buildMiniIAM(dev, def, sim) {
+    var g = new THREE.Group(), screws = [], black = { rough: 0.6 };
+    g.name = 'Simplex 4090-9001';
+    var back = new THREE.Mesh(plate(0.60, 0.68, 0.05, 0.17), std(0x1a1d20, black)); back.position.z = -0.06; addEdges(back, 0x3a4147); g.add(back);
+    var front = new THREE.Mesh(plate(0.42, 0.64, 0.05, 0.15), std(0x16191c, black)); front.position.z = 0.11; addEdges(front, 0x3a4147); g.add(front);
+    // Tai treo có lỗ vít ở cạnh trên.
+    var hole = new THREE.Path(); hole.absarc(0, 0.012, 0.024, 0, 2 * Math.PI, true);
+    var ear = new THREE.Mesh(plate(0.20, 0.12, 0.03, 0.03, [hole]), std(0x1a1d20, black)); ear.position.set(0, 0.385, -0.02); addEdges(ear, 0x3a4147); g.add(ear);
+    var on = sim.idnetV > 0;
+    var face = drawn(0.34, 0.60, 700, function (x) {
+      x.fillStyle = '#f4f5f2'; roundPath(x, 0, 0, 0.34, 0.60, 0.03); x.fill(); x.fillStyle = '#15181a'; x.strokeStyle = '#15181a'; x.lineWidth = 0.0025;
+      write(x, 'Simplex', 0.035, 0.050, 0.070, 0.27); write(x, 'SIMPLEX TIME RECORDER CO.', 0.018, 0.108, 0.026, 0.30);
+      write(x, '4090-9001', 0.018, 0.156, 0.044, 0.21); write(x, 'SUPERVISED IAM', 0.018, 0.202, 0.027, 0.21); write(x, 'INST. INSTR. 574-331', 0.018, 0.238, 0.026, 0.24); write(x, 'DATE CODE:', 0.018, 0.274, 0.026, 0.2);
+      x.beginPath(); x.arc(0.285, 0.178, 0.030, 0, 7); x.stroke();
+      [['2', '−IDNET', 'IN+', '4'], ['1', '+IDNET', 'IN−', '3']].forEach(function (r, i) {
+        var y = 0.318 + i * 0.045; x.strokeRect(0.018, y, 0.038, 0.045); x.strokeRect(0.056, y, 0.130, 0.045); x.strokeRect(0.186, y, 0.098, 0.045); x.strokeRect(0.284, y, 0.038, 0.045);
+        write(x, r[0], 0.037, y + 0.024, 0.032, 0.03, 'center'); write(x, r[1], 0.121, y + 0.024, 0.031, 0.12, 'center'); write(x, r[2], 0.235, y + 0.024, 0.031, 0.09, 'center'); write(x, r[3], 0.303, y + 0.024, 0.032, 0.03, 'center');
+      });
+      write(x, 'M', 0.018, 0.452, 0.046, 0.05); write(x, '_ _  -  _ _', 0.085, 0.450, 0.034, 0.22); write(x, '1', 0.030, 0.532, 0.04, 0.03); dipSwitch(x, 0.065, 0.500, 0.245, 0.062);
+    }, true);
+    face.position.z = 0.2615; g.add(face);
+    var led = cyl(0.026, 0.026, 0.008, 22, on ? 0xf43f35 : 0xe4e2dc, { noEdge: true, emissive: on ? 0xf43f35 : 0, ei: on ? 0.9 : 0 });
+    led.rotation.x = Math.PI / 2; led.position.set(0.115, 0.122, 0.264); g.add(led);
+    // Bảng chân in trên nhãn: 2 và 4 ở hàng trên, 1 và 3 ở hàng dưới.
+    for (var p = 1; p <= 4; p++) {
+      var side = p <= 2 ? -1 : 1, y = p % 2 ? -0.16 : 0.16;
+      mountedBox(g, [0.17, 0.20, 0.17], [side * 0.31, y, 0.02], 0x202428, 0x3a4147, black);
+      screws.push({ key: dev + ':' + p, mesh: nickelTerminal(g, dev + ':' + p, side * 0.29, y, 0.12, 0.13) });
+      pinTag(g, def, p, side * 0.36, y + 0.085, 0.16, 0.07);
+    }
+    var title = label(dev + ' · ' + def.model, { h: 0.085, color: '#fbbf24' }); title.position.set(0, -0.49, 0.1); g.add(title);
+    return { group: g, screws: screws, height: 0.8 };
+  }
+
+  /* 4090-9117 (S4090-0006): bo mạch hở trên tấm gá mạ kẽm. Trái: 24VA+, 24VA−, IDNet+, IDNet−; phải: 24VB+, 24VB−;
+   * DIP và bảng ADDRESS CODE ở cạnh dưới. */
+  function buildPowerIsolator(dev, lit, fault) {
+    var g = new THREE.Group(), screws = [], zinc = { metal: 0.5, rough: 0.42 };
+    g.name = 'Simplex 4090-9117';
+    mountedBox(g, [0.86, 0.86, 0.03], [0, 0, 0.16], 0xb4bdc4, 0x5b666e, zinc);
+    [-1, 1].forEach(function (side) {
+      var hs = [-1, 1].map(function (e) { return keyhole(e * 0.40, side * 0.020, e * 0.085, -side * 0.045); });
+      var flange = new THREE.Mesh(plate(1.12, 0.17, 0.045, 0.026, hs), std(0xc3cad0, zinc)); flange.position.set(0, side * 0.485, 0.172); addEdges(flange, 0x6b7780); g.add(flange);
+    });
+    var face = drawn(0.80, 0.86, 520, function (x) {
+      x.fillStyle = '#a9b0ae'; x.fillRect(0, 0, 0.80, 0.86); x.strokeStyle = '#3f4649'; x.lineWidth = 0.004; x.strokeRect(0.002, 0.002, 0.796, 0.856);
+      x.fillStyle = '#1b1f22'; [[0.26, 0.03, 0.035, 0.11], [0.33, 0.03, 0.035, 0.11], [0.40, 0.03, 0.035, 0.11], [0.47, 0.03, 0.035, 0.11], [0.31, 0.17, 0.035, 0.13], [0.43, 0.17, 0.035, 0.13], [0.33, 0.56, 0.065, 0.16], [0.55, 0.46, 0.035, 0.12], [0.65, 0.42, 0.06, 0.08], [0.65, 0.53, 0.06, 0.08], [0.65, 0.64, 0.06, 0.08], [0.57, 0.72, 0.06, 0.08]].forEach(function (r) { x.fillRect(r[0], r[1], r[2], r[3]); });
+      [[0.07, 0.04], [0.15, 0.04], [0.60, 0.04], [0.68, 0.04], [0.29, 0.45], [0.39, 0.48], [0.29, 0.37], [0.37, 0.37]].forEach(function (r) { x.strokeRect(r[0], r[1], 0.045, 0.018); });
+      x.fillStyle = '#15181a'; write(x, 'ADDRESSABLE PWR ISOLATOR', 0.50, 0.835, 0.022, 0.27);
+      dipSwitch(x, 0.27, 0.755, 0.22, 0.06);
+      [0.725].forEach(function (cx) { [0.07, 0.80].forEach(function (cy) { x.beginPath(); x.arc(cx + 0.02, cy, 0.022, 0, 7); x.fillStyle = '#e5e7eb'; x.fill(); x.stroke(); }); });
+    });
+    face.position.z = 0.205; g.add(face);
+    mountedBox(g, [0.80, 0.86, 0.02], [0, 0, 0.19], 0x6f7775, 0x3f4649);
+    var code = drawn(0.34, 0.15, 700, function (x) { x.fillStyle = '#f4f5f2'; x.fillRect(0, 0, 0.34, 0.15); x.strokeStyle = '#3f4649'; x.lineWidth = 0.004; x.strokeRect(0.01, 0.01, 0.32, 0.13); x.fillStyle = '#15181a'; write(x, '1 2 3 4 5 6 7 8', 0.17, 0.034, 0.030, 0.27, 'center'); dipSwitch(x, 0.05, 0.056, 0.24, 0.034); write(x, 'ADDRESS CODE', 0.17, 0.118, 0.034, 0.29, 'center'); });
+    code.position.set(0, -0.485, 0.202); g.add(code);
+    var led = sphere(0.02, fault ? 0xfacc15 : lit ? 0x22c55e : 0x4b5563, lit || fault); led.position.set(0.07, -0.07, 0.215); g.add(led);
+    [['24VA+', -1, 0.225], ['24VA-', -1, 0.095], ['IDNet+', -1, -0.135], ['IDNet-', -1, -0.265], ['24VB+', 1, 0.225], ['24VB-', 1, 0.095]].forEach(function (t) {
+      var x = t[1] * 0.29;
+      mountedBox(g, [0.19, 0.125, 0.06], [x, t[2], 0.235], 0x111518, 0x3f4649);
+      screws.push({ key: dev + ':' + t[0], mesh: nickelTerminal(g, dev + ':' + t[0], x, t[2], 0.285, 0.105) });
+      var tag = label(t[0].replace('-', '−'), { h: 0.075, fontSize: 24 }); tag.position.set(t[1] * (0.42 + tag.scale.x / 2), t[2] + 0.062, 0.30); g.add(tag);
+    });
+    var title = label('4090-9117', { h: 0.12 }); title.position.set(0, 0.65, 0.22); g.add(title);
+    return { group: g, screws: screws };
   }
 
   function buildStrip(endpoints, side, titleText) {
@@ -523,8 +571,10 @@
     return { group: group, screws: screws, cableEntries: cableEntries };
   }
 
-  function buildEPS(dcV, endpoints, screws) {
+  // open: null = tủ kiểu cũ có cọc ngoài mặt (các bài đã dựng); true/false = cọc nằm trong tủ, cả mặt trước là cửa.
+  function buildEPS(dcV, endpoints, screws, open) {
     var g = new THREE.Group();
+    if (open != null) return buildEPSCabinet(g, dcV, endpoints || [], screws, open);
     var cab = box(1.2, 0.8, 0.4, 0xd1d5db, 0x475569);
     cab.position.y = 0.4;
     g.add(cab);
@@ -547,6 +597,27 @@
       g.add(pin);
       screws.push({ key: ep.key, mesh: pin });
     });
+    return g;
+  }
+
+  function buildEPSCabinet(g, dcV, endpoints, screws, open) {
+    var grey = 0xd1d5db, edge = 0x475569;
+    mountedBox(g, [1.2, 0.8, 0.03], [0, 0.4, -0.20], 0xe5e7eb, edge);
+    [-1, 1].forEach(function (sd) { mountedBox(g, [0.03, 0.8, 0.40], [sd * 0.585, 0.4, 0], grey, edge); mountedBox(g, [1.2, 0.03, 0.40], [0, 0.4 + sd * 0.385, 0], grey, edge); });
+    mountedBox(g, [0.50, 0.38, 0.12], [-0.27, 0.53, -0.12], 0x9ca3af, edge, { metal: 0.6 });
+    for (var i = 0; i < 6; i++) mountedBox(g, [0.40, 0.012, 0.004], [-0.27, 0.40 + i * 0.05, -0.058], 0x4b5563, false);
+    [0.16, 0.42].forEach(function (x) { mountedBox(g, [0.23, 0.26, 0.16], [x, 0.58, -0.10], 0x1f2937, 0x0f172a); });
+    mountedBox(g, [0.96, 0.15, 0.05], [0, 0.16, 0.02], 0x14191f, edge);
+    endpoints.forEach(function (ep, i) {
+      var pin = screw(ep.key, true), x = (i - (endpoints.length - 1) / 2) * Math.min(0.30, 1 / endpoints.length);
+      pin.position.set(x, 0.16, 0.06); pin.scale.setScalar(0.8); g.add(pin); screws.push({ key: ep.key, mesh: pin });
+      if (open) { var tag = label(ep.key.split(':')[1], { h: 0.09 }); tag.position.set(x, 0.29, 0.10); g.add(tag); }
+    });
+    var door = new THREE.Group(); door.position.set(-0.6, 0.4, 0.215); door.rotation.y = open ? -1.92 : 0; door.userData.clickAction = 'toggle:coversOpen'; g.add(door);
+    mountedBox(door, [1.2, 0.8, 0.025], [0.6, 0, 0], grey, edge); mountedBox(door, [0.03, 0.18, 0.03], [1.14, 0, 0.02], 0x2b3138, 0x0f172a);
+    if (!open) { var plate = label('EPS 24 VDC', { h: 0.13, bg: 'rgba(30,41,59,0.95)', color: '#e2e8f0' }); plate.position.set(0.6, 0.24, 0.05); door.add(plate); }
+    var l = sphere(0.04, dcV > 0 ? 0x22c55e : 0x334155, dcV > 0); l.position.set(0.28, -0.05, 0.03); door.add(l);
+    mountedBox(door, [0.34, 0.20, 0.012], [0.68, -0.08, 0.016], 0x0ea5e9, 0x0f172a, { opacity: 0.6 });
     return g;
   }
 
@@ -1963,29 +2034,6 @@
         break;
       }
 
-      case 'bosch_pa': {
-        var rack = box(0.95, 2.0, 0.7, 0x0f172a, 0x334155); rack.position.set(-0.25, 1.0, 0); g.add(rack);
-        var units = ['PLL-FMCP-TW', 'PLL-ZSP-TW', 'PRA-AD608', 'PRA-MPS3', 'PRA-SCL'];
-        units.forEach(function (u, i) {
-          var faulty = u === 'PRA-AD608' && s.ampFault;
-          var un = box(0.85, 0.22, 0.06, faulty ? 0xf59e0b : 0x1e293b, 0x475569); un.position.set(-0.25, 1.65 - i * 0.3, 0.36); g.add(un);
-          var ul = label(u + (faulty ? ' ⇄ 600W spare' : ''), { h: 0.05, fontSize: 28 }); ul.position.set(-0.25, 1.65 - i * 0.3, 0.42); g.add(ul);
-        });
-        var att = box(0.18, 0.28, 0.06, 0xf8fafc); att.position.set(0.6, 1.1, 0.1); g.add(att);
-        var knob = cyl(0.06, 0.06, 0.05, 14, 0x334155); knob.rotation.x = Math.PI / 2; knob.position.set(0.6, 1.1, 0.15); g.add(knob);
-        anim.lerps.push({ key: 'knob', target: (s.faTrigger ? 2.6 : (s.volLevel === 'muted' ? -2.2 : 0)), apply: function (v) { knob.rotation.y = v; } });
-        var spk = cyl(0.22, 0.16, 0.14, 22, active ? 0xef4444 : 0xe2e8f0); spk.position.set(0.6, 1.9, 0); spk.userData = { clickAction: 'toggle:faTrigger' }; g.add(spk);
-        if (s.faTrigger) {
-          for (var wv = 0; wv < 3; wv++) {
-            var ring = new THREE.Mesh(new THREE.TorusGeometry(0.28 + wv * 0.13, 0.012, 6, 28), std(0xf59e0b, { emissive: 0xf59e0b, ei: 1, opacity: 0.6 }));
-            ring.rotation.x = Math.PI / 2; ring.position.set(0.6, 1.75 - wv * 0.04, 0); g.add(ring);
-            anim.pulses.push({ mat: ring.material, base: 0.4, amp: 0.3 });
-          }
-        }
-        var al = label('LBC14x0 S/0/Z', { h: 0.055 }); al.position.set(0.6, 0.88, 0.1); g.add(al);
-        break;
-      }
-
       case 'gas_detector': {
         var wall = box(1.2, 1.8, 0.05, 0xe5e7eb, 0x94a3b8); wall.position.set(0, 0.9, -0.3); g.add(wall);
         var det = box(0.34, 0.44, 0.12, 0xf8fafc, 0x64748b); det.position.set(-0.25, 0.5, -0.2); det.userData = { clickAction: 'toggle:gasLeak' }; g.add(det);
@@ -2071,6 +2119,6 @@
     buildFieldDevice: buildFieldDevice,
     // Hàm dựng chuẩn dùng chung cho các cảnh tách file (Bài 9 alarm-valve-scene.js).
     prims: { L: L, std: std, box: box, cyl: cyl, sphere: sphere, label: label, screw: screw, mountedBox: mountedBox,
-      buildDomino: buildDomino, buildResistor: buildResistor }
+      buildDomino: buildDomino, buildResistor: buildResistor, buildPowerIsolator: buildPowerIsolator }
   };
 })(window);

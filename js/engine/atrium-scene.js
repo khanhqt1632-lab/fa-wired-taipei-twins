@@ -87,19 +87,27 @@
       var sd = b.body(-1.18, 0.62, 0.66, 0.78, 0x89949c, { id: 'sd', name: '4098-9714', title: '4098-9714 · ' + L('Khói', '偵煙', 'Smoke'), titleH: 0.055, titleGap: 0.07 });
       b.detector(sd, 0, -0.08, 0.23, k.smoke); if (s.smoke) b.smoke(sd, 0, 0.06, 0.3);
       b.strip('SD', ['IN+', 'IN-', 'OUT+', 'OUT-'], -1.39, 0.92, { dir: 'h', pitch: 0.14, side: 'd', labelH: 0.036 });
-      // Tủ trung tâm: 4100ES thứ hai, mặt trước có bảng phím vùng
-      var cp = b.group(0.98, 0.95, -0.12), cab = M.build4100ES({ sysState: k.water || k.both || k.manual ? 'ALARM' : k.cpFault ? 'TROUBLE' : 'NORMAL', kit: true, screenLine: k.counting ? k.count + ' s' : k.water ? '1L ' + L('XẢ', '放水', 'FLOW') : '放水型' }, false, []);
-      cp.add(cab.group); b.avoid(0.98, 2.33, 1.22, 2.80, 40); cab.group.userData.clickAction = null;
-      b.tag(b.g, L('Tủ trung tâm 放水型中央控制盤', '放水型中央控制盤', 'Central panel 放水型中央控制盤'), 0.98, 3.86, 0.05, 0.072, { color: '#fbbf24' });
-      var keys = b.group(0.02, 1.42, 0.32, cab.group); b.box(keys, [0.80, 0.94, 0.02], [0, 0, 0], 0xe5e7eb, 0x475569);
-      for (i = 0; i < 23; i++) { var kx = -0.31 + (i % 5) * 0.155, ky = 0.34 - Math.floor(i / 5) * 0.165, lit = !i && (k.water || k.release); b.box(keys, [0.10, 0.075, 0.02], [kx, ky, 0.016], !i && s.centralKey ? 0xef4444 : 0x94a3b8, false); var lp = b.lamp(keys, kx, ky + 0.062, 0.02, 0xef4444, lit, 0.013); if (lit) b.blink(lp, 6); }
-      b.tag(keys, '1L', -0.31, 0.34, 0.035, 0.03);
-      b.details['damper-cp'] = { part: cab.group, anchor: keys, name: L('Tủ trung tâm', '中央控制盤', 'Central panel'), minHeight: 3.2 }; cab.group.userData.inspect = 'damper-cp';
-      b.box(b.g, [0.30, 2.75, 0.10], [0.20, 2.30, -0.09], 0x374151); b.avoid(0.20, 2.30, 0.26, 2.7); b.box(b.g, [0.30, 2.75, 0.10], [1.76, 2.30, -0.09], 0x374151); b.avoid(1.76, 2.30, 0.26, 2.7);
-      [['ST', '啟動點', 3.42], ['FT', '故障', 2.86], ['RN', '運轉', 2.10]].forEach(function (r) { b.strip('CP', [[r[0] + '1', r[1] + ' 1'], [r[0] + '2', r[1] + ' 2']], 0.12, r[2] + 0.12, { side: 'r', pitch: 0.24, labelH: 0.038 }); });
-      b.eol('EOL1', 6800, -0.12, 2.86, true); b.eol('EOL2', 3300, -0.12, 2.10, true);
-      b.strip('CP', ['SB1+', 'SB1-', 'SB2+', 'SB2-', 'SA+', 'SA-'], 1.84, 3.50, { side: 'l', pitch: 0.17, labelH: 0.036 });
-      b.strip('CP', ['PMP1', 'PMP2'], 1.84, 1.45, { side: 'l', pitch: 0.17, labelH: 0.036 });
+      // Tủ trung tâm: 4100ES thứ hai, mặt cửa có màn hình và 23 phím vùng; khung thẻ, ắc quy và hàng cọc ở trong tủ.
+      var cp = b.body(0.98, 2.33, 1.86, 2.86, 0x343b44, { d: 0.27, inner: 0xc3cad0, id: 'cp', name: L('Tủ trung tâm', '中央控制盤', 'Central panel'), title: L('Tủ trung tâm 放水型中央控制盤', '放水型中央控制盤', 'Central panel 放水型中央控制盤'), titleH: 0.072 });
+      var word = k.counting ? k.count + ' s' : k.water ? L('1L XẢ NƯỚC', '1L 放水中', '1L FLOW') : k.cpFault ? 'TROUBLE' : 'NORMAL';
+      b.box(cp, [1.30, 0.56, 0.02], [0, 1.02, -0.02], 0x101820, 0x0f1720);
+      b.face(cp, ['SIMPLEX 4100ES', word], 0.66, 0.36, -0.22, 1.02, -0.005, { bg: '#0b1220', color: k.water || k.both || k.manual ? '#f87171' : k.cpFault ? '#facc15' : '#86efac' });
+      [0xef4444, 0xf59e0b, 0xfacc15, 0x22c55e].forEach(function (c, i) { b.lamp(cp, 0.26, 1.16 - i * 0.09, 0, c, i === 3 || !i && (k.water || k.both || k.manual) || i === 2 && k.cpFault, 0.02); b.box(cp, [0.14, 0.04, 0.014], [0.42, 1.16 - i * 0.09, 0], 0xa7b0bd, false); });
+      b.face(cp, ['放水型中央控制盤'], 1.10, 0.13, 0, 0.62, -0.012, { bg: '#1e3a8a', color: '#ffffff' });
+      var keys = b.group(0, -0.10, -0.01, cp); b.box(keys, [1.10, 1.14, 0.02], [0, 0, 0], 0xe5e7eb, 0x475569);
+      for (i = 0; i < 23; i++) { var kx = -0.42 + (i % 5) * 0.21, ky = 0.42 - Math.floor(i / 5) * 0.21, lit = !i && (k.water || k.release); b.box(keys, [0.14, 0.09, 0.02], [kx, ky, 0.016], !i && s.centralKey ? 0xef4444 : 0x94a3b8, false); var lp = b.lamp(keys, kx, ky + 0.075, 0.02, 0xef4444, lit, 0.016); if (lit) b.blink(lp, 6); }
+      b.tag(keys, '1L', -0.42, 0.42, 0.035, 0.036);
+      b.box(cp, [1.20, 0.34, 0.012], [0, -1.02, -0.02], 0x2a3038, 0x0f1720); for (i = 0; i < 5; i++) b.box(cp, [1.0, 0.014, 0.012], [0, -0.92 - i * 0.05, -0.012], 0x111827, false);
+      [0.95, 0.22, -0.50].forEach(function (y, r) {
+        b.box(cp.cab, [1.02, 0.62, 0.05], [0.02, y, -0.20], 0x282e36, 0x0f1720);
+        for (var n = 0; n < 6; n++) { b.box(cp.cab, [0.13, 0.54, 0.09], [-0.38 + n * 0.16, y, -0.13], n % 2 ? 0x46515c : 0x33404a, 0x0f1720); b.box(cp.cab, [0.016, 0.34, 0.02], [-0.42 + n * 0.16, y, -0.08], 0x9ba8b4, false); }
+        if (b.open) b.tag(cp.cab, ['CPU / ES-PS', 'IDNet · SB', 'NAC · Relay'][r], 0.02, y + 0.20, 0.0, 0.045);
+      });
+      b.batteries(cp.cab, -1.14, 0.40, 0.30); b.rail(cp.cab, -0.84, 0, 2.6, true); b.rail(cp.cab, 0.85, 0, 2.6, true);
+      [['ST', '啟動點', 3.42], ['FT', '故障', 2.86], ['RN', '運轉', 2.10]].forEach(function (r) { b.strip('CP', [[r[0] + '1', r[1] + ' 1'], [r[0] + '2', r[1] + ' 2']], 0.14, r[2] + 0.12, { side: 'r', pitch: 0.24, labelH: 0.038 }); });
+      b.eol('EOL1', 6800, 0.44, 2.86, true); b.eol('EOL2', 3300, 0.44, 2.10, true);
+      b.strip('CP', ['SB1+', 'SB1-', 'SB2+', 'SB2-', 'SA+', 'SA-'], 1.82, 3.50, { side: 'l', pitch: 0.17, labelH: 0.036 });
+      b.strip('CP', ['PMP1', 'PMP2'], 1.82, 1.45, { side: 'l', pitch: 0.17, labelH: 0.036 });
       // Tủ bơm
       var pu = b.body(1.0, 0.32, 1.35, 0.78, 0xb91c1c, { d: 0.18, id: 'pump', name: L('Tủ bơm 放水泵浦', '放水泵浦控制盤', 'Pump panel'), title: L('Tủ bơm 放水泵浦', '放水泵浦控制盤', 'Pump panel'), titleH: 0.055, titleGap: 0.07 });
       b.cylX(pu, 0.17, 0.42, -0.36, -0.04, 0.06, 0x1d4ed8, { metal: 0.4 }); var rot = b.cylX(pu, 0.10, 0.18, -0.04, -0.04, 0.06, k.pump ? 0x22c55e : 0x64748b, { metal: 0.5 }); if (k.pump) b.blink(rot, 8);
@@ -110,15 +118,15 @@
       [['中央', !k.local], ['現場', k.local], ['自動', k.mode], ['手動', !k.mode], ['電源', true]].forEach(function (r, j) { b.lamp(lo, -0.20, 0.72 - j * 0.14, 0.02, 0x22c55e, r[1], 0.022); b.tag(lo, r[0], 0.05, 0.72 - j * 0.14, 0.02, 0.045); });
       for (i = 0; i < 4; i++) { var bx = -0.17 + (i % 2) * 0.34, by = -0.10 - Math.floor(i / 2) * 0.22, kc = !i && (s.localKey || k.water); b.box(lo, [0.22, 0.14, 0.03], [bx, by, 0.0], kc ? 0xef4444 : 0x64748b, 0x1f2937, { emissive: kc ? 0xef4444 : 0, ei: 0.6 }); b.tag(lo, (i + 1) + 'L', bx, by, 0.03, 0.04); }
       b.box(lo, [0.24, 0.13, 0.03], [-0.17, -0.58, 0], 0xf59e0b); b.tag(lo, '操作權', -0.17, -0.70, 0.03, 0.036); b.box(lo, [0.24, 0.13, 0.03], [0.17, -0.58, 0], k.stopped ? 0xef4444 : 0x991b1b); b.tag(lo, '放水停止', 0.17, -0.70, 0.03, 0.036);
+      b.board(lo.cab, 0, 0.45, 0.50, 0.62, 6); b.board(lo.cab, 0, -0.45, 0.50, 0.50, 3);
       b.strip('LP', ['SB1+', 'SB1-', 'SB2+', 'SB2-', 'SA+', 'SA-'], 2.46, 3.50, { side: 'r', pitch: 0.17, labelH: 0.034 });
       b.strip('LP', ['SB3+', 'SB3-', 'SB4+', 'SB4-', 'SCN+', 'SCN-', 'SCM+', 'SCM-'], 3.44, 3.62, { side: 'l', pitch: 0.19, labelH: 0.034 });
       // Hộp module TB1–18
-      var bw = 2.42, box = b.group(5.02, 2.38, 0); b.box(box, [bw + 0.06, 5.0, 0.03], [0, 0, -0.32], 0xdbe2e8, 0x475569, { metal: 0.4 });
-      [-1, 1].forEach(function (d) { b.box(box, [0.03, 5.0, 0.24], [d * (bw / 2 + 0.02), 0, -0.20], 0xb6c0c9); b.box(box, [bw, 0.03, 0.24], [0, d * 2.49, -0.20], 0xb6c0c9); });
-      b.detail('mbx', box, L('Hộp module 放水模組箱', '放水模組箱', 'Module box'), 5.2, bw); b.tag(box, L('Hộp module 放水模組箱', '放水模組箱', 'Module box 放水模組箱'), 0, 2.36, 0.02, 0.06, { color: '#fbbf24' });
+      b.body(5.02, 2.38, 2.48, 5.0, 0xcfd6dc, { d: 0.30, front: 0.20, inner: 0xdbe2e8, glass: true, double: true, pass: true, swing: 1.75, id: 'mbx', name: L('Hộp module 放水模組箱', '放水模組箱', 'Module box'), title: L('Hộp module 放水模組箱', '放水模組箱', 'Module box 放水模組箱'), titleH: 0.06, titleGap: -0.13 });
       function tb(from, to) { var out = []; for (var n = from; n <= to; n++) out.push(['TB' + n, String(n)]); return out; }
       b.twoSided('TBA', tb(1, 8), 4.02, 3.90, { pitch: 0.21, gap: 0.15 }); b.twoSided('TBB', tb(9, 18), 6.02, 3.95, { pitch: 0.29, gap: 0.15 });
-      var sr = b.body(5.02, 0.88, 0.86, 0.72, 0x111827, { d: 0.10, id: 'srp', name: '4090-9005', title: 'SRP · 4090-9005', titleH: 0.055, titleGap: 0.07 }); b.lamp(sr, 0, 0.24, 0.03, k.energized ? 0xef4444 : 0x22c55e, k.comm, 0.026); b.tag(sr, k.energized ? '24 V → SOL' : 'RELEASE', 0, 0.02, 0.03, 0.045);
+      var sr = b.body(5.02, 0.88, 0.90, 0.76, 0xb3261e, { d: 0.12, id: 'srp', name: '4090-9005', title: 'SRP · 4090-9005', titleH: 0.055, titleGap: 0.07 }); b.lamp(sr, 0, 0.24, 0.03, k.energized ? 0xef4444 : 0x22c55e, k.comm, 0.026); b.face(sr, ['SUPPRESSION', 'RELEASE', 'PERIPHERAL'], 0.50, 0.26, 0, -0.02, -0.015, { bg: '#b3261e', color: '#ffffff', max: 0.07 }); b.tag(sr, k.energized ? '24 V → SOL' : '0 V', 0, -0.26, 0.03, 0.045);
+      b.board(sr.cab, 0.02, 0.0, 0.52, 0.60, 6); // Bo mạch 4090-9005 trong hộp đỏ 2975-9227, đèn liên lạc 4090-9812 trên cửa.
       b.strip('SRP', [['IDNet+', 'ID+'], ['IDNet-', 'ID−'], ['NAC IN+', 'IN+'], ['NAC IN-', 'IN−']], 4.65, 1.13, { side: 'r', pitch: 0.17, labelH: 0.034 }); b.strip('SRP', [['NAC OUT+', 'OUT+'], ['NAC OUT-', 'OUT−']], 5.39, 1.04, { side: 'l', pitch: 0.2, labelH: 0.034 });
       // Thiết bị hiện trường
       var ho = miniBody(b, 'horn', 7.10, 4.45, 0.80, 0.50, 0xb8bec4, 'HRL', 'HRL · ' + L('Còi đèn', '聲光警報', 'Horn strobe')), st = b.box(ho, [0.34, 0.38, 0.08], [0.18, 0, 0.02], 0xb91c1c, 0x450a0a, { emissive: k.horn ? 0xef4444 : 0, ei: k.horn ? 0.8 : 0 }); if (k.horn) b.blink(st, 12);

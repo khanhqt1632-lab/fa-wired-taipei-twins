@@ -726,7 +726,9 @@
     var Kit = root.FAWired.FieldKit, kitBoard = sim.kit ? kitView() : null;
     var av = sim.alarmValve || sim.doorHolder || sim.kit, bench = sim.dampers || av;
     var AVS = sim.kit ? { route: function (a, b) { return a && b ? [a, b] : null; }, endpoint: function (key, peer, field) {
-      // Cầu đấu hai mặt: dây vào mặt nào gần thiết bị ở đầu kia hơn.
+      // Domino: nguồn EPS và tín hiệu từ FACP luôn vào mặt trái, dây đi thiết bị luôn ra từ mặt phải.
+      if (/^DOM:/.test(key)) return /^(FACP|EPS):/.test(peer) ? screwMap[key] : field.terminalSides[key].getWorldPosition(new THREE.Vector3());
+      // Hàng cọc hai mặt trong hộp module: dây vào mặt nào gần thiết bị ở đầu kia hơn.
       var right = field.terminalSides[key], other = cableEntries[peer] || screwMap[peer];
       if (!right || !other) return null;
       var r = right.getWorldPosition(new THREE.Vector3()), l = screwMap[key];
@@ -778,7 +780,7 @@
       rawScrews = rawScrews.concat(facp.screws);
       entries = entries.concat(facp.cableEntries);
       if (topo.eps) {
-        var eps = M.buildEPS(sim.dcV, topo.epsPins, rawScrews);
+        var eps = M.buildEPS(sim.dcV, topo.epsPins, rawScrews, sim.kit ? !!state.coversOpen : null);
         eps.scale.set(0.68, 0.68, 0.68);
         eps.position.set(bench ? -2.40 : tower ? -1.55 : -2.75, bench ? 0.09 : 0, tower || bench ? -0.04 : 0.95);
         if (bench) flat.align(eps, rawScrews.find(function (p) { return p.key.startsWith('EPS:'); }).mesh, flat.plane);

@@ -25,7 +25,7 @@
       controls: [
         toggle('mainsLost', 'Có cháy, mất điện lưới', '火災停電', 'Fire with mains power lost'),
         toggle('radioPlug', 'Lính cứu hỏa cắm bộ đàm vào hộp đầu nối', '消防人員將手持機接上端子箱', 'Firefighter plugs a radio into the terminal box'),
-        toggle('coversOpen', 'Mở nắp che cọc', '開啟端子蓋', 'Open terminal covers'),
+        toggle('coversOpen', 'Mở mặt các hộp thiết bị xem cọc', '開啟各設備面蓋查看端子', 'Open the device covers to see the terminals'),
         Kit.select('kitTrace', tr('Truy dây trên 3D', '追蹤 3D 配線', 'Trace 3D wiring'), [
           ['all', 'Tất cả dây', '全部線路', 'All wires'], ['em', 'Nguồn AC (EM 5,5 mm²)', 'AC 電源 (EM 5.5 mm²)', 'AC supply (EM 5.5 mm²)'],
           ['pe', 'Tiếp địa 2,0 mm²', '接地 2.0 mm²', 'Earth 2.0 mm²'], ['radio', 'Cáp đồng trục vô tuyến', '無線電同軸電纜', 'Radio coaxial cable']]),

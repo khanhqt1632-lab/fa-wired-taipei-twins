@@ -845,24 +845,6 @@
         ];
         break;
 
-      case 'bosch_pa':
-        loadActive = !!s.faTrigger;
-        if (s.ampFault) {
-          sysState = 'SUPERVISORY'; bannerClass = 'supervisory';
-          bannerText = L('DỰ PHÒNG NÓNG 600W: Kênh Amp chính lỗi -> PRA-AD608 tự chuyển sang kênh dự phòng < 1s!', '600W 備援自動切換：主功放故障 -> PRA-AD608 於 1 秒內無縫切換內建備援功放！', '600W SPARE FAILOVER: Main amp fault -> PRA-AD608 switched to internal 600W spare < 1s!');
-        } else if (s.faTrigger) {
-          sysState = 'ALARM'; bannerClass = 'alarm';
-          bannerText = L('PHÁT THANH KHẨN CẤP 100V: PLL-ZSP-TW cấp 100V lên dây Z cưỡng bức chiết áp ở mức 100%!', '100V 緊急廣播啟動：PLL-ZSP-TW 送出 100V 至 Z 線，強制跳過衰減器以 100% 音量廣播！', '100V EMERGENCY PA OVERRIDE: PLL-ZSP-TW energized Z-wire to bypass muted attenuator at 100%!');
-        } else {
-          bannerText = L('Bosch PRAESENSA chế độ BGM · Chiết áp đang ở mức: ', 'Bosch PRAESENSA 一般廣播 · 衰減器目前狀態：', 'Bosch PRAESENSA BGM mode · Wall attenuator set to: ') +
-            (s.volLevel === 'muted' ? L('Tắt (0%)', '關閉 (0%)', 'Muted (0%)') : '50%');
-        }
-        parts = [
-          { name: 'PLL-ZSP-TW (16Z)', detail: s.faTrigger ? L('Cưỡng bức Z = 100V', 'Z 線強制 100V 輸出', 'Z-Wire 100V Override') : 'BGM Normal', status: s.faTrigger ? 'ALARM' : 'OK', cls: s.faTrigger ? 'alarm' : 'ok' },
-          { name: 'PRA-AD608 (600W)', detail: s.ampFault ? L('Kênh Dự phòng 600W ON', '內建 600W 備援啟用中', '600W Spare Active') : L('Kênh Chính OK', '主功放正常', 'Main Amp OK'), status: s.ampFault ? 'LIVE' : 'OK', cls: s.ampFault ? 'live' : 'ok' }
-        ];
-        break;
-
       case 'gas_detector':
         if (s.power24On) dcMa += (s.lampRelay ? 65 : 25);
         if (!s.power24On) { sysState = 'TROUBLE'; bannerClass = 'trouble'; bannerText = L('Mất nguồn 24VDC Line G!', '失去 G 線 24VDC 瓦斯檢知電源！', '24VDC G-Line power supply lost!'); }

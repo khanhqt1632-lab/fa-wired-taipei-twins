@@ -24,7 +24,7 @@
       controls: [
         toggle('pumpRun', 'Có cháy: bơm chữa cháy hút nước', '火警：消防泵浦抽水', 'Fire: the fire pump draws water'),
         toggle('refill', 'Mở van cấp bù nước', '開啟補水閥', 'Open the refill valve'),
-        toggle('coversOpen', 'Mở nắp hộp phao xem cọc', '開啟浮球接線盒', 'Open the float junction box'),
+        toggle('coversOpen', 'Mở nắp hộp nối phao xem cọc', '開啟浮球接線盒蓋查看端子', 'Open the float junction box to see the terminals'),
         Kit.select('kitTrace', tr('Truy dây trên 3D', '追蹤 3D 配線', 'Trace 3D wiring'), [
           ['all', 'Tất cả dây', '全部線路', 'All wires'], ['bus', 'Vòng IDNet', 'IDNet 迴路', 'IDNet loop'],
           ['sig', 'IM 4–3 đến phao', 'IM 4–3 至浮球', 'IM 4–3 to the float'], ['eol', 'Trở 6,8 kΩ tại phao', '浮球端 6.8 kΩ', '6.8 kΩ at the float']]),

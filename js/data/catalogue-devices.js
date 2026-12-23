@@ -416,21 +416,52 @@
       source: 'Site photo · 8. REPORT / CAU_HOI_BAI_6_CUA_TU (9, 10)', lessonSlug: 'magnetic-door-lock'
     },
     {
-      id: 'bosch-pa', model: 'PLL-FMCP-TW + PRA-AD608 + MPS3', brand: 'BOSCH / RADISTAR', category: 'pa',
-      name: { vi: 'Tủ Truyền thanh Khẩn cấp Bosch PRAESENSA (Rack 41U RA1-41-750)', zh: 'BOSCH 緊急廣播系統機櫃 (41U)', en: 'Bosch PRAESENSA Emergency PA Rack' },
-      specs: {
-        vi: 'Amp Class-D 600W + 600W dự phòng nóng · Loa 100V/70V · Nguồn 48VDC + Ắc quy 12V 100Ah · 140/200 vùng',
-        zh: '600W D類功放 (內含 600W 備援) · 100V/70V 喇叭輸出 · 48VDC 供電 + 12V 100Ah 電池 · 140/200 迴路',
-        en: '600W Class-D DSP amp + 600W hot spare · 100V/70V speaker lines · 48VDC + 12V 100Ah VRLA · 140/200 zones'
-      },
-      pinout: {
-        vi: 'Vào FA: 16 ngõ 24VDC (<2mA, >240ms) trên PLL-ZSP-TW | Ra loa 3 dây: S (100V), 0 (COM), Z (Cưỡng bức)',
-        zh: '火警移報輸入：PLL-ZSP-TW 16 點 24VDC (<2mA, >240ms) | 三線式喇叭輸出：S (100V)、0 (COM)、Z (強制切替)',
-        en: 'FA Trigger In: 16× 24VDC (<2mA, >240ms) on PLL-ZSP-TW | 3-Wire Speaker Out: S (100V), 0 (COM), Z (Override)'
-      },
-      eol: 'PRA-EOL / Pilot tone 25.5 kHz',
-      source: '2. Tủ loa / 1131226 & DS-26005-1',
-      lessonSlug: 'bosch-pa-override'
+      id: 'pa-fmcp', image: 'assets/devices/pa-fmcp.webp', model: 'PLL-FMCP-TW + PLL-ZSP-TW', brand: 'Bosch', category: 'pa',
+      name: { vi: 'Tủ điều khiển khẩn cấp và bộ chuyển mạch vùng loa', zh: '緊急廣播主機與迴路控制切換器', en: 'Emergency control panel and speaker zone switch panel' },
+      specs: { vi: 'FMCP 4U, AC 110/220 V và DC 24 V · ZSP 2U, 16 mạch, tối đa 24 ZSP (384 mạch) · tải mỗi mạch 0,5–5 A', zh: 'FMCP 4U，AC 110/220 V 及 DC 24 V · ZSP 2U，16 迴路，最多 24 台 (384 迴路) · 每迴路 0.5–5 A', en: 'FMCP 4U, AC 110/220 V and DC 24 V · ZSP 2U, 16 circuits, up to 24 ZSPs (384 circuits) · 0.5–5 A per circuit' },
+      pinout: { vi: 'FA1–FA16 / COM: tiếp điểm từ FACP | A, 0: vào từ ampli | S, 0, Z: ra loa', zh: 'FA1–FA16 / COM：受信總機接點 | A、0：擴大機輸入 | S、0、Z：喇叭輸出', en: 'FA1–FA16 / COM: contact from the FACP | A, 0: from the amplifier | S, 0, Z: to the speakers' },
+      eol: NONE_EOL,
+      source: 'DS-26005-1 p.38–47', lessonSlug: 'bosch-pa-override'
+    },
+    {
+      id: 'pa-ad608', image: 'assets/devices/pa-ad608.webp', model: 'PRA-AD608', brand: 'Bosch', category: 'pa',
+      name: { vi: 'Ampli PRAESENSA 600 W, 8 kênh (ảnh: PRA-AD604 cùng vỏ)', zh: 'PRAESENSA 擴大機 600 W 8 迴路 (照片為同外殼 PRA-AD604)', en: 'PRAESENSA 600 W 8-channel amplifier (photo: PRA-AD604, same housing)' },
+      specs: { vi: '1U · tổng 600 W · ra 100 V hoặc 70 V · có sẵn kênh dự phòng · nguồn 48 VDC kép', zh: '1U · 總功率 600 W · 100 V 或 70 V 輸出 · 內含備援頻道 · 雙重 48 VDC 輸入', en: '1U · 600 W total · 100 V or 70 V output · built-in spare channel · dual 48 VDC inputs' },
+      pinout: { vi: 'Mỗi kênh có ngõ ra A và B → cọc A, 0 của PLL-ZSP-TW', zh: '每頻道 A/B 輸出 → PLL-ZSP-TW 的 A、0', en: 'A and B outputs per channel → A, 0 on the PLL-ZSP-TW' },
+      eol: NONE_EOL,
+      source: 'DS-26005-1 p.74–78 (PRA-AD604) · Bosch PRA-AD608 datasheet', url: 'https://licensing.boschsecurity.com/publicaddress/praesensa/datasheets/PRA-AD608_Amplifier,_600W_8-channel.pdf', lessonSlug: 'bosch-pa-override'
+    },
+    {
+      id: 'pa-mps3', image: 'assets/devices/pa-mps3.webp', model: 'PRA-MPS3', brand: 'Bosch', category: 'pa',
+      name: { vi: 'Bộ nguồn đa năng cho hệ phát thanh', zh: '多功能電源供應器', en: 'Multifunction power supply' },
+      specs: { vi: '2U · 3 ngõ 48 VDC cho 3 ampli · 1 ngõ 24 VDC · sạc một ắc quy 12 V, tối đa 230 Ah · switch Ethernet 6 cổng', zh: '2U · 3 組 48 VDC 供 3 台擴大機 · 1 組 24 VDC · 單顆 12 V 電池充電，最大 230 Ah · 6 埠乙太網路交換器', en: '2U · three 48 VDC outputs for 3 amplifiers · one 24 VDC output · charges one 12 V battery up to 230 Ah · 6-port Ethernet switch' },
+      pinout: { vi: '48 VDC → PRA-AD608 | 12 V ← ắc quy | 8 ngõ vào, 8 rơ-le không điện áp', zh: '48 VDC → PRA-AD608 | 12 V ← 電池 | 8 組控制輸入、8 組無電壓繼電器', en: '48 VDC → PRA-AD608 | 12 V ← battery | 8 control inputs, 8 volt-free relays' },
+      eol: NONE_EOL,
+      source: 'DS-26005-1 p.85', url: 'https://licensing.boschsecurity.com/publicaddress/praesensa/datasheets/PRA-MPS3_Multifunction_power_supply,_large.pdf', lessonSlug: 'bosch-pa-override'
+    },
+    {
+      id: 'pa-lbc14x0', image: 'assets/devices/pa-lbc14x0.webp', model: 'LBC 1400/10', brand: 'Bosch', category: 'pa',
+      name: { vi: 'Chiết áp loa 12 W có rơ-le cưỡng bức', zh: '12 W 音量控制器 (含強制切換)', en: '12 W volume control with override' },
+      specs: { vi: 'Đấu 3 dây hoặc 4 dây · có rơ-le 24 VDC (kiểu 4 dây) · khi có thông báo khẩn, loa kêu ở mức cao nhất', zh: '三線式或四線式 · 內含 24 VDC 繼電器 (四線式) · 緊急廣播時以最大音量播放', en: '3-wire or 4-wire · built-in 24 VDC relay (4-wire) · emergency calls play at full level' },
+      pinout: { vi: 'Vào: 100V, 0V, E (P, +, − cho kiểu 4 dây) | Ra: 100V, 0V | cầu nối P, R, S, E', zh: '輸入：100V、0V、E (四線式另有 P、+、−) | 輸出：100V、0V | 跳線 P、R、S、E', en: 'In: 100V, 0V, E (P, +, − for 4-wire) | Out: 100V, 0V | links P, R, S, E' },
+      eol: NONE_EOL,
+      source: 'DS-26005-1 p.154–157', lessonSlug: 'bosch-pa-override'
+    },
+    {
+      id: 'pa-lhm0606', image: 'assets/devices/pa-lhm0606.webp', model: 'LHM 0606/00', brand: 'Bosch', category: 'pa',
+      name: { vi: 'Loa âm trần 6 W', zh: '6 W 天花揚聲器', en: '6 W ceiling loudspeaker' },
+      specs: { vi: '6 W · biến áp 100 V, chọn đủ, nửa hoặc một phần tư công suất · lỗ trần Ø165 mm', zh: '6 W · 100 V 匹配變壓器，可選全、半或四分之一功率 · 開孔 Ø165 mm', en: '6 W · 100 V transformer with full, half or quarter power taps · Ø165 mm ceiling cut-out' },
+      pinout: { vi: '100 V và 0 V, hai loa đấu song song', zh: '100 V 與 0 V，兩只並聯', en: '100 V and 0 V, two speakers in parallel' },
+      eol: NONE_EOL,
+      source: 'DS-26005-1 p.135', lessonSlug: 'bosch-pa-override'
+    },
+    {
+      id: 'pa-rack', image: 'assets/devices/pa-rack.webp', model: 'RA1-41-750', brand: 'RADISTAR', category: 'pa',
+      name: { vi: 'Tủ rack 19 inch 41U của hệ phát thanh', zh: '19 吋 41U 廣播機櫃', en: '19-inch 41U public address rack' },
+      specs: { vi: 'Rộng 600 × sâu 750 × cao 1995 mm · 41U · cửa trước acrylic, cửa sau tháo được', zh: '寬 600 × 深 750 × 高 1995 mm · 41U · 壓克力前門、可拆式後門', en: '600 wide × 750 deep × 1995 high mm · 41U · acrylic front door, removable rear door' },
+      pinout: { vi: 'Chứa FMCP, ZSP, AD608, MPS3, hộp nối 緊急／業務迴路切換接線箱 và ắc quy', zh: '內裝 FMCP、ZSP、AD608、MPS3、緊急／業務迴路切換接線箱及電池', en: 'Holds the FMCP, ZSP, AD608, MPS3, the 緊急／業務迴路切換接線箱 terminal box and batteries' },
+      eol: NONE_EOL,
+      source: '2. Tủ loa / 機櫃型錄 · 1131226', lessonSlug: 'bosch-pa-override'
     },
     {
       id: '4004r', model: 'Simplex 4004R · 4004-9302', brand: 'Simplex', category: 'panel',
@@ -587,11 +618,19 @@
       source: 'TT-2506068 · Deep Sea DSE7320 (tham khảo)', url: 'https://www.deepseaelectronics.com/genset/auto-mains-utility-failure-control-modules/dse7320-mkii/downloads/datasheet/849', lessonSlug: 'generator-em-outlet'
     },
     {
+      id: 'hydrant-cabinet', image: 'assets/devices/hydrant-cabinet.webp', model: '埋入式消防箱 E-TYPE', brand: '承安實業', category: 'field',
+      name: { vi: 'Tủ chữa cháy tích hợp âm tường', zh: '埋入式綜合消防箱', en: 'Recessed combination hydrant cabinet' },
+      specs: { vi: '800 × 1300 × 220 mm · thép 2,0 mm · 91 tủ (8 khu thương mại, 83 văn phòng) · ngăn trên trái: module và 端子排 · ngăn trên phải: NFB 1P × 2 và 2 ổ cắm · ngăn dưới: van, vòi và lăng phun', zh: '800 × 1300 × 220 mm · 2.0 mm 鋼板 · 91 只 (商場 8、辦公區 83) · 左上：模組與端子排 · 右上：NFB 1P × 2 與插座 2 只 · 下方：消防栓、水帶與瞄子', en: '800 × 1300 × 220 mm · 2.0 mm steel · 91 sets (8 retail, 83 office) · upper left: modules and 端子排 · upper right: NFB 1P × 2 and 2 outlets · lower: valves, hoses and nozzles' },
+      pinout: { vi: 'Bản vẽ không ghi số cọc. Trong bài, 端子排 được đặt tên FT1, FT2, L, N, PE', zh: '圖面未標端子編號，課程以 FT1、FT2、L、N、PE 標示', en: 'The drawing gives no terminal numbers. The lesson names them FT1, FT2, L, N, PE' },
+      eol: '6.8 kΩ',
+      source: 'DS-24002-4 p.34', lessonSlug: 'generator-em-outlet'
+    },
+    {
       id: 'emergency-outlet', model: '緊急電源插座', brand: '—', category: 'field',
       name: { vi: 'Ổ cắm khẩn cấp cho lính cứu hỏa', zh: '緊急電源插座', en: 'Firefighters\' emergency outlet' },
-      specs: { vi: 'AC 110 V 15 A có tiếp địa · lắp cao 1–1,5 m · đèn đỏ phía trên · mạch riêng, theo điều 191 quy chuẩn thiết bị PCCC Đài Loan', zh: 'AC 110 V 15 A 接地型 · 高度 1–1.5 m · 上方紅色表示燈 · 專用回路 (設置標準第 191 條)', en: 'AC 110 V 15 A grounded · mounted at 1–1.5 m · red lamp above · dedicated circuit, per article 191 of the Taiwan fire equipment standard' },
+      specs: { vi: 'Lắp trong tủ chữa cháy tích hợp E-TYPE · AC 110 V 15 A có tiếp địa · 2 ổ, NFB 1P × 2 · lắp cao 1–1,5 m · đèn đỏ phía trên · mạch riêng, theo điều 191 quy chuẩn thiết bị PCCC Đài Loan', zh: '裝於 E-TYPE 消防箱內 · AC 110 V 15 A 接地型 · 插座 2 只、NFB 1P × 2 · 高度 1–1.5 m · 上方紅色表示燈 · 專用回路 (設置標準第 191 條)', en: 'Inside the E-TYPE hydrant cabinet · AC 110 V 15 A grounded · 2 outlets, NFB 1P × 2 · mounted at 1–1.5 m · red lamp above · dedicated circuit, per article 191 of the Taiwan fire equipment standard' },
       pinout: '電源插座故障 → IM#2 4–3 | SC1 22 mm² × 2C + 8 mm²', eol: '6.8 kΩ',
-      source: 'TT-2506068 · 各類場所消防安全設備設置標準', url: 'https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=D0120029', lessonSlug: 'generator-em-outlet'
+      source: 'DS-24002-4 p.34 · TT-2506068 · 各類場所消防安全設備設置標準', url: 'https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=D0120029', lessonSlug: 'generator-em-outlet'
     }
   ];
   // Match the installed equipment to its single catalogue record in every lesson.

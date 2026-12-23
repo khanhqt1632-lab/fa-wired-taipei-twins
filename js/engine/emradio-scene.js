@@ -56,6 +56,7 @@
       var p = b.body(-3.45, 2.1, 0.95, 1.5, 0x94a3b8, { id: 'pb', name: L('Tủ điện', '配電盤', 'Panelboard'), title: L('Tủ điện chiếu sáng', '照明配電盤', 'Lighting panelboard') });
       for (var i = 0; i < 4; i++) { b.box(p, [0.13, 0.26, 0.05], [-0.28 + i * 0.17, 0.35, 0], 0x1e293b); b.box(p, [0.05, 0.09, 0.04], [-0.28 + i * 0.17, 0.35 + (i === 0 && k.lost ? -0.06 : 0.05), 0.04], i === 0 && k.lost ? 0xef4444 : 0xe2e8f0); }
       b.tag(p, k.lost ? 'AC 0 V' : 'AC 110 V', -0.1, 0.0, 0.05, 0.08, { color: k.lost ? '#fca5a5' : '#86efac' });
+      b.rail(p.cab, -0.05, 0.35, 0.72); for (i = 0; i < 4; i++) { b.box(p.cab, [0.14, 0.30, 0.12], [-0.28 + i * 0.17, 0.35, -0.05], 0x1e293b); b.box(p.cab, [0.05, 0.09, 0.04], [-0.28 + i * 0.17, 0.35 + (i === 0 && k.lost ? -0.06 : 0.05), 0.03], i === 0 && k.lost ? 0xef4444 : 0xe2e8f0); }
       b.strip('PB', ['L', 'N', 'PE'], -3.08, 1.86, { side: 'l', pitch: 0.17 });
       if (k.lost) b.tag(b.g, L('Mất điện ', '停電 ', 'Outage ') + k.minutes + L(' phút', ' 分鐘', ' min'), -3.45, 1.12, 0.05, 0.085, { color: '#fde68a' });
       // Trần hành lang và bốn đèn
@@ -78,7 +79,7 @@
           b.lamp(g, 0.40, -0.20, 0.0, 0x22c55e, k.ac[i], 0.014);
         }
         b.detail(ids[i].toLowerCase(), g, names[i], 1.25, 0.9);
-        b.strip(ids[i], ['L', 'N', 'PE'], x - 0.17, 2.18, { dir: 'h', pitch: 0.17, side: 'u', labelH: 0.04 });
+        b.strip(ids[i], ['L', 'N', 'PE'], x - 0.17, 2.18, { dir: 'h', pitch: 0.17, side: 'u', labelH: 0.04, cover: true });
       });
       // Hệ vô tuyến: hộp đầu nối → bộ chia → hai nhánh cáp rò sóng → tải 50 Ω
       b.box(b.g, [6.4, 1.30, 0.03], [1.10, 0.52, -0.36], 0x475569, false, { rough: 0.95 });

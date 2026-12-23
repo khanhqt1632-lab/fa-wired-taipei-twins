@@ -48,6 +48,7 @@
       b.lamp(c, -0.02, 0.10, 0, 0x22c55e, !k.recall, 0.035); b.tag(c, L('Phục vụ', '服務', 'Service'), 0.20, 0.10, 0.04, 0.055);
       var red = b.lamp(c, -0.02, -0.06, 0, 0xef4444, k.recall, 0.035); if (k.recall) b.blink(red, 6);
       b.tag(c, '火警', 0.20, -0.06, 0.04, 0.055);
+      b.board(c.cab, 0.08, 0.28, 0.50, 0.55, 9); b.rail(c.cab, 0.12, -0.30, 0.42); [0, 1, 2].forEach(function (i) { b.box(c.cab, [0.10, 0.18, 0.09], [0.0 + i * 0.12, -0.30, -0.05], 0x1f2937); });
       b.strip('ELEV', [['COM', 'COM'], ['火警', '火警']], 0.32, 1.62, { side: 'r', pitch: 0.16, labelH: 0.055 });
       if (k.cut) b.tag(b.g, L('✕ Đứt dây', '✕ 斷線', '✕ Broken wire'), -0.18, 1.25, 0.12, 0.07, { color: '#fecaca' });
       // Giếng thang 5 tầng, 1F là tầng lánh nạn.

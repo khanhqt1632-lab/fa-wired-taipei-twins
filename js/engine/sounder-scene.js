@@ -65,11 +65,12 @@
           ring.rotation.z = Math.PI * 0.22; ring.position.set(0.06, 0.05, 0.05); g.add(ring);
           b.anim.pulses.push({ mat: ring.material, base: 0.45, amp: 0.4 });
         }
+        b.board(g.cab, 0, 0.12, 0.40, 0.44, 6); b.cylZ(g.cab, 0.10, 0.03, 0.02, 0.14, -0.04, 0x9ca3af);
         b.strip('AV' + (i + 1), ['+', '-'], x - 0.07, 1.62, { dir: 'h', pitch: 0.14, side: 'u', coverColor: 0x9b1c20 });
       });
       if (k.cut) b.tag(b.g, L('✕ Đứt dây', '✕ 斷線', '✕ Broken wire'), 1.27, 1.45, 0.14, 0.07, { color: '#fecaca' });
       // Khu có cháy
-      var room = b.body(3.35, 0.45, 1.5, 0.85, 0x4b5563, { d: 0.06, id: 'room', name: L('Khu cháy', '起火區', 'Fire area') });
+      var room = b.body(3.35, 0.45, 1.5, 0.85, 0x4b5563, { fixed: true, d: 0.06, id: 'room', name: L('Khu cháy', '起火區', 'Fire area') });
       b.tag(room, L('Khu bảo vệ', '警戒區域', 'Protected area'), 0, 0.50, 0.04, 0.06);
       if (s.fireInput) { b.flame(room, -0.1, -0.35, 0.05, 1.5); b.flame(room, 0.18, -0.35, 0.05, 1.1); b.smoke(room, 0, 0.05, 0.08); }
       b.tag(b.g, L('RM ', 'RM ', 'RM ') + (k.closed ? L('6–7 đóng', '6–7 閉合', '6–7 closed') : L('6–7 hở', '6–7 開路', '6–7 open')), -1.22, 1.46, 0.12, 0.065, { color: k.closed ? '#fca5a5' : '#86efac' });

@@ -39,7 +39,13 @@ Chuẩn chung lấy theo **Bài 12 – Van hút khói và van lấy gió khẩn 
 - Bài 12, 14 và 15 có thanh **Truy dây**: chọn một dây để làm mờ các dây khác và hiện nhãn "Từ / Đến" ở hai đầu.
 - Bài 2 và 3 giữ bộ lọc tuyến riêng (L, P/L, Z, L1) và mục "Xem một dây".
 
-## 7. Khi thêm bài mới
+## 7. Tủ, domino và module (anh KHANH yêu cầu ngày 23/12/2026)
+
+- **Tủ và hộp**: cọc đấu nằm bên trong. Khi đóng, dây đi vào cạnh tủ và không thấy cọc. Khi bật nút mở tủ, **toàn bộ mặt cửa** xoay ra, không mở riêng chỗ có cọc. Dùng `Builder.body()` trong `field-kit.js`; chỉ đèn trần và biển thoát hiểm dùng nắp cọc riêng (`cover: true`).
+- **Domino**: nguồn từ EPS và tín hiệu từ FACP vào **mặt trái**. Dây đi thiết bị ra từ **mặt phải**. Không có dây EPS hay FACP nào đi thẳng tới thiết bị.
+- **Module 4090**: vẽ theo hình thật. `4090-9001` là khối đen nhỏ có tai bắt vít và nhãn trắng Simplex; `9002`, `9101`, `9116`, `9118` có đế gắn hộp với lỗ khóa; `4090-9117` là bo mạch hở; `4090-9005` là bo mạch trong hộp đỏ.
+
+## 8. Khi thêm bài mới
 
 1. Đặt các thiết bị trên bảng gá. Nếu được, căn chân đấu về mặt phẳng đi dây bằng `DamperWiring.align`.
 2. Viết hàm route trả về danh sách điểm trực giao, có z bằng mặt phẳng của bài.

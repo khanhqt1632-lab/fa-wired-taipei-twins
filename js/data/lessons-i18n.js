@@ -506,37 +506,53 @@
     'bosch-pa-override': {
       specs: {
         zh: [
-          'Bosch PRA-AD608：600W D類功放 + 內建獨立 600W 自動備援通道 · 由 PRA-MPS3 提供 48VDC',
-          '喇叭迴路：PA 1.6mm × 2C/3C HR (380°C) · 100V 吸頂喇叭 LHM0606/00 (6W / 1.67 kΩ)'
+          'RADISTAR 機櫃 RA1-41-750：41U，600 × 750 × 1995 mm，壓克力前門，附輪。本課每種設備僅繪一至二台。',
+          'PLL-FMCP-TW (4U)：緊急廣播主控機，2 只指針電錶、2 × 15 字 LCD、紅色緊急鍵、PTT 手握麥克風，內建火警、警告、解除、試報四類語音。',
+          'PLL-ZSP-TW (2U)：16 迴路，各具紅、綠 LED。背面每迴路有 2P (A/0) 端子接擴大機 100 V，3P (S/0/Z) 接喇叭，耐 100 V 5 A，保險絲 0.5–5 A；另有 16 點 24 VDC 火警輸入，低於 2 mA。',
+          'PRA-AD608 (1U)：600 W、8 通道 100 V 或 70 V，內建備援通道，48 VDC 供電。PRA-MPS3 (2U)：供應 3 台擴大機 48 VDC 並為 12 V 電池充電。',
+          'LBC 1400/10：12 W，5 段各 3 dB 加關閉，87 × 87 × 45.6 mm。三線式：S 接 100V、Z 接 0V、0 接 E；保留 E 跳線，拆除 S 跳線。24 VDC 繼電器 (+/−) 不使用。',
+          'LHM 0606/00：Ø199 mm 吸頂喇叭，6 W，分接 6 / 3 / 1.5 W，100 V 時 1667 Ω。喇叭線 PA 1.6 mm² HR，依 3.Cable.dwg。'
         ],
         en: [
-          'Bosch PRA-AD608: 600W Class-D DSP amp + integrated 600W spare channel · Dual 48VDC from PRA-MPS3',
-          'Speaker Line: PA 1.6mm × 2C/3C HR (380°C) · 100V LHM0606/00 ceiling speaker (6W / 1.67 kΩ)'
+          'RADISTAR rack RA1-41-750: 41U, 600 × 750 × 1995 mm, acrylic front door, casters. This lesson draws only one or two units of each type.',
+          'PLL-FMCP-TW (4U): emergency PA master with two needle meters, a 2 × 15 character LCD, a red emergency button, a PTT hand microphone and four stored message types (火警, 警告, 解除, 試報).',
+          'PLL-ZSP-TW (2U): 16 zones, each with a red and a green LED. At the rear each zone has a 2P (A/0) connector for the 100 V amplifier feed and a 3P (S/0/Z) connector for the speakers, rated 100 V 5 A with a 0.5–5 A fuse, plus 16 FA inputs at 24 VDC, under 2 mA.',
+          'PRA-AD608 (1U): 600 W, 8 channels at 100 V or 70 V, a built-in spare channel, 48 VDC supply. PRA-MPS3 (2U): feeds 48 VDC to three amplifiers and charges the 12 V battery.',
+          'LBC 1400/10: 12 W, five 3 dB steps plus off, 87 × 87 × 45.6 mm. In 3-wire mode S goes to 100V, Z to 0V and 0 to E; keep link E and remove link S. The 24 VDC relay (+/−) is not used.',
+          'LHM 0606/00: Ø199 mm ceiling speaker, 6 W with 6 / 3 / 1.5 W taps, 1667 Ω at 100 V. The speaker cable is Line PA 1.6 mm² HR per 3.Cable.dwg.'
         ]
       },
       sequence: {
         zh: [
-          '平時業務廣播：第 3 線 Z 無電，現場人員可透過牆面 LBC14x0 音量衰減器調小或關閉背景音樂。',
-          '火警移報觸發：PLL-ZSP-TW 鎖定紅燈、切斷 BGM，並將 100V 送上 Z 線吸合衰減器內建繼電器，強制 100% 最大音量疏散廣播！'
+          '平時：ZSP 將 Z 接至 0。喇叭依音量控制器段位播放背景音樂，轉至 0 則無聲。',
+          '火警：總機鎖存 ALARM 並命令 RM 閉合 6–7。ZSP 火警輸入動作，該迴路紅燈亮。',
+          'FMCP 切斷背景音樂並播放火警語音。ZSP 將 Z 切至 S：音量控制器變壓器兩端同為 100 V。',
+          '音量控制器任何段位 (含關閉) 皆輸出 100 V，兩只喇叭以全音量播出。',
+          '值班人員可取用 FMCP 之 PTT 麥克風指示疏散。',
+          '擴大機單一通道故障：PRA-AD608 自動切至備援通道，喇叭仍可播出，廣播系統顯示故障。',
+          '火警解除：於總機復歸，RM 6–7 開路，Z 回到 0 V，恢復背景音樂。'
         ],
         en: [
-          'Normal BGM: Wire Z is unpowered; room occupants can turn down or mute BGM via the LBC14x0 wall attenuator.',
-          'FA Trigger: PLL-ZSP-TW cuts BGM and switches 100V onto wire Z, bypassing the muted attenuator for 100% emergency volume!'
+          'Normal: the ZSP ties Z to 0. The speakers play background music at the volume control step, and position 0 is silent.',
+          'Fire: the FACP latches ALARM and has the RM close 6–7. The ZSP FA input sees it and the zone\'s red LED lights.',
+          'The FMCP cuts the music and plays the fire message. The ZSP moves Z to S, so both ends of the volume control\'s transformer sit at 100 V.',
+          'Every step of the volume control, including off, now gives 100 V and both speakers play at full level.',
+          'Staff can pick up the PTT microphone on the FMCP to guide the evacuation.',
+          'If one amplifier channel fails the PRA-AD608 switches to its spare channel, the speakers keep playing and the PA shows a fault.',
+          'When the fire is out, reset at the FACP: RM 6–7 opens, Z returns to 0 V and the music resumes at the volume control step.'
         ]
       },
       notes: {
         zh: [
-          '每台 PRA-AD604/608 均內建 600W 備援功放，主通道故障時於 1 秒內無縫自動切換。'
+          'Z 線或 RM 至 ZSP 線路斷線時總機無法得知，因兩者皆無終端電阻。須定期於音量控制器關閉狀態下測試。',
+          '型錄中 Z/0 與 Z/S 說明文字缺字。本課之 Z 切換方式依 LBC 14x0 電路圖 (DS-26005-1 第 156 頁) 推得，須由 Bosch 供應商確認。',
+          '專案文件未註明由何種模組觸發廣播。因 FA 輸入需乾接點，本課採用 RM 4090-9002。'
         ],
         en: [
-          'Every PRA-AD604/608 amplifier contains a built-in 600W spare channel for sub-second automatic fault changeover.'
+          'The FACP cannot detect a broken Z wire or a broken wire from the RM to the ZSP, because neither circuit has an EOL. Test regularly with the volume control turned to 0.',
+          'The catalogue text that explains Z/0 and Z/S has missing characters. The Z switching here is worked out from the LBC 14x0 circuit diagram (DS-26005-1 page 156) and needs confirmation from the Bosch supplier.',
+          'The project file does not name the module that triggers the PA. The lesson uses the RM 4090-9002 because the FA input needs a dry contact.'
         ]
-      },
-      options: {
-        volLevel: {
-          muted: { zh: '旋鈕關閉 / 無聲 (0% BGM)', en: 'Turned OFF / Muted (0% BGM)' },
-          half: { zh: '旋鈕開啟 50% BGM', en: 'Set to 50% BGM' }
-        }
       }
     },
 
@@ -590,15 +606,17 @@
         zh: [
           'IO 4090-9118：3/4 IDNet；6–7 乾接點至發電機盤「啟動點」；1–2 接收「運轉監視」並附 6.8 kΩ。',
           'IM#1 4090-9001：1/2 IDNet，4–3 接收發電機「故障監視」，6.8 kΩ 裝於發電機盤。',
-          'IM#2 4090-9001：1/2 IDNet，4–3 接收「電源插座故障」，6.8 kΩ 裝於插座箱。',
-          '緊急電源插座：AC 110 V、15 A、接地型，箱上方設紅色表示燈。幹線 SC1 22 mm² × 2C，接地 8 mm²。',
+          'IM#2 4090-9001：1/2 IDNet，4–3 接收「電源插座故障」。IM#2 與 6.8 kΩ 裝於綜合消防箱內之模組底板。',
+          '埋入式消防箱 E-TYPE：箱體 800 × 1300 × 220 mm，2.0 mm 鋼板，C1 共 91 只。左上室設火警燈、火警發信機、緊急電話及 570 × 220 mm 模組底板與端子排；右上室為緊急電源插座，內有 NFB 1P × 2 與插座 2 只；下室為消防凡而、水帶與瞄子。',
+          '緊急電源插座：AC 110 V、15 A、接地型，門面設 2 只紅色指示燈。幹線 SC1 22 mm² × 2C，接地 8 mm²。',
           '專案無發電機盤文件，故無端子號。本課 ST、RN、FT 為圖面功能名稱。'
         ],
         en: [
           'IO 4090-9118: 3/4 IDNet; 6–7 closes a dry contact to 啟動點 on the generator panel; 1–2 takes 運轉監視 with a 6.8 kΩ resistor.',
           'IM#1 4090-9001: 1/2 IDNet, 4–3 takes the generator\'s 故障監視, with the 6.8 kΩ at the generator panel.',
-          'IM#2 4090-9001: 1/2 IDNet, 4–3 takes 電源插座故障 from the emergency outlet, with the 6.8 kΩ in the outlet box.',
-          'Emergency outlet: AC 110 V, 15 A, grounded, with a red lamp above the box. Feeder SC1 22 mm² × 2C with an 8 mm² earth.',
+          'IM#2 4090-9001: 1/2 IDNet, 4–3 takes 電源插座故障 from the emergency outlet. IM#2 and its 6.8 kΩ sit on the module plate inside the integrated hydrant cabinet.',
+          'E-TYPE hydrant cabinet 埋入式消防箱: body 800 × 1300 × 220 mm, 2.0 mm steel, 91 sets for C1. Top left holds the 火警燈 lamp, the 火警發信機 manual station, the emergency phone and a 570 × 220 mm module plate with a terminal strip; top right is the 緊急電源插座 with NFB 1P × 2 and two outlets; the lower part holds valves, hoses and nozzles.',
+          'Emergency outlet: AC 110 V, 15 A, grounded, with two red indicator lamps on its door. Feeder SC1 22 mm² × 2C with an 8 mm² earth.',
           'The project file has no generator panel document, so there are no terminal numbers. ST, RN and FT here are the functions named on the drawing.'
         ]
       },
@@ -607,7 +625,7 @@
           '待機：市電供應，發電機自動待命，三組監視均為 6.8 kΩ。',
           '火警：總機鎖存 ALARM 並命令 IO 閉合 6–7，發電機盤收到「啟動點」後啟動。',
           '發電機運轉且電壓穩定：「運轉監視」閉合，IO 1–2 回報總機。',
-          '市電中斷：切換盤將發電機電源送至緊急電源插座 (及泵浦、排煙機、緊急昇降機)，消防人員於各層插座使用器具。',
+          '市電中斷：切換盤將發電機電源送至緊急電源插座 (及泵浦、排煙機、緊急昇降機)，消防人員開啟消防箱右上室使用插座。',
           '發電機啟動失敗或插座斷路器跳脫：IM#1 或 IM#2 回報故障，立即派員處理。',
           '火警解除且市電恢復：於總機復歸，6–7 開路，發電機空載冷卻後停止。'
         ],
@@ -615,7 +633,7 @@
           'Standby: mains on, the generator waits in automatic, all three supervised circuits read 6.8 kΩ.',
           'Fire: the FACP latches ALARM and has the IO close 6–7; the generator panel gets the 啟動點 command and cranks.',
           'The engine runs and the voltage settles: the 運轉監視 contact closes and IO 1–2 tells the FACP the generator is running.',
-          'Mains lost: the transfer switch sends generator power to the emergency outlets (and the pumps, smoke fans and firefighters\' elevator). Firefighters plug in their tools on each floor.',
+          'Mains lost: the transfer switch sends generator power to the emergency outlets (and the pumps, smoke fans and firefighters\' elevator). Firefighters open the top right compartment of the hydrant cabinet and plug in their tools.',
           'If the generator fails to start or the outlet breaker trips, IM#1 or IM#2 reports the fault to the FACP so someone can act at once.',
           'When the fire is out and mains is back, reset at the FACP: 6–7 opens and the generator cools down off load, then stops.'
         ]
@@ -623,11 +641,13 @@
       notes: {
         zh: [
           '發電機於市電中斷時亦自動啟動，無須等待火警命令；總機命令使其於停電前先行運轉。',
-          'IO 6–7 為乾接點，不可由總機送電至發電機盤；控制電源由發電機盤自備。'
+          'IO 6–7 為乾接點，不可由總機送電至發電機盤；控制電源由發電機盤自備。',
+          '第 34 頁圖面未註明端子排編號，本課 L、N、PE、FT1、FT2 為功能名稱。上室繪製比例較實物高，以便看清端子。'
         ],
         en: [
           'The generator also starts by itself on mains loss, without waiting for the fire alarm. The FACP command gets it running before the power fails.',
-          'Never send voltage from the FACP to the generator panel through IO 6–7: it is a dry contact and the generator panel supplies its own control voltage.'
+          'Never send voltage from the FACP to the generator panel through IO 6–7: it is a dry contact and the generator panel supplies its own control voltage.',
+          'Page 34 gives no numbers for the 端子排. L, N, PE, FT1 and FT2 here are function names. The top section is drawn taller than scale so the terminals are easy to see.'
         ]
       }
     },

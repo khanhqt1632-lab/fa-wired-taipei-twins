@@ -43,9 +43,9 @@
     - Hộp module: `TB1–2` SB vào, `TB3–4` SB về, `TB5–6` SCN, `TB7–8` SCM, `TB9–10` còi SDH, `TB11–12` đầu báo lửa SDD + `3.3kΩ`, `TB13–14` để trống, `TB15–16` van SDR, `TB17–18` công tắc áp lực SDP + `6.8kΩ`.
     - Tự xả khi có khói VÀ lửa, sau 30 s (cài mẫu). `放水停止` làm `RM 5-6` hở, cắt van điện từ.
 14. **CO₂ (`#11`, Bài 18)**: `4004R` xuất `故障 / 警報 / 釋放` qua `3× 4090-9001` + `6.8kΩ` tại tiếp điểm. IDC và SPM `3.3kΩ`, NAC `10kΩ`, RAC qua `2081-9046` đến van `VZ 887363` (24 VDC, 1,04 A). Hai vùng nhiệt 57 °C và 90 °C cùng báo mới xả, trễ 30 s (cài mẫu). Loa phòng nổ `SDEB05` nối tủ phát thanh, không nối NAC.
-15. **Bosch PA (`1131226` & `DS-26005`)**: 20 tủ Rack 41U (`C1: 9`, `D1: 11`), Amp `PRA-AD608` (600W + 600W dự phòng), `PLL-ZSP-TW` cưỡng bức dây `Z` 100V.
+15. **Bosch PA (`1131226` & `DS-26005-1`, Bài 19)**: 20 tủ Rack 41U (`C1: 9`, `D1: 11`). `RM 6-7` → `PLL-ZSP-TW` `FA1/COM`; `PRA-AD608` → `A/0`; `S / Z / 0` → chiết áp `LBC 1400/10` cọc `100V / 0V / E` (giữ cầu E, tháo cầu S) → 2 loa `LHM 0606/00`. Bình thường `Z = 0`, khi cháy `Z = S` (100 V). Cách chuyển Z suy ra từ sơ đồ mạch LBC 14x0 trang 156, cần Bosch xác nhận.
 16. **Gas (`9.HE THONG BAO CHAY GAS.dwg`, Bài 20)**: `NB701-GR2-U` nguồn `G`; `ALARM1` (NO) nối tiếp `TROUBLE` (NC) về `IO 1-2` + `6.8kΩ`; `IO 6-7` bật 瓦斯漏氣表示燈.
-17. **Máy phát (`#13`) và ổ cắm khẩn cấp (`#19`), Bài 21**: `IO 6-7` → 啟動點, `IO 1-2` ← 運轉監視, `IM#1` ← 故障監視, `IM#2` ← 電源插座故障, mỗi đường `6.8kΩ`. Ổ cắm AC 110 V 15 A, cáp `SC1`.
+17. **Máy phát (`#13`) và ổ cắm khẩn cấp (`#19`), Bài 21**: `IO 6-7` → 啟動點, `IO 1-2` ← 運轉監視, `IM#1` ← 故障監視, `IM#2` ← 電源插座故障, mỗi đường `6.8kΩ`. Ổ cắm AC 110 V 15 A, cáp `SC1`, nằm trong tủ chữa cháy tích hợp `E-TYPE` (`DS-24002-4` trang 34): ngăn trên trái có `IM#2` và 端子排, ngăn trên phải có `NFB 1P × 2` và 2 ổ cắm.
 18. **Đèn khẩn cấp, đèn lối ra, vô tuyến (`DS-24008-4`, `DS-24009-3`, Bài 22)**: không nối về FACP. Đèn: cáp `EM` 5,5 mm² × 2C + PE 2,0 mm². Vô tuyến: hộp đầu nối → bộ chia → cáp rò sóng `RFCX-FR 22D` → tải 50 Ω.
 
 Các bài 4, 5, 7, 8, 16–17, 18, 20, 21, 22 dùng chung `js/engine/field-kit.js`; mỗi bài có `js/data/<tên>-lesson.js` và `js/engine/<tên>-scene.js`.

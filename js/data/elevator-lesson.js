@@ -24,7 +24,7 @@
       controls: [
         toggle('fireInput', 'Tín hiệu cháy tại FACP', '總機火警輸入', 'FACP fire input'),
         toggle('liftCall', 'Có người gọi thang lên tầng 5', '5F 呼叫電梯', 'Someone calls the car to 5F'),
-        toggle('coversOpen', 'Mở nắp tủ thang xem cọc', '開啟電梯盤端子蓋', 'Open the controller terminal cover'),
+        toggle('coversOpen', 'Mở cửa tủ thang máy xem cọc', '開啟電梯控制盤門查看端子', 'Open the elevator controller door to see the terminals'),
         Kit.select('kitTrace', tr('Truy dây trên 3D', '追蹤 3D 配線', 'Trace 3D wiring'), [
           ['all', 'Tất cả dây', '全部線路', 'All wires'], ['bus', 'Vòng IDNet', 'IDNet 迴路', 'IDNet loop'],
           ['dry', 'Tiếp điểm khô 6–7 sang tủ thang', '乾接點 6–7 至電梯盤', 'Dry contact 6–7 to the controller']]),

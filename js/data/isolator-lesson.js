@@ -37,7 +37,7 @@
           ['short2', 'Chập đoạn 2 (ISO2–ISO3)', '第 2 段短路 (ISO2–ISO3)', 'Short in section 2 (ISO2–ISO3)'],
           ['open1', 'Đứt dây đoạn 1', '第 1 段斷線', 'Open wire in section 1'],
           ['pshort', 'Chập nguồn 24 V sau 4090-9117', '4090-9117 後端 24 V 短路', '24 V short after the 4090-9117']]),
-        toggle('coversOpen', 'Mở nắp che cọc', '開啟端子蓋', 'Open terminal covers'),
+        toggle('coversOpen', 'Mở mặt các hộp thiết bị xem cọc', '開啟各設備面蓋查看端子', 'Open the device covers to see the terminals'),
         Kit.select('kitTrace', tr('Truy dây trên 3D', '追蹤 3D 配線', 'Trace 3D wiring'), [
           ['all', 'Tất cả dây', '全部線路', 'All wires'],
           ['bus', 'IDNet từ tủ và về tủ', '總機往返 IDNet', 'IDNet to and from the panel'],

@@ -89,49 +89,7 @@
     },
     root.FAWired.atriumLesson(CH5),
     root.FAWired.co2Lesson(CH5),
-    {
-      id: 19, slug: 'bosch-pa-override', chapter: 6, chapterTitle: CH6,
-      title: { vi: '19. Tủ Truyền thanh Bosch PRAESENSA & Cưỡng bức Loa 3 dây 100V', zh: '19. Bosch PRAESENSA 廣播與 100V 三線式音量衰減器強制切替', en: '19. Bosch PRAESENSA PA & 3-Wire 100V Override' },
-      modules: ['PLL-FMCP-TW', 'PLL-ZSP-TW', 'PRA-AD608'],
-      sourceRef: '2. Tủ loa / 1131226 · DS-26005-1',
-      cableCode: 'PA', eolValue: 0, sceneType: 'bosch_pa',
-      summary: {
-        vi: 'Mô phỏng liên động từ Báo cháy sang Bosch PA: Tiếp điểm khô FA kích vào ngõ 24VDC (<2mA, >240ms) của PLL-ZSP-TW, tự động cắt nhạc nền BGM, cấp 100V lên dây Z cưỡng bức chiết áp LBC14x0 để phát âm lượng tối đa, và thử chuyển đổi dự phòng 600W trên PRA-AD608.',
-        zh: '模擬火警移報觸發 Bosch PLL-ZSP-TW (24VDC <2mA)，切斷背景音樂並將 100V 緊急訊號送入三線式 Z 端強制最大音量廣播，並測試 PRA-AD608 內建 600W 備援功放切換。',
-        en: 'FA trigger into Bosch PLL-ZSP-TW overrides BGM, drives 100V onto 3-wire attenuator terminal Z, and tests PRA-AD608 600W spare failover.'
-      },
-      defaults: { idnetOn: true, power24On: true, faTrigger: false, volLevel: 'muted', ampFault: false },
-      controls: [
-        { key: 'volLevel', type: 'select', label: { vi: 'Núm vặn Chiết áp tại phòng (LBC14x0)', zh: '現場音量衰減器旋鈕 (LBC14x0)', en: 'Wall Volume Attenuator' }, options: [
-          { value: 'muted', label: 'Đang vặn nhỏ / Tắt (0% BGM)' },
-          { value: 'half', label: 'Đang bật 50% BGM' }
-        ]},
-        { key: 'faTrigger', type: 'toggle', label: { vi: 'Tín hiệu Báo cháy kích PLL-ZSP-TW (火警移報)', zh: '火警移報觸發緊急廣播', en: 'FA Trigger to PLL-ZSP-TW' }, isAlarm: true },
-        { key: 'ampFault', type: 'toggle', label: { vi: 'Giả lập lỗi kênh Amp chính (Chuyển 600W Dự phòng)', zh: '模擬主功放故障 (自動切換 600W 備援)', en: 'Simulate Main Amp Fault (600W Spare)' } }
-      ],
-      terminalPairs: [
-        { id: 'w1', from: 'FA:RELAY', to: 'ZSP:FA_IN', code: 'L', label: 'Tiếp điểm FA -> PLL-ZSP-TW' },
-        { id: 'w2', from: 'ZSP:S(100V)', to: 'ATT:S', code: 'PA', label: 'S (100V) -> Chiết áp S' },
-        { id: 'w3', from: 'ZSP:0(COM)', to: 'ATT:0', code: 'PA', label: '0 (COM) -> Chiết áp 0' },
-        { id: 'w4', from: 'ZSP:Z(OVR)', to: 'ATT:Z', code: 'PA', label: 'Z (Cưỡng bức) -> Chiết áp Z' }
-      ],
-      specs: [
-        'Bosch PRA-AD608: 600W Class-D + sẵn 1 kênh 600W dự phòng nóng bên trong · Nguồn 48VDC từ PRA-MPS3',
-        'Cáp loa: PA 1.6mm × 2C/3C HR (380°C) · Loa 100V LHM0606/00 (6W / 1.67 kΩ)'
-      ],
-      sequence: [
-        'Bình thường: Dây Z không có điện 100V, người dùng chỉnh âm lượng nhạc nền qua chiết áp.',
-        'Khi có cháy: PLL-ZSP-TW đóng 100V vào dây Z -> Rơ-le trong chiết áp nối tắt thẳng vào loa 6W bất chấp núm vặn đang tắt!'
-      ],
-      notes: [
-        'Mỗi bộ khuếch đại PRA-AD604/608 đã tích hợp sẵn 1 kênh 600W dự phòng, tự chuyển đổi dưới 1 giây khi có lỗi.'
-      ],
-      goals: [
-        { id: 'g1', text: { vi: 'Vặn chiết áp về Tắt (0%) rồi kích Báo cháy để thấy dây Z cưỡng bức loa kêu 100%', zh: '將衰減器關至無聲後觸發火警，觀察 Z 線強制滿音量輸出', en: 'Mute attenuator then trigger FA to verify Z-wire 100% override' }, check: function (s) { return s.volLevel === 'muted' && s.faTrigger; } },
-        { id: 'g2', text: { vi: 'Thử lỗi kênh Amp chính để xem PRA-AD608 tự chuyển sang kênh 600W dự phòng', zh: '測試 PRA-AD608 主功放故障自動切換備援通道', en: 'Test PRA-AD608 automatic 600W spare failover' }, check: function (s) { return s.ampFault; } },
-        { id: 'g3', text: { vi: 'Khôi phục lỗi Amp và tắt báo cháy', zh: '復歸廣播系統', en: 'Restore normal BGM state' }, check: function (s) { return !s.ampFault && !s.faTrigger; } }
-      ]
-    },
+    root.FAWired.paLesson(CH6),
     root.FAWired.gasLesson(CH6),
     root.FAWired.generatorLesson(CH6),
     root.FAWired.emradioLesson(CH6)

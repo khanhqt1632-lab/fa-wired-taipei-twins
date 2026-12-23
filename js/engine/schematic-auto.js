@@ -63,7 +63,6 @@
       IR3: [L('Đầu báo lửa IR3', 'IR3 火焰探測器', 'IR3 flame detector'), ''],
       SOLENOID: [L('Van điện từ', '電磁閥', 'Solenoid valve'), L('Van xả nước', '一齊開放閥', 'Deluge valve')],
       PS: [L('Công tắc áp lực', '壓力開關', 'Pressure switch'), ''],
-      ZSP: ['Bosch PLL-FMCP', L('Bộ ưu tiên loa', '廣播強制插播', 'PA override')],
       ATT: [L('Chiết áp loa', '音量控制器', 'Volume attenuator'), '100 V'],
       GAS: [L('Đầu dò gas', '瓦斯偵測器', 'Gas detector'), ''],
       GASLAMP: [L('Đèn báo gas', '瓦斯警示燈', 'Gas warning lamp'), '24 VDC'],
