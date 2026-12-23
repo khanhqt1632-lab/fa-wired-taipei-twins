@@ -228,7 +228,7 @@
     var rawScore = totalChecks > 0 ? ((earnedPoints - wrongCount * 0.25) / totalChecks) * 100 : 100;
     var score = Math.max(0, Math.min(100, Math.round(rawScore)));
     var allComplete = matchedCount === reqs.length && wrongCount === 0 && eolOk;
-    if (lesson.sceneType === 'dual_dampers' || lesson.sceneType === 'alarm_valve' || lesson.sceneType === 'door_holder' || lesson.sceneType === 'fan_panel' || lesson.sceneType === 'pump_room' || lesson.sceneType === 'pbl' || lesson.sceneType === 'fire_shutter' || lesson.sceneType === 'multi_shutter' || lesson.detector) allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
+    if (lesson.kit || lesson.sceneType === 'dual_dampers' || lesson.sceneType === 'alarm_valve' || lesson.sceneType === 'door_holder' || lesson.sceneType === 'fan_panel' || lesson.sceneType === 'pump_room' || lesson.sceneType === 'pbl' || lesson.sceneType === 'fire_shutter' || lesson.sceneType === 'multi_shutter' || lesson.detector) allComplete = allComplete && !wireResults.some(function (r) { return r.wrongCable; });
     var allPerfect = allComplete && (lesson.eolValue > 0 || eolNum === 0);
 
     if (allPerfect) {
@@ -257,6 +257,7 @@
     if (lesson.sceneType === 'fire_shutter') overrides.shutterMissing = missingBranches;
     if (lesson.sceneType === 'multi_shutter') overrides.towerMissing = missingBranches;
     if (lesson.sceneType === 'dual_dampers') overrides.damperMissing = missingBranches;
+    if (lesson.kit) overrides.kitMissing = missingBranches;
     if (lesson.sceneType === 'alarm_valve') overrides.valveMissing = missingBranches;
     if (lesson.sceneType === 'door_holder') {
       overrides.holderMissing = missingBranches;
@@ -313,10 +314,19 @@
     );
     var parts = [];
     var detectorState = null, shutterState = null, tower = null, dampers = null, pumpRoom = null, fans = null, alarmValve = null, avMaths = null;
-    var doorHolder = null, dhMaths = null, screenLine = null;
+    var doorHolder = null, dhMaths = null, screenLine = null, kit = null, kitMaths = null;
     var relayEnergized = false;
     var loadActive = false;
 
+    if (lesson.kit) {
+      // Bài 4, 5, 7, 8, 16–17, 18, 20, 21, 22: FieldKit.evaluate (js/engine/field-kit.js và cảnh của từng bài)
+      var kr = root.FAWired.FieldKit.evaluate(lesson, s, idnetV, dcV);
+      kit = kr.state; sysState = kr.sysState; bannerClass = kr.bannerClass; bannerText = kr.bannerText;
+      parts = kr.parts; eolText = kr.eolText || eolText; loadActive = !!kr.loadActive; relayEnergized = !!kr.relayEnergized;
+      dcMa = kr.dcMa || 0; kitMaths = kr.maths; screenLine = kr.screenLine || null;
+      if (kr.idnetV != null) idnetV = kr.idnetV;
+      if (kr.dcV != null) dcV = kr.dcV;
+    }
     switch (lesson.sceneType) {
       case 'pbl': {
         loadActive = !!(s.lampWireOn && s.power24On);
@@ -909,7 +919,7 @@
           '接線錯誤：模組端子 5 (NC) 與 7 (NO) 接錯！請查看下方檢核報告。',
           'WIRING ERROR: Swapped Pin 5 (NC) and Pin 7 (NO) on module! Check report below.'
         );
-      } else if (wiringCheck.matchedCount < wiringCheck.totalRequired || !wiringCheck.eolOk || !!dampers || !!alarmValve || !!doorHolder) {
+      } else if (wiringCheck.matchedCount < wiringCheck.totalRequired || !wiringCheck.eolOk || !!dampers || !!alarmValve || !!doorHolder || !!kit) {
         sysState = 'TROUBLE'; bannerClass = 'trouble';
         bannerText = L(
           'CHƯA ĐẤU ĐỦ MẠCH (' + wiringCheck.matchedCount + '/' + wiringCheck.totalRequired + ' dây · Điểm ' + wiringCheck.score + '%): Hãy nối đủ chân ốc và lắp trở EOL.',
@@ -972,8 +982,9 @@
     }
     if (alarmValve) maths = avMaths;
     if (doorHolder) maths = dhMaths;
+    if (kitMaths) maths = [maths[0]].concat(kitMaths);
     return {
-      dampers: dampers, pumpRoom: pumpRoom, fans: fans, alarmValve: alarmValve, doorHolder: doorHolder, screenLine: screenLine, tower: tower, idnetV: idnetV, idnetMa: idnetMa, dcV: dcV, dcMa: dcMa,
+      dampers: dampers, pumpRoom: pumpRoom, fans: fans, alarmValve: alarmValve, doorHolder: doorHolder, kit: kit, screenLine: screenLine, tower: tower, idnetV: idnetV, idnetMa: idnetMa, dcV: dcV, dcMa: dcMa,
       eolText: eolText, sysState: sysState, bannerClass: bannerClass, bannerText: bannerText,
       parts: parts, maths: maths, detectorState: detectorState, shutterState: shutterState, relayEnergized: relayEnergized, loadActive: loadActive,
       cable: cable

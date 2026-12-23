@@ -107,6 +107,7 @@
     var y = distance * Math.sin(camPitch);
     var z = distance * Math.cos(camYaw) * Math.cos(camPitch);
     var center = detail ? detail.center.clone() : new THREE.Vector3(isPbl ? 1.86 * (1 - overview) : isDetector ? 0.25 : 0, isDetector ? 1.26 : isDamperBoard() ? 1.50 : 0.95, 0);
+    if (kitScene && !detail) center.set(kitView().cx - 0.07, kitView().cy, 0);
     center.add(panOffset);
     camera.position.set(x, y, z).add(center);
     camera.lookAt(center);
@@ -246,11 +247,17 @@
     if (onWireEventCb) onWireEventCb('connected', fromKey + ' ↔ ' + termKey, activeCableCode);
   }
 
+  var kitScene = '';
+  function kitView() { return root.FAWired.FieldKit.view(kitScene); }
   function isDamperBoard() {
-    return currentLessonSlug === 'dual-smoke-dampers' || currentLessonSlug === 'indoor-smoke-damper' || currentLessonSlug === 'fire-pump' || currentLessonSlug === 'smoke-exhaust-fan' || currentLessonSlug === 'sprinkler-waterflow' || currentLessonSlug === 'magnetic-door-lock';
+    return !!kitScene || currentLessonSlug === 'dual-smoke-dampers' || currentLessonSlug === 'indoor-smoke-damper' || currentLessonSlug === 'fire-pump' || currentLessonSlug === 'smoke-exhaust-fan' || currentLessonSlug === 'sprinkler-waterflow' || currentLessonSlug === 'magnetic-door-lock';
   }
 
   function damperOverviewDistance() {
+    if (kitScene) {
+      var v = kitView();
+      return Math.max(v.h * 1.243, v.w * 1.052 / camera.aspect) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    }
     return Math.max(4.25, 8.94 / camera.aspect) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   }
 
@@ -537,6 +544,7 @@
       EOLP: 'EOL ' + words('nút nhấn','開關','station') };
     if (root.FAWired.AlarmValveScene) Object.assign(names, root.FAWired.AlarmValveScene.pinNames(words));
     if (root.FAWired.DoorHolderScene) Object.assign(names, root.FAWired.DoorHolderScene.pinNames(words));
+    if (kitScene) Object.assign(names, root.FAWired.FieldKit.pinNames(kitScene));
     function pinName(key) {
       var parts = key.split(':');
       return (names[parts[0]] || parts[0]) + ' · ' + parts[1];
@@ -677,13 +685,13 @@
       });
     }
 
-    var hasEPS = lesson.sceneType !== 'em_exit' && (/^(P|S|SS|R|G|B|SCN)$/.test(lesson.cableCode) ||
+    var hasEPS = lesson.kit ? sourceList.some(function (ep) { return ep.dev === 'EPS'; }) : lesson.sceneType !== 'em_exit' && (/^(P|S|SS|R|G|B|SCN)$/.test(lesson.cableCode) ||
       sourceList.some(function (ep) { return ep.dev === 'EPS'; }));
     return {
       panel: sourceList.filter(function (ep) { return ep.dev === 'FACP' || ep.dev === 'FA'; }),
       eps: hasEPS, epsPins: sourceList.filter(function (ep) { return ep.dev === 'EPS'; }),
       other: sourceList.filter(function (ep) { return !['FACP', 'FA', 'EPS'].includes(ep.dev); }),
-      fieldStrip: !['pbl', 'fire_shutter', 'multi_shutter', 'dual_dampers', 'pump_room', 'fan_panel', 'alarm_valve', 'door_holder', 'detector_loop'].includes(lesson.sceneType) && fieldList.length > 0,
+      fieldStrip: !lesson.kit && !['pbl', 'fire_shutter', 'multi_shutter', 'dual_dampers', 'pump_room', 'fan_panel', 'alarm_valve', 'door_holder', 'detector_loop'].includes(lesson.sceneType) && fieldList.length > 0,
       fields: fieldList, modules: modList
     };
   }
@@ -693,6 +701,7 @@
     if (currentLessonSlug !== lesson.slug) {
       lerpState = {};
       currentLessonSlug = lesson.slug;
+      kitScene = lesson.kit ? lesson.sceneType : '';
       resetView();
     }
 
@@ -710,12 +719,20 @@
     var isShutter = lesson.sceneType === 'fire_shutter' || !!tower;
     // Lesson 12 wire standard (docs/QUY_TAC_HIEN_THI_DAY_3D.md): flat orthogonal routes, rounded bends,
     // fanned leads at shared screws and Z bridges where unconnected wires cross.
-    var pumpRoom = sim.pumpRoom, fans = sim.fans, board12 = !!(sim.dampers || pumpRoom || fans || sim.alarmValve || sim.doorHolder);
+    var pumpRoom = sim.pumpRoom, fans = sim.fans, board12 = !!(sim.dampers || pumpRoom || fans || sim.alarmValve || sim.doorHolder || sim.kit);
     // Bài 9 (alarm_valve, js/engine/alarm-valve-scene.js) và Bài 6 (door_holder, js/engine/door-holder-scene.js)
     // dùng bảng gá và vị trí thiết bị chuẩn như Bài 12; mô phỏng, dây và mô hình hiện trường nằm trong module riêng.
-    var av = sim.alarmValve || sim.doorHolder, bench = sim.dampers || av;
-    var AVS = sim.doorHolder ? root.FAWired.DoorHolderScene : root.FAWired.AlarmValveScene;
-    var avTrace = sim.doorHolder ? state.holderTrace : state.valveTrace;
+    // Các bài dựng lại (lesson.kit) dùng chung js/engine/field-kit.js: cảnh riêng của từng bài và đường dây tự tìm.
+    var Kit = root.FAWired.FieldKit, kitBoard = sim.kit ? kitView() : null;
+    var av = sim.alarmValve || sim.doorHolder || sim.kit, bench = sim.dampers || av;
+    var AVS = sim.kit ? { route: function (a, b) { return a && b ? [a, b] : null; }, endpoint: function (key, peer, field) {
+      // Cầu đấu hai mặt: dây vào mặt nào gần thiết bị ở đầu kia hơn.
+      var right = field.terminalSides[key], other = cableEntries[peer] || screwMap[peer];
+      if (!right || !other) return null;
+      var r = right.getWorldPosition(new THREE.Vector3()), l = screwMap[key];
+      return Math.abs(other.x - r.x) < Math.abs(other.x - l.x) ? r : l;
+    } } : sim.doorHolder ? root.FAWired.DoorHolderScene : root.FAWired.AlarmValveScene;
+    var avTrace = sim.kit ? state.kitTrace : sim.doorHolder ? state.holderTrace : state.valveTrace;
     var flatStyle = board12 || !!lesson.detector || isShutter;
     detailTargets = {};
     detailCables = [];
@@ -728,9 +745,9 @@
 
     benchSlab.visible = !lesson.detector && !isShutter && !board12;
     if (lesson.detector || isShutter || board12) {
-      var board = new THREE.Mesh(new THREE.BoxGeometry(board12 ? 8.50 : 7.68, 3.42, 0.12),
+      var board = new THREE.Mesh(new THREE.BoxGeometry(kitBoard ? kitBoard.w : board12 ? 8.50 : 7.68, kitBoard ? kitBoard.h : 3.42, 0.12),
         new THREE.MeshStandardMaterial({ color: flatStyle ? 0x657583 : 0xadb8c1, metalness: 0.32, roughness: 0.67 }));
-      board.position.set(0.07, 1.51, -0.46);
+      board.position.set(kitBoard ? kitBoard.cx : 0.07, kitBoard ? kitBoard.cy : 1.51, -0.46);
       board.add(new THREE.LineSegments(new THREE.EdgesGeometry(board.geometry), new THREE.LineBasicMaterial({ color: 0x687784 })));
       benchGroup.add(board);
     }
@@ -743,7 +760,9 @@
     }
 
     // 1. Left Source Panel (4100ES or AC DB + optional EPS)
-    if (lesson.sceneType === 'em_exit') {
+    if (lesson.noFacp) {
+      // Hệ không nối về tủ báo cháy (Bài 22): nguồn do cảnh của bài tự dựng.
+    } else if (lesson.sceneType === 'em_exit') {
       var db = M.buildDB(state.acMainsOn !== false);
       db.position.set(-2.75, 0, -0.15);
       benchGroup.add(db);
@@ -789,6 +808,11 @@
         // Lesson 10: one column as drawn in 4. SO DO DAU DAY PHONG BOM (IO#1, IO#2, IM#1, IM#2 top to bottom).
         built.group.scale.setScalar(0.74);
         built.group.position.set(-1.10, { IO1: 2.72, IO2: 1.82, IM1: 0.98, IM2: 0.26 }[mInfo.dev] || 1.5, 0);
+        flat.align(built.group, built.screws[0].mesh, flat.plane);
+      } else if (sim.kit) {
+        var pose = Kit.modulePose(lesson.sceneType, mInfo.dev);
+        built.group.scale.setScalar(pose[2]);
+        built.group.position.set(pose[0], pose[1], 0);
         flat.align(built.group, built.screws[0].mesh, flat.plane);
       } else if (bench) {
         built.group.scale.setScalar(0.86);
@@ -875,7 +899,7 @@
     if (detailId && !detailTargets[detailId]) resetView();
     else updateDetailToolbar();
 
-    if (state.facpOpen && lesson.sceneType !== 'em_exit') {
+    if (state.facpOpen && lesson.sceneType !== 'em_exit' && !lesson.noFacp) {
       panelEndpoints.forEach(function (ep, i) {
         if (wireMode && !customWires.some(function (wire) { return wire.from === ep.key || wire.to === ep.key; })) return;
         var pin = screwMap[ep.key], entry = cableEntries[ep.key];
@@ -1117,6 +1141,20 @@
       });
     }
 
+    if (sim.kit) {
+      var kitRoutes = Kit.routeAll(lesson, endpoint, Kit.standardRects(lesson.sceneType, topo).concat(field.rects),
+        Object.keys(screwMap).filter(function (k) { return !cableEntries[k]; }).map(function (k) { return screwMap[k]; }), Kit.bounds(lesson.sceneType));
+      flatRoutes.forEach(function (r) {
+        if (r.options.internal) return;
+        var path = kitRoutes[r.wire.id];
+        if (!path) {
+          // Dây học viên nối ngoài sơ đồ chuẩn: đi ngang, dọc, ngang.
+          var mid = (r.start.x + r.end.x) / 2;
+          path = [[r.start.x, r.start.y], [mid, r.start.y], [mid, r.end.y], [r.end.x, r.end.y]];
+        }
+        r.points = Kit.points3D(path, r.start, r.end, flat.plane);
+      });
+    }
     if (flatStyle) {
       // The short 10 kΩ leads inside an open shutter cabinet start on the same screw as the field wire:
       // they are not crossings, so they skip the bridge planner.
@@ -1150,6 +1188,7 @@
     if (board12) {
       calloutAnchors.splice(1,2);
       calloutAnchors[0].pos.set(-3.50, 2.72, 0);
+      if (lesson.noFacp) calloutAnchors = [];
     } else if (tower) {
       calloutAnchors.splice(1, 2,
         { label: '4090-9118 IO', pos: new THREE.Vector3(-0.71, 1.62, 0.12) },

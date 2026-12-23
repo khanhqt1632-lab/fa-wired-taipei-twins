@@ -34,8 +34,10 @@
   var ROW = 22, HEAD = 36, PAD_B = 10, GAP_Y = 28, MARGIN = 18, TRACK = 9, CH_MIN = 34, STUB = 12;
 
   function deviceTitle(dev, lesson) {
+    var own = lesson && lesson.kit && root.FAWired.FieldKit.titles(lesson.sceneType, dev);
+    if (own) return own;
     var M = root.FAWired.StageModels;
-    var mod = /^(IM|IO|RM|MM|ISO|SRP)(\d*)$/.exec(dev);
+    var mod = /^(IM|IO|RM|MM|ISO)(\d*)$/.exec(dev);
     if (mod && M && M.PIN_DEFS[mod[1]]) return [M.PIN_DEFS[mod[1]].model + ' · ' + mod[1] + (mod[2] || ''), L('Module địa chỉ', '定址模組', 'Addressable module')];
     var names = {
       FACP: ['4100ES FACP', L('Tủ trung tâm', '火警總機', 'Fire alarm panel')],
@@ -78,7 +80,7 @@
     var M = root.FAWired.StageModels;
     var rest = ep.raw.indexOf(':') >= 0 ? ep.raw.slice(ep.raw.indexOf(':') + 1) : ep.raw;
     if (ep.kind === 'module') {
-      var mod = /^(IM|IO|RM|MM|ISO|SRP)/.exec(ep.dev);
+      var mod = /^(IM|IO|RM|MM|ISO)/.exec(ep.dev);
       var def = mod && M.PIN_DEFS[mod[1]];
       var m = /^(\d+)(?:\(([^)]*)\))?(.*)$/.exec(rest);
       if (m) {
@@ -120,7 +122,7 @@
       e.a.links.push(e); e.b.links.push(e);
       edges.push(e);
     });
-    return { devices: Array.from(devices.values()), pins: pins, edges: edges };
+    return { lesson: lesson, devices: Array.from(devices.values()), pins: pins, edges: edges };
   }
 
   function layer(g) {
@@ -134,10 +136,15 @@
       (adj.get(A) || adj.set(A, []).get(A)).push(B);
       (adj.get(B) || adj.set(B, []).get(B)).push(A);
     });
-    while (queue.length) {
-      var d = queue.shift();
-      (adj.get(d) || []).forEach(function (n) { if (n.col > d.col + 1) { n.col = d.col + 1; queue.push(n); } });
+    function spread() {
+      while (queue.length) {
+        var d = queue.shift();
+        (adj.get(d) || []).forEach(function (n) { if (n.col > d.col + 1) { n.col = d.col + 1; n.feeder = d; queue.push(n); } });
+      }
     }
+    spread();
+    // Kit lessons can hold a second system with no wire to the first: lay it out from its own first device.
+    if (g.lesson && g.lesson.kit) g.devices.forEach(function (d) { if (d.col === Infinity) { d.col = 0; queue.push(d); spread(); } });
     g.devices.forEach(function (d) { if (d.col === Infinity) d.col = 0; });
     // Field devices always sit to the right of the module / terminal block that drives them
     for (var pass = 0; pass < 6; pass++) {
@@ -147,6 +154,10 @@
           var f = pr[0], m = pr[1];
           if (f.kind === 'field' && (m.kind === 'module' || /^DOM/.test(m.id)) && !/^DOM/.test(f.id) && f.col <= m.col) { f.col = m.col + 1; moved = true; }
         });
+      });
+      // Kit lessons: a panel pushed to the right takes the devices it feeds along.
+      if (g.lesson && g.lesson.kit) g.devices.forEach(function (d) {
+        if (d.kind === 'field' && d.feeder && d.feeder.kind === 'field' && d.col <= d.feeder.col) { d.col = d.feeder.col + 1; moved = true; }
       });
       if (!moved) break;
     }
@@ -170,7 +181,7 @@
       var through = all.filter(function (p) { return p.left && p.right; });
       d.leftPins = through.concat(all.filter(function (p) { return p.left && !p.right; }));
       d.rightPins = through.concat(all.filter(function (p) { return p.right && !p.left; }));
-      var title = deviceTitle(d.id, null);
+      var title = deviceTitle(d.id, g.lesson);
       d.title = title[0]; d.subtitle = title[1];
       if (d.eol) d.subtitle = (d.subtitle ? d.subtitle + ' · ' : '') + d.eol;
       var lw = Math.max.apply(null, [0].concat(d.leftPins.map(function (p) { return textWidth(p.label, 10.5); })));
@@ -445,14 +456,15 @@
     // Device boxes
     g.devices.forEach(function (d) {
       var isField = d.kind === 'field', isModule = d.kind === 'module';
-      var stroke = isModule ? '#f59e0b' : (isField && active ? '#ef4444' : '#475569');
+      var kit = sim.kit, relayOn = kit ? !!(kit.relays || {})[d.id] : sim.relayEnergized;
+      var stroke = isModule ? '#f59e0b' : (isField && (kit ? (kit.live || {})[d.id] : active) ? '#ef4444' : '#475569');
       out.push('<g class="hiw-auto-device">');
       out.push('<rect x="' + d.x + '" y="' + d.y + '" width="' + d.w + '" height="' + d.h + '" rx="7" fill="' + (isModule ? '#111a2c' : '#16223a') + '" stroke="' + stroke + '" stroke-width="1.4"/>');
       out.push('<text x="' + (d.x + d.w / 2) + '" y="' + (d.y + 15) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + (isModule ? '#fbbf24' : '#f1f5f9') + '">' + esc(d.title) + '</text>');
       var sub = d.subtitle;
       if (d.id === 'FACP') sub = sim.sysState || sub;
-      if (isModule && d.pins.has(d.id + ':6')) sub = sim.relayEnergized ? L('Rơ-le: 6–7 đóng', '繼電器：6–7 閉合', 'Relay: 6–7 closed') : L('Rơ-le: 6–5 đóng', '繼電器：6–5 閉合', 'Relay: 6–5 closed');
-      var subColor = d.id === 'FACP' ? (sim.sysState === 'ALARM' ? '#f87171' : sim.sysState === 'TROUBLE' ? '#facc15' : '#4ade80') : (isModule && sim.relayEnergized ? '#fca5a5' : '#94a3b8');
+      if (isModule && d.pins.has(d.id + ':6')) sub = relayOn ? L('Rơ-le: 6–7 đóng', '繼電器：6–7 閉合', 'Relay: 6–7 closed') : L('Rơ-le: 6–5 đóng', '繼電器：6–5 閉合', 'Relay: 6–5 closed');
+      var subColor = d.id === 'FACP' ? (sim.sysState === 'ALARM' ? '#f87171' : sim.sysState === 'TROUBLE' ? '#facc15' : '#4ade80') : (isModule && relayOn ? '#fca5a5' : '#94a3b8');
       if (sub) out.push('<text x="' + (d.x + d.w / 2) + '" y="' + (d.y + 28) + '" text-anchor="middle" font-size="9.5" fill="' + subColor + '">' + esc(sub) + '</text>');
       // through-terminals (domino style): draw the internal link
       d.leftPins.forEach(function (p, i) {
@@ -495,7 +507,7 @@
     } else {
       g.edges.forEach(function (e) {
         var color = cableColor(e.wire);
-        var flow = active && e.wire.code !== 'L' && luminance(color) < 0.6 && /d62732/i.test(color);
+        var flow = sim.kit ? !!sim.kit.branches[e.wire.branch] && e.wire.code !== 'L' : active && e.wire.code !== 'L' && luminance(color) < 0.6 && /d62732/i.test(color);
         wires.push(wireMarkup(e.path.d, color, e.net, flow ? 'hiw-net-live' : '', (e.wire.label || (e.wire.from + ' → ' + e.wire.to)) + ' · Line ' + e.wire.code));
       });
     }

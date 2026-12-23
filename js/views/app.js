@@ -11,7 +11,10 @@
   var schematicViewport;
 
   // Bài tạm khóa do chưa đủ thông tin. Muốn mở lại bài nào thì xóa số bài đó khỏi danh sách này.
-  var LOCKED_LESSON_IDS = [4, 5, 7, 8, 16, 17, 18, 20, 21, 22];
+  var LOCKED_LESSON_IDS = [];
+  // Bài 17 cũ đã gộp vào Bài 16 (câu 1, CAU_HOI_BAI_16): liên kết cũ vẫn mở đúng bài.
+  var MOVED_SLUGS = { 'atrium-deluge-zone': 'atrium-panel-link' };
+  function lessonNumber(l) { return l.numberLabel || l.id; }
   function isLocked(lesson) { return !!lesson && LOCKED_LESSON_IDS.indexOf(lesson.id) >= 0; }
   function firstOpenLesson() {
     for (var i = 0; i < LESSONS.length; i++) if (!isLocked(LESSONS[i])) return LESSONS[i];
@@ -38,6 +41,7 @@
   var damperTimers = {};
   var shutterTravelTimer = null;
   var towerTimers = [null, null];
+  var kitTimer = null;
   var completedGoals = {};
   try {
     completedGoals = JSON.parse(localStorage.getItem('fawired_goals_v1') || '{}');
@@ -48,6 +52,7 @@
   }
 
   function getLessonBySlug(slug) {
+    slug = MOVED_SLUGS[slug] || slug;
     for (var i = 0; i < LESSONS.length; i++) {
       if (LESSONS[i].slug === slug) return isLocked(LESSONS[i]) ? firstOpenLesson() : LESSONS[i];
     }
@@ -61,6 +66,8 @@
     shutterTravelTimer = null;
     towerTimers.forEach(clearTimeout);
     towerTimers = [null, null];
+    if (kitTimer) clearTimeout(kitTimer.timer);
+    kitTimer = null;
     currentLesson = getLessonBySlug(slug);
     if (schematicViewport) schematicViewport.reset();
     state = Object.assign({ facpOpen: false, detectorTrace: 'bus', traceWire: '' }, currentLesson.defaults);
@@ -121,14 +128,14 @@
         if (isLocked(l)) {
           html += '<button class="hiw-lesson-item locked" disabled aria-disabled="true" title="' + I18n.t('lessonLocked') + '" data-slug="' + l.slug + '">';
           html += '<span class="hiw-lesson-num">🔒</span>';
-          html += '<span class="hiw-lesson-meta"><span class="hiw-lesson-name">' + l.id + '. ' + I18n.pick(l.title).replace(/^\d+\.\s*/, '') + '</span>';
+          html += '<span class="hiw-lesson-meta"><span class="hiw-lesson-name">' + l.id + '. ' + I18n.pick(l.title).replace(/^\d+(–\d+)?\.\s*/, '') + '</span>';
           html += '<span class="hiw-lesson-lock-note">' + I18n.t('lessonLocked') + '</span>';
           html += '</span></button>';
           return;
         }
         html += '<button class="hiw-lesson-item ' + (isActive ? 'active ' : '') + (isDone ? 'completed' : '') + '" data-slug="' + l.slug + '">';
-        html += '<span class="hiw-lesson-num">' + (isDone ? '✓' : l.id) + '</span>';
-        html += '<span class="hiw-lesson-meta"><span class="hiw-lesson-name">' + I18n.pick(l.title).replace(/^\d+\.\s*/, '') + '</span>';
+        html += '<span class="hiw-lesson-num">' + (isDone ? '✓' : lessonNumber(l)) + '</span>';
+        html += '<span class="hiw-lesson-meta"><span class="hiw-lesson-name">' + I18n.pick(l.title).replace(/^\d+(–\d+)?\.\s*/, '') + '</span>';
         html += '<span class="hiw-lesson-tags">' + l.modules.slice(0, 3).map(function (m) { return '<span class="hiw-mod-tag">' + m + '</span>'; }).join('') + '</span>';
         html += '</span></button>';
       });
@@ -190,6 +197,7 @@
     var reset = container.querySelector('[data-panel-reset]');
     if (reset) reset.onclick = function () {
       state.panelLatched = false; state.manualInitiated = false;
+      Object.assign(state, currentLesson.resetState || {});
       renderAll();
     };
     container.querySelectorAll('.hiw-seg button').forEach(function (btn) {
@@ -270,7 +278,7 @@
         '<div class="hiw-quick-group"><label>' + I18n.t('cableTypeLabel') + '</label><select id="wire-cable-select" class="hiw-select-sm">' +
         codes.map(function (c) { return '<option value="' + c + '" ' + (c === selectedCableCode ? 'selected' : '') + '>Line ' + c + '</option>'; }).join('') +
         '</select></div>',
-        (currentLesson.sceneType === 'dual_dampers' || currentLesson.sceneType === 'pump_room' || currentLesson.sceneType === 'fan_panel' || currentLesson.sceneType === 'alarm_valve' || currentLesson.sceneType === 'door_holder' || currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter') ? '' : '<div class="hiw-quick-group"><label>' + I18n.t('eolSelectLabel') + '</label><select id="wire-eol-select" class="hiw-select-sm">' +
+        (currentLesson.kit || currentLesson.sceneType === 'dual_dampers' || currentLesson.sceneType === 'pump_room' || currentLesson.sceneType === 'fan_panel' || currentLesson.sceneType === 'alarm_valve' || currentLesson.sceneType === 'door_holder' || currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter') ? '' : '<div class="hiw-quick-group"><label>' + I18n.t('eolSelectLabel') + '</label><select id="wire-eol-select" class="hiw-select-sm">' +
         eols.map(function (eo) { return '<option value="' + eo.val + '" ' + (Number(wireEol) === eo.val ? 'selected' : '') + '>' + eo.text + '</option>'; }).join('') +
         '</select></div>',
         '<button class="hiw-action-btn" id="btn-auto-wire">⚡ ' + I18n.t('autoWire') + '</button>',
@@ -389,6 +397,17 @@
       });
     }
     if (sim.pumpRoom) state.panelLatched = sim.pumpRoom.latched;
+    if (sim.kit) {
+      // Bài dựng lại: tủ chốt báo cháy (và các chốt riêng của cảnh); cảnh có diễn biến theo thời gian trả về bước kế tiếp.
+      Object.assign(state, sim.kit.latch || {});
+      var step = sim.kit.next;
+      if (!kitTimer || !step || kitTimer.id !== step.id) {
+        if (kitTimer) clearTimeout(kitTimer.timer);
+        kitTimer = step ? { id: step.id, timer: setTimeout(function () {
+          kitTimer = null; Object.assign(state, step.set); renderAll();
+        }, step.ms) } : null;
+      }
+    }
     if (sim.alarmValve) state.panelLatched = sim.alarmValve.latched;
     if (sim.doorHolder) {
       // Bài 6: FACP chốt tín hiệu cháy đến khi Reset; cánh đã nhả thì giữ đóng đến khi người đẩy lại vào hít.
@@ -432,7 +451,7 @@
     }
 
     // HUD
-    document.getElementById('hud-lesson-badge').textContent = 'CH' + currentLesson.chapter + ' · #' + currentLesson.id;
+    document.getElementById('hud-lesson-badge').textContent = 'CH' + currentLesson.chapter + ' · #' + lessonNumber(currentLesson);
     document.getElementById('hud-lesson-title').textContent = I18n.pick(currentLesson.title);
     document.getElementById('hud-idnet').textContent = 'IDNet ' + sim.idnetV + 'V' + (sim.dampers ? '' : ' · ' + sim.idnetMa.toFixed(1) + ' mA');
     document.getElementById('hud-dc').textContent = sim.dcV + 'VDC' + (sim.dampers ? '' : ' · ' + sim.dcMa + ' mA');
@@ -493,8 +512,7 @@
     document.getElementById('overview-notes').innerHTML = I18n.lessonArr(currentLesson, 'notes').map(function (n) { return '<li>' + n + '</li>'; }).join('');
 
     // Footer Prev/Next
-    var idx = LESSONS.indexOf(currentLesson);
-    document.getElementById('footer-lesson-counter').textContent = I18n.t('lessonOf').replace('{n}', idx + 1).replace('{total}', LESSONS.length);
+    document.getElementById('footer-lesson-counter').textContent = I18n.t('lessonOf').replace('{n}', lessonNumber(currentLesson)).replace('{total}', LESSONS[LESSONS.length - 1].id);
     document.getElementById('btn-prev-lesson').disabled = !stepOpenLesson(currentLesson, -1);
     document.getElementById('btn-next-lesson').disabled = !stepOpenLesson(currentLesson, 1);
 
@@ -643,7 +661,7 @@
         wireEol = 0;
         state.facpOpen = true;
         if (currentLesson.sceneType === 'pbl') state.coverOpen = true;
-        if (currentLesson.sceneType === 'dual_dampers' || currentLesson.sceneType === 'pump_room' || currentLesson.sceneType === 'fan_panel' || currentLesson.sceneType === 'alarm_valve' || currentLesson.sceneType === 'door_holder') state.coversOpen = true;
+        if (currentLesson.kit || currentLesson.sceneType === 'dual_dampers' || currentLesson.sceneType === 'pump_room' || currentLesson.sceneType === 'fan_panel' || currentLesson.sceneType === 'alarm_valve' || currentLesson.sceneType === 'door_holder') state.coversOpen = true;
         if (currentLesson.sceneType === 'fire_shutter' || currentLesson.sceneType === 'multi_shutter') state.shutterPanelOpen = true;
       }
       this.classList.toggle('active', wireMode);

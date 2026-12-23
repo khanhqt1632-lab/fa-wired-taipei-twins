@@ -142,6 +142,9 @@
   pair('DELUGE', 'SDH', 'Điều khiển còi hệ xả nước', 'Deluge buzzer control', '1.6 mm² × 2C', hr, 9.01, black);
   pair('DELUGE', 'SDP', 'Công tắc áp lực', 'Pressure switch wiring', '1.6 mm² × 2C', hr, 9.01, black);
   entry('DELUGE', 'E-PUMP', 'Điều khiển bơm xả nước', 'Deluge pump control', '1.6 mm² × 8C', hr, 9.01, eight, 'Đỏ / đen / lục / lam / xám / vàng / cam / trắng');
+  // Bài 22 · cáp đồng trục của hệ vô tuyến PCCC (DS-24009-3).
+  entry('RADIO', 'HFC', 'Cáp đồng trục nối thiết bị vô tuyến', 'Radio coaxial feeder', 'HFC-FR 12D / LHF-FR 22D · 50 Ω', 'FR coax', null, [black], { vi: 'Vỏ đen', zh: '黑色外被', en: 'Black jacket' }, 'DS-24009-3', '無線電同軸電纜');
+  entry('RADIO', 'LCX', 'Cáp đồng trục rò sóng', 'Leaky coaxial cable', 'LS RFCX-FR 22D 7/8" · 50 Ω', 'FR coax', null, [black], { vi: 'Vỏ đen', zh: '黑色外被', en: 'Black jacket' }, 'DS-24009-3', '洩波同軸電纜');
   var aliases = { 'E-T': 'PA-T', 'E-MM': 'MM-FIBER', LT: 'LT-WHITE', 'E-LT': 'LT-WHITE', 'SB/SA': 'SB', 'SDR/SDD': 'SDR' };
   ['L','L1','PL','F','P','R','R1','G','G1','B','S','SS','SS1','MS','MS1','T1','Z','AB','PA','LT1','LT2','LT3','SA','SB','SCM','SCN','SAT','SDR','SDD','SDH','SDP'].forEach(function (code) {
     aliases['E-' + code] = code;

@@ -59,23 +59,6 @@
       lessonSlug: 'horn-strobe'
     },
     {
-      id: '4004r', model: 'Simplex 4004R', brand: 'Simplex', category: 'panel',
-      name: { vi: 'Tủ điều khiển xả khí CO2 tự động 2 vùng (Cross-Zone)', zh: '4004R 二氧化碳氣體滅火控制主機', en: '4004R Suppression Release Control Panel' },
-      specs: {
-        vi: 'UL/FM · 24 VDC · 2 vùng đầu báo nhiệt 135°F/194°F (Cross-Zone) · Còi, đèn báo xả, tiếp điểm chuyển mạch',
-        zh: 'UL/FM 認證 · 24 VDC · 雙迴路 135°F/194°F Cross-Zone 偵測 · 警報與釋放移報接點',
-        en: 'UL/FM listed · 24 VDC · Dual-zone 135°F/194°F Cross-Zone detection · Release & status transfer contacts'
-      },
-      pinout: {
-        vi: 'IDC1/IDC2 (3.3kΩ EOL), Ngõ ra van xả, 3 tiếp điểm khô Lỗi/Báo động/Đã xả',
-        zh: 'IDC1/IDC2 (3.3kΩ EOL)、電磁閥釋放輸出、故障/警報/釋放三組乾接點',
-        en: 'IDC1/IDC2 (3.3kΩ EOL), Release Solenoid Out, Trouble/Alarm/Released Dry Contacts'
-      },
-      eol: { vi: '3.3 kΩ (IDC) · 6.8 kΩ (trên 3× 4090-9001 giám sát)', zh: '3.3 kΩ (IDC) · 6.8 kΩ (3顆 4090-9001 移報)', en: '3.3 kΩ (IDC) · 6.8 kΩ (on 3× 4090-9001 monitors)' },
-      source: '16. DS-25002-4 / TT-2506068 p.13',
-      lessonSlug: 'co2-suppression'
-    },
-    {
       id: '4090-9001', image: 'assets/devices/4090-9001.webp', model: '4090-9001 (IM)', brand: 'Simplex', category: 'module',
       name: { vi: 'Module giám sát ngõ vào địa chỉ (Supervised IAM)', zh: '監視模組 4090-9001 (IM)', en: 'Supervised Individual Addressable Module (IAM)' },
       specs: {
@@ -183,23 +166,6 @@
       lessonSlug: 'horn-strobe'
     },
     {
-      id: '4090-9005', model: '4090-9005 (SRP)', brand: 'Simplex', category: 'module',
-      name: { vi: 'Module kích hoạt & giám sát van điện từ xả nước (SRP)', zh: '放水釋放監視模組 4090-9005 (SRP)', en: 'Suppression Release Peripheral (SRP)' },
-      specs: {
-        vi: 'Cấp nguồn 24VDC riêng (SCN 2.0mm×2C FR, max 100m) + IDNet SB · Giám sát cuộn coil van điện từ',
-        zh: '專用 24VDC 電源 (SCN 2.0mm×2C FR, 限 100m) + IDNet SB · 全時監視電磁閥線圈',
-        en: 'Dedicated 24VDC feed (SCN 2.0mm×2C FR, max 100m) + IDNet SB · Supervises deluge solenoid coil'
-      },
-      pinout: {
-        vi: 'IDNet (SB) | 24VDC (SCN) | Ngõ ra van điện từ SDR (TB 13-14 trong hộp 放水模組箱)',
-        zh: 'IDNet (SB) | 24VDC (SCN) | 電磁閥釋放輸出 SDR (放水模組箱 TB 13-14)',
-        en: 'IDNet (SB) | 24VDC (SCN) | Solenoid Release Output SDR (TB 13-14 in Deluge Box)'
-      },
-      eol: { vi: 'Diode/Resistor giám sát tại cuộn coil van điện từ', zh: '電磁閥線圈並聯專用監視二極體/電阻組', en: 'Supervisory diode/resistor across solenoid coil' },
-      source: '13.放水型資料 / SIMPLEX 1010906.pdf',
-      lessonSlug: 'atrium-deluge-zone'
-    },
-    {
       id: '4090-9120', model: '4090-9120 (6-PT)', brand: 'Simplex', category: 'module',
       name: { vi: 'Module đa điểm 6 ngõ (4 vào T-Sense + 2 Rơ-le Form-C)', zh: '六點監視控制模組 4090-9120', en: 'Six Point I/O Module (4 Inputs / 2 Relays)' },
       specs: {
@@ -285,13 +251,6 @@
       eol: '3.3 kΩ · L1',
       source: '4. DAU BAO.pdf (3-118–3-119) · 3.1 SO DO DAU DAY DAU BAO NHIET.dwg',
       lessonSlug: 'zam-conventional'
-    },
-    {
-      id: 'nb701-gr2-u', model: 'NB701-GR2-U', brand: 'Wizmart', category: 'sensor',
-      name: { vi: 'Đầu dò rò khí đốt', zh: '瓦斯漏氣探測器', en: 'Combustible Gas Leak Detector' },
-      specs: '12–24 VDC · Ø102 × 40.5 mm · ≥85 dB @ 3 m',
-      source: '4.2 DAU BAO.pdf (3-143–3-145)',
-      lessonSlug: 'gas-leak-detector'
     },
     {
       id: '4081-eols', image: 'assets/devices/4081-eols.webp', model: '4081-9002 / 9004 / 9008', brand: 'Simplex', category: 'sensor',
@@ -405,19 +364,6 @@
       source: 'DS-25001-2 · PUMPSET.pdf', lessonSlug: 'fire-pump'
     },
     {
-      id: 'horn-strobe', model: 'HRL / SSM24-6', brand: 'System Sensor', category: 'field',
-      name: { vi: 'Còi đèn chớp báo cháy (聲光警報) & Chuông 6 inch', zh: '聲光警報器 HRL / 6吋警鈴 SSM24-6', en: 'Audio/Visual Horn Strobe & 6" Alarm Bell' },
-      specs: {
-        vi: '24 VDC (S/SS Line từ EPS) · Cấp kích hoạt qua tiếp điểm NO (6-7) của 4090-9002 (RM)',
-        zh: '24 VDC (EPS S/SS 線供電) · 由 4090-9002 (RM) 端子 6-7 (NO) 導通啟動',
-        en: '24 VDC (EPS S/SS Line) · Energize-to-activate via 4090-9002 (RM) Pins 6-7 (NO)'
-      },
-      pinout: '+EPS -> 6(COM), 7(NO) -> Horn(+), Horn(-) -> -EPS',
-      eol: { vi: 'Không dùng trên nhánh RM (10 kΩ nếu dùng 4090-9007)', zh: 'RM 迴路無需電阻 (若用 4090-9007 則裝 10 kΩ)', en: 'None on RM circuit (10 kΩ if driven by 4090-9007)' },
-      source: '4. SO DO DAU DAY / TT-2506068 p.22 & DS-24002',
-      lessonSlug: 'horn-strobe'
-    },
-    {
       id: 'protector-h100', model: 'PROTECTOR Model H · H100-FF', image: 'assets/devices/protector-h100.webp', brand: 'PROTECTOR 承弘', category: 'field',
       name: { vi: 'Van báo động 流水檢知裝置 (alarm valve)', zh: '流水檢知裝置 (自動警報逆止閥)', en: 'Alarm valve (water flow detector)' },
       specs: { vi: '100 NB · mặt bích ANSI 150 · lắp đứng · trim áp biến thiên + bình trễ RC-9 · 0,15–1,75 MPa', zh: '100 NB · ANSI 150 法蘭 · 垂直安裝 · 變壓配件 + 延遲室 RC-9 · 0.15–1.75 MPa', en: '100 NB · ANSI 150 flanges · vertical · variable-pressure trim + RC-9 retard chamber · 0.15–1.75 MPa' },
@@ -470,40 +416,6 @@
       source: 'Site photo · 8. REPORT / CAU_HOI_BAI_6_CUA_TU (9, 10)', lessonSlug: 'magnetic-door-lock'
     },
     {
-      id: 'deluge-zone', model: 'RFD-3000 + PROC023 + 一齊開放閥', brand: 'Simplex / Protector', category: 'deluge_co2',
-      name: { vi: 'Hệ thống Xả nước Thông tầng (Đầu báo lửa IR3 + Van tràn ngập)', zh: '放水型撒水系統 (紅外線火焰感知器 + 放水模組箱)', en: 'Atrium Open-Type Deluge System (IR3 Flame + Solenoid)' },
-      specs: {
-        vi: 'Logic AND (Khói + Lửa IR3) -> Đếm ngược -> 4090-9005 (SRP) mở van điện từ · Đầu phun hở 120–3210 L/min',
-        zh: 'AND 雙重偵測 (煙霧 + IR3 火焰) -> 倒數預警 -> 4090-9005 開啟電磁閥 · 開放式噴頭 120–3210 L/min',
-        en: 'AND-gate (Smoke + IR3 Flame) -> Countdown -> 4090-9005 SRP solenoid release · Open nozzles 120–3210 L/min'
-      },
-      pinout: {
-        vi: 'TB11-12: SDD Lửa (4090-9101) | TB13-14: SDR Solenoid (4090-9005) | TB17-18: SDP Áp lực (4090-9118)',
-        zh: 'TB11-12：SDD 火焰 (4090-9101) | TB13-14：SDR 電磁閥 (4090-9005) | TB17-18：SDP 壓力開關 (4090-9118)',
-        en: 'TB11-12: SDD Flame (4090-9101) | TB13-14: SDR Solenoid (4090-9005) | TB17-18: SDP Pressure (4090-9118)'
-      },
-      eol: { vi: '3.3 kΩ (Lửa) · 6.8 kΩ (Áp lực)', zh: '3.3 kΩ (火焰迴路) · 6.8 kΩ (壓力開關)', en: '3.3 kΩ (Flame IDC) · 6.8 kΩ (Pressure Switch)' },
-      source: '13.放水型資料 / SIMPLEX 1010906.pdf',
-      lessonSlug: 'atrium-deluge-zone'
-    },
-    {
-      id: 'co2-viking', model: 'Thermotech 302-EPM + Viking CO2', brand: 'Thermotech / Viking', category: 'deluge_co2',
-      name: { vi: 'Hệ thống chữa cháy khí CO2 (Đầu báo phòng nổ 135/194°F & Van chai)', zh: 'CO2 氣體自動滅火設備 (防爆定溫感知器 & 鋼瓶閥)', en: 'CO2 Automatic Suppression Hardware' },
-      specs: {
-        vi: 'Đầu báo phòng nổ 302-EPM-135 / 194 · Công tắc áp suất thấp 876530 · Đầu phun 186193',
-        zh: '防爆定溫感知器 302-EPM-135 / 194 · 低壓洩漏監視開關 876530 · CO2 噴頭 186193',
-        en: 'Explosion-proof heat detectors 302-EPM-135 / 194 · Low-pressure switch 876530 · CO2 nozzle 186193'
-      },
-      pinout: {
-        vi: 'Tủ 4004R xuất 3 cặp tiếp điểm khô (Lỗi / Báo động / Đã xả) vào 3 × 4090-9001 (IM)',
-        zh: '4004R 輸出三組乾接點 (故障 / 警報 / 釋放) 接入 3 × 4090-9001 (IM)',
-        en: '4004R outputs 3 dry contacts (Fault / Pre-Alarm / Released) into 3 × 4090-9001 (IM)'
-      },
-      eol: { vi: '3 × 6.8 kΩ trên 3 module IM', zh: '3 × 6.8 kΩ (3 顆 IM 監視模組)', en: '3 × 6.8 kΩ across 3 IM modules' },
-      source: '16. DS-25002-4 & TT-2506068 p.13',
-      lessonSlug: 'co2-suppression'
-    },
-    {
       id: 'bosch-pa', model: 'PLL-FMCP-TW + PRA-AD608 + MPS3', brand: 'BOSCH / RADISTAR', category: 'pa',
       name: { vi: 'Tủ Truyền thanh Khẩn cấp Bosch PRAESENSA (Rack 41U RA1-41-750)', zh: 'BOSCH 緊急廣播系統機櫃 (41U)', en: 'Bosch PRAESENSA Emergency PA Rack' },
       specs: {
@@ -521,28 +433,172 @@
       lessonSlug: 'bosch-pa-override'
     },
     {
-      id: 'em-exit', model: 'SH-52E / SH-201CSH / LS Radio', brand: '仙暉 / LS', category: 'em',
-      name: { vi: 'Đèn Khẩn cấp, Đèn EXIT BH & Hệ thống Hỗ trợ Vô tuyến PCCC', zh: '緊急照明燈 / 避難標示燈 / 消防無線電輔助設備', en: 'Emergency Light, BH Exit Sign & Fire Radio Assist' },
-      specs: {
-        vi: 'Cấp nguồn PVC 5.5mm² (2C) + Tiếp địa 2.0mm² G/Y · Tự chuyển pin khi mất lưới AC · Cáp đồng trục rò sóng LS',
-        zh: '電源 EM 5.5mm² PVC (2C) + 2.0mm² 綠黃接地 · 斷電自動切換預備電池 · LS 洩波同軸電纜',
-        en: 'PVC 5.5mm² (2C) + 2.0mm² G/Y PE ground · Auto battery transfer on AC loss · LS leaky coaxial radio system'
-      },
-      pinout: {
-        vi: 'AC 110/220V (EM 5.5mm²) + PE (2.0mm²) -> Mạch sạc & ắc quy Ni-Cd/LiFePO4 nội bộ',
-        zh: 'AC 110/220V (EM 5.5mm²) + PE (2.0mm²) -> 內部充電迴路與預備電池',
-        en: 'AC 110/220V (EM 5.5mm²) + PE (2.0mm²) -> Internal charger & Ni-Cd/LiFePO4 battery'
-      },
-      eol: NONE_EOL,
-      source: '16. DS-24008-4 & DS-24009-3',
-      lessonSlug: 'em-exit-radio'
+      id: '4004r', model: 'Simplex 4004R · 4004-9302', brand: 'Simplex', category: 'panel',
+      name: { vi: 'Tủ điều khiển xả khí CO₂', zh: '二氧化碳釋放控制盤', en: 'CO₂ release control panel' },
+      specs: { vi: '4 IDC Class B · 2 NAC 2 A · 2 mạch xả RAC 2 A · 2 SPM · rơ-le phụ 2 A @ 30 VDC · trễ tự động 0–60 s, trễ tay 0–30 s', zh: '4 組 IDC Class B · 2 組 NAC 2 A · 2 組 RAC 2 A · 2 組 SPM · 輔助繼電器 2 A @ 30 VDC · 自動延遲 0–60 s、手動 0–30 s', en: '4 Class B IDCs · 2 NACs 2 A · 2 releasing circuits 2 A · 2 SPMs · auxiliary relays 2 A @ 30 VDC · automatic delay 0–60 s, manual 0–30 s' },
+      pinout: { vi: '故障 / 警報 / 釋放 → 3 × 4090-9001. Catalogue không ghi số cọc', zh: '故障 / 警報 / 釋放 → 3 × 4090-9001，型錄無端子號', en: '故障 / 警報 / 釋放 → 3 × 4090-9001. No terminal numbers in the catalogue' }, eol: { vi: '3,3 kΩ (IDC, SPM) · 10 kΩ (NAC) · 6,8 kΩ (IM)', zh: '3.3 kΩ (IDC、SPM) · 10 kΩ (NAC) · 6.8 kΩ (IM)', en: '3.3 kΩ (IDC, SPM) · 10 kΩ (NAC) · 6.8 kΩ (IM)' },
+      source: 'DS-25002-4 (3-1…3-7) · TT-2506068 #11', url: 'https://www.lifesafetycom.com/wp-content/uploads/2026/04/4004-9302-datasheet.pdf', lessonSlug: 'co2-suppression'
+    },
+    {
+      id: '4090-9005', model: '4090-9005 (SRP)', brand: 'Simplex', category: 'module',
+      name: { vi: 'Module kích và giám sát van điện từ', zh: '釋放監視模組', en: 'Suppression release peripheral' },
+      specs: { vi: 'Nhận 24 VDC (SCN) và IDNet (SB) · cấp điện cho van điện từ khi có lệnh · giám sát cuộn dây · tối đa 2 A', zh: '接收 24 VDC (SCN) 與 IDNet (SB) · 依命令供電至電磁閥 · 監視線圈 · 最大 2 A', en: 'Takes 24 VDC (SCN) and IDNet (SB) · powers the solenoid on command · supervises the coil · 2 A maximum' },
+      pinout: 'IDNet + / − | NAC IN + / − (SCN) | NAC OUT + / − → RM 5–6 → TB15–16', eol: { vi: 'Bộ giám sát cuộn dây 2081-9046 tại van', zh: '閥端 2081-9046 線圈監視模組', en: '2081-9046 coil supervisory module at the valve' },
+      source: '1010906.pdf · manual 4090-9005', url: 'https://www.manualslib.com/manual/813204/Simplex-4010.html?page=5', lessonSlug: 'atrium-panel-link'
+    },
+    {
+      id: 'nb701-gr2-u', model: 'NB701-GR2-U', image: 'assets/devices/nb701-gr2-u.webp', brand: 'Wizmart', category: 'sensor',
+      name: { vi: 'Đầu dò rò khí gas', zh: '瓦斯漏氣檢知器', en: 'Gas leak detector' },
+      specs: { vi: 'Đốt xúc tác · 12–24 VDC · 53 mA chờ / 90 mA báo ở 24 V · dưới 25 %LEL · ≥ 85 dB · Ø102 × 40,5 mm · 5 năm', zh: '接觸燃燒式 · 12–24 VDC · 24 V 待機 53 mA / 警報 90 mA · 低於 25 %LEL · ≥ 85 dB · Ø102 × 40.5 mm · 5 年', en: 'Catalytic · 12–24 VDC · 53 mA standby / 90 mA alarm at 24 V · below 25 %LEL · ≥ 85 dB · Ø102 × 40.5 mm · 5 years' },
+      pinout: '−DC | +DC | ALARM1 ×2 | ALARM2 ×2 | TROUBLE ×2', eol: '6.8 kΩ · ALARM1',
+      source: 'DS-25001-2 (3-143…3-145) · 9.HE THONG BAO CHAY GAS.dwg', lessonSlug: 'gas-leak-detector'
+    },
+    {
+      id: 'horn-strobe', model: 'System Sensor L-Series', image: 'assets/devices/horn-strobe.webp', brand: 'System Sensor', category: 'field',
+      name: { vi: 'Còi đèn báo cháy 聲光警報', zh: '聲光警報器', en: 'Horn strobe' },
+      specs: { vi: 'Còi đèn trong nhà loại gắn tường và trần · 24 VDC · chọn mức sáng và âm lượng tại thiết bị', zh: '室內壁掛與吸頂式聲光警報 · 24 VDC · 亮度與音量可於設備設定', en: 'Indoor wall and ceiling horn strobe · 24 VDC · field-selectable candela and volume' },
+      pinout: 'EPS + → RM 6 (COM), RM 7 (NO) → + | EPS − → −', eol: { vi: 'Không dùng trên nhánh RM', zh: 'RM 迴路無需電阻', en: 'None on the RM circuit' },
+      source: 'DS-25001-2 (3-135…3-137) · TT-2506068', lessonSlug: 'horn-strobe'
+    },
+    {
+      id: 'deluge-zone', model: 'PROTECTOR Model H3', image: 'assets/devices/deluge-zone.webp', brand: 'PROTECTOR', category: 'deluge_co2',
+      name: { vi: 'Van xả 一齊開放閥', zh: '一齊開放閥', en: 'Deluge valve' },
+      specs: { vi: 'Gang cầu · 1,4–17,5 bar · mặt bích ANSI 150 · lắp đứng hoặc ngang · xả bằng van điện từ hoặc bằng tay', zh: '球墨鑄鐵 · 1.4–17.5 bar · ANSI 150 法蘭 · 立式或臥式 · 電磁或手動開啟', en: 'Ductile iron · 1.4–17.5 bar · ANSI 150 flange · vertical or horizontal · opened by solenoid or by hand' },
+      pinout: { vi: 'Thiết bị thủy lực, van điện từ và công tắc áp lực gắn ngoài', zh: '水力設備，外接電磁閥與壓力開關', en: 'Hydraulic device with external solenoid and pressure switch' }, eol: '—',
+      source: '放水型撒水設備型錄 (3-14)', lessonSlug: 'atrium-panel-link'
+    },
+    {
+      id: 'atrium-central-panel', model: '4100ES · 放水型中央控制盤', image: 'assets/devices/atrium-central-panel.webp', brand: 'Simplex', category: 'deluge_co2',
+      name: { vi: 'Tủ trung tâm hệ xả nước thông tầng', zh: '放水型中央控制盤', en: 'Atrium discharge central panel' },
+      specs: { vi: 'Đặt cạnh FACP ở 防災中心 · 23 phím và đèn vùng · AC 110–120 V hoặc 220–240 V', zh: '設於防災中心火警總機旁 · 23 組分區按鍵與燈 · AC 110–120 V 或 220–240 V', en: 'Next to the FACP in 防災中心 · 23 zone keys and lamps · AC 110–120 V or 220–240 V' },
+      pinout: '啟動點 ← IO 6–7 | 故障 → IO 1–2 | 運轉監視 → MM 7–8', eol: '6.8 kΩ · 3.3 kΩ',
+      source: '放水型撒水設備型錄 (3-1) · TT-2506068 #5', lessonSlug: 'atrium-panel-link'
+    },
+    {
+      id: 'atrium-local-panel', model: '4009-9201', image: 'assets/devices/atrium-local-panel.webp', brand: '承安 / Simplex', category: 'deluge_co2',
+      name: { vi: 'Tủ điều khiển hiện trường', zh: '放水型現場控制盤', en: 'Local discharge panel' },
+      specs: { vi: '360 × 660 × 180 mm · 1–8 vùng · AC 110/220 V 300 W, 24 VDC 2 A · chuyển quyền trung tâm / hiện trường, phím xả và 放水停止', zh: '360 × 660 × 180 mm · 1–8 區 · AC 110/220 V 300 W、DC 24 V 2 A · 中央/現場切換、放水鍵、放水停止', en: '360 × 660 × 180 mm · 1–8 zones · AC 110/220 V 300 W, 24 VDC 2 A · central / local transfer, discharge keys and 放水停止' },
+      pinout: 'SB / SA | SCN | SCM → TB1–8', eol: { vi: 'Không dùng', zh: '無需使用', en: 'None' },
+      source: '放水型撒水設備型錄 (3-2)', lessonSlug: 'atrium-panel-link'
+    },
+    {
+      id: 'nittan-flame', model: 'NITTAN PR2B-P-009', image: 'assets/devices/nittan-flame.webp', brand: 'NITTAN', category: 'deluge_co2',
+      name: { vi: 'Đầu báo lửa hồng ngoại', zh: '紅外線式火焰探測器', en: 'Infrared flame detector' },
+      specs: { vi: '24 VDC · 110 µA lúc giám sát · hai bước sóng hồng ngoại · tầm 25–35 m, góc 100° · −10…+50 °C', zh: 'DC 24 V · 監視 110 µA · 雙波長紅外線 · 距離 25–35 m、視角 100° · −10…+50 °C', en: '24 VDC · 110 µA standby · dual-band infrared · 25–35 m range, 100° view · −10…+50 °C' },
+      pinout: 'L / C ← TB11 / TB12 (SDD)', eol: '3.3 kΩ',
+      source: '放水型撒水設備型錄 (3-21)', lessonSlug: 'atrium-panel-link'
+    },
+    {
+      id: 'parker-7321b', model: 'Parker 7321B', image: 'assets/devices/parker-7321b.webp', brand: 'Parker', category: 'deluge_co2',
+      name: { vi: 'Van điện từ kích van xả', zh: '一齊開放閥啟動電磁閥', en: 'Deluge valve solenoid' },
+      specs: { vi: '24 VDC · 16 W theo ví dụ đặt hàng · thường đóng · kiểu màng', zh: 'DC 24 V · 依訂購範例 16 W · 常閉 · 膜片式', en: '24 VDC · 16 W per the ordering example · normally closed · diaphragm type' },
+      pinout: 'TB15 / TB16 (SDR) → 2081-9046 → + / −', eol: '2081-9046',
+      source: '放水型撒水設備型錄 (3-3)', lessonSlug: 'atrium-panel-link'
+    },
+    {
+      id: 'potter-ps10', model: 'Potter PS10', image: 'assets/devices/potter-ps10.webp', brand: 'Potter', category: 'deluge_co2',
+      name: { vi: 'Công tắc áp lực báo có nước', zh: '放水壓力開關', en: 'Waterflow pressure switch' },
+      specs: { vi: 'Tác động 4–8 psi, chỉnh 4–15 psi · SPDT 10,1 A 125/250 VAC, 2 A 30 VDC · tối đa 300 psi', zh: '4–8 psi 動作，可調 4–15 psi · SPDT 10.1 A 125/250 VAC、2 A 30 VDC · 最大 300 psi', en: 'Trips at 4–8 psi, adjustable 4–15 psi · SPDT 10.1 A 125/250 VAC, 2 A 30 VDC · 300 psi maximum' },
+      pinout: 'C / NO → TB17 / TB18 (SDP)', eol: '6.8 kΩ',
+      source: '放水型撒水設備型錄 (3-4)', lessonSlug: 'atrium-panel-link'
+    },
+    {
+      id: '302-epm', model: 'Thermotech 302-EPM-135 / -194', image: 'assets/devices/302-epm.webp', brand: 'Thermotech', category: 'deluge_co2',
+      name: { vi: 'Đầu báo nhiệt chống nổ', zh: '防爆定溫探測器', en: 'Explosion-proof heat detector' },
+      specs: { vi: '135 °F (57 °C) và 194 °F (90 °C) · tiếp điểm thường hở', zh: '135 °F (57 °C) 與 194 °F (90 °C) · 常開接點', en: '135 °F (57 °C) and 194 °F (90 °C) · normally open contact' },
+      pinout: '4004R IDC1 / IDC2', eol: '3.3 kΩ',
+      source: 'DS-25002-4 (3-21)', lessonSlug: 'co2-suppression'
+    },
+    {
+      id: 'sdef-bell', model: 'SANCTITY SDEF-PBD24-01', image: 'assets/devices/sdef-bell.webp', brand: '三左 Sanctity', category: 'deluge_co2',
+      name: { vi: 'Chuông báo cháy chống nổ', zh: '防爆警鈴', en: 'Explosion-proof bell' },
+      specs: { vi: '24 VDC, nguồn từ 500 mA trở lên · Ø126 × W175 × H167 mm · Ex d IIC T6', zh: 'DC 24 V，供電 500 mA 以上 · Ø126 × W175 × H167 mm · Ex d IIC T6', en: '24 VDC, supply of 500 mA or more · Ø126 × W175 × H167 mm · Ex d IIC T6' },
+      pinout: '4004R NAC1 + / −', eol: '10 kΩ',
+      source: 'DS-25002-4 (3-42)', lessonSlug: 'co2-suppression'
+    },
+    {
+      id: 'co2-viking', model: 'Viking CO₂ HP · QRV-TD', image: 'assets/devices/co2-viking.webp', brand: 'Viking', category: 'deluge_co2',
+      name: { vi: 'Dàn bình CO₂', zh: '二氧化碳鋼瓶組', en: 'CO₂ cylinder bank' },
+      specs: { vi: '45 kg / 67,5 L mỗi bình · phòng dầu C1 159,1 kg, D1 278,9 kg · giám sát mất khí 876530 · ảnh minh họa trong catalogue', zh: '每支 45 kg / 67.5 L · C1 油室 159.1 kg、D1 278.9 kg · 876530 失壓監視 · 型錄參考圖', en: '45 kg / 67.5 L per cylinder · C1 oil room 159.1 kg, D1 278.9 kg · 876530 loss monitor · reference photo in the catalogue' },
+      pinout: { vi: 'Mở bằng van điện từ VZ 887363 hoặc bằng tay', zh: '由電磁閥 VZ 887363 或手動開啟', en: 'Opened by the VZ 887363 solenoid or by hand' }, eol: '—',
+      source: 'DS-25002-4 (3-77, 3-99)', lessonSlug: 'co2-suppression'
+    },
+    {
+      id: 'co2-solenoid', model: 'Viking VZ 887363', image: 'assets/devices/co2-solenoid.webp', brand: 'Viking', category: 'deluge_co2',
+      name: { vi: 'Van điện từ mở bình CO₂', zh: 'CO₂ 鋼瓶電磁閥', en: 'CO₂ cylinder solenoid' },
+      specs: '24 VDC · 25 W · 1.04 A · IP54',
+      pinout: '4004R RAC1 → 2081-9046 → + / −', eol: '2081-9046',
+      source: 'DS-25002-4 (3-74)', lessonSlug: 'co2-suppression'
+    },
+    {
+      id: 'sh-52e', model: 'SH-52E-AF / SH-52E-C', image: 'assets/devices/sh-52e.webp', brand: '仙暉', category: 'em',
+      name: { vi: 'Đèn chiếu sáng khẩn cấp', zh: '緊急照明燈', en: 'Emergency light' },
+      specs: { vi: 'AC 110/220 V 60 Hz · LED 3,64 W · NiMH 3,6 V 1200 mAh · sạc 48 h, sáng ≥ 90 phút · âm trần Ø175 × 30, gắn nổi Ø149 × 33 mm', zh: 'AC 110/220 V 60 Hz · LED 3.64 W · NiMH 3.6 V 1200 mAh · 充電 48 h、點亮 ≥ 90 分 · 嵌入 Ø175 × 30、明裝 Ø149 × 33 mm', en: 'AC 110/220 V 60 Hz · 3.64 W LED · NiMH 3.6 V 1200 mAh · 48 h charge, ≥ 90 min · recessed Ø175 × 30, surface Ø149 × 33 mm' },
+      pinout: 'L | N | PE (EM 5.5 mm² × 2C + 2.0 mm²)', eol: { vi: 'Không dùng', zh: '無需使用', en: 'None' },
+      source: 'DS-24008-4 (3-1…3-3)', lessonSlug: 'em-exit-radio'
+    },
+    {
+      id: 'sh-201csh', model: 'SH-201CSH-EX-L / SH-201CSH-L', image: 'assets/devices/sh-201csh.webp', brand: '仙暉', category: 'em',
+      name: { vi: 'Đèn lối ra và đèn chỉ hướng', zh: '出口標示燈與避難方向指示燈', en: 'Exit and direction signs' },
+      specs: { vi: 'Cấp BH · AC 110/220 V · 2,8 W · 216 × 256 × 25 mm · NiCd 3,6 V 600 mAh · sạc 24 h, sáng ≥ 60 phút', zh: 'BH 級 · AC 110/220 V · 2.8 W · 216 × 256 × 25 mm · NiCd 3.6 V 600 mAh · 充電 24 h、≥ 60 分', en: 'BH grade · AC 110/220 V · 2.8 W · 216 × 256 × 25 mm · NiCd 3.6 V 600 mAh · 24 h charge, ≥ 60 min' },
+      pinout: 'L | N | PE (EM 5.5 mm² × 2C + 2.0 mm²)', eol: { vi: 'Không dùng', zh: '無需使用', en: 'None' },
+      source: 'DS-24008-4 (3-10)', lessonSlug: 'em-exit-radio'
+    },
+    {
+      id: 'ls-radio', model: 'LS RFCX-FR 22D · HFC-FR 12D', image: 'assets/devices/ls-radio.webp', brand: 'LS', category: 'em',
+      name: { vi: 'Cáp đồng trục rò sóng PCCC', zh: '洩波同軸電纜', en: 'Leaky coaxial cable' },
+      specs: { vi: '50 Ω · 7/8" · dải 150 MHz · bộ chia DMSS PD-250-1556N 155 ± 6 MHz · tải cuối 10W-DL', zh: '50 Ω · 7/8" · 150 MHz 頻段 · 分配器 DMSS PD-250-1556N 155 ± 6 MHz · 終端 10W-DL', en: '50 Ω · 7/8" · 150 MHz band · DMSS PD-250-1556N divider 155 ± 6 MHz · 10W-DL termination' },
+      pinout: { vi: 'Hộp đầu nối → bộ chia → cáp rò sóng → tải 50 Ω', zh: '端子箱 → 分配器 → 洩波電纜 → 50 Ω 終端', en: 'Terminal box → divider → leaky coax → 50 Ω load' }, eol: '50 Ω',
+      source: 'DS-24009-3 (3-1, 3-12)', lessonSlug: 'em-exit-radio'
+    },
+    {
+      id: 'radio-box', model: '屋外端子箱 (SUS)', image: 'assets/devices/radio-box.webp', brand: 'DMSS', category: 'em',
+      name: { vi: 'Hộp đầu nối vô tuyến cho lính cứu hỏa', zh: '消防隊專用無線電端子箱', en: 'Fire service radio terminal box' },
+      specs: { vi: 'Ngoài nhà: inox 2,0 mm, 338 × 280 × 170 mm, màu đỏ · trong hộp có tải cuối và 5 m cáp nối', zh: '屋外：SUS 2.0t、338 × 280 × 170 mm、紅色 · 內附終端阻抗與 5 m 射頻電纜', en: 'Outdoor: 2.0 mm stainless, 338 × 280 × 170 mm, red · termination and a 5 m RF cable inside' },
+      pinout: 'RF 50 Ω', eol: { vi: 'Không dùng', zh: '無需使用', en: 'None' },
+      source: 'DS-24009-3 (3-18)', lessonSlug: 'em-exit-radio'
+    },
+    {
+      id: 'elevator-controller', model: '電梯控制盤', brand: '—', category: 'field',
+      name: { vi: 'Tủ điều khiển thang máy', zh: '電梯控制盤', en: 'Elevator controller' },
+      specs: { vi: 'Chưa có catalogue. Nhận tiếp điểm khô 6–7 của 4090-9002 để gọi thang về tầng lánh nạn', zh: '尚無型錄。接收 4090-9002 之 6–7 乾接點，召回至避難層', en: 'No catalogue yet. Takes the 6–7 dry contact of the 4090-9002 to recall the car to the exit floor' },
+      pinout: '火警訊號 ← RM 6–7', eol: { vi: 'Không dùng', zh: '無需使用', en: 'None' },
+      source: 'TT-2506068 · 建築物昇降設備規範 §2.15.5', url: 'https://www.nlma.gov.tw/uploads/files/164bc93489bf6b2af2c4600e420f10bd.pdf', lessonSlug: 'elevator-recall'
+    },
+    {
+      id: 'float-switch', model: '浮球開關', brand: '—', category: 'field',
+      name: { vi: 'Công tắc phao báo cạn bể', zh: '水池減水浮球開關', en: 'Low-level float switch' },
+      specs: { vi: 'Chưa có catalogue. Bài giả định tiếp điểm khô thường hở, đóng khi nước cạn', zh: '尚無型錄。假設為常開乾接點，低水位時閉合', en: 'No catalogue yet. The lesson assumes a normally open dry contact that closes at low water' },
+      pinout: 'IM 4–3 (IN+ / IN−)', eol: '6.8 kΩ',
+      source: 'TT-2506068 · 水池減水警報', lessonSlug: 'water-tank-low'
+    },
+    {
+      id: 'gas-lamp', model: '瓦斯漏氣表示燈', brand: '—', category: 'field',
+      name: { vi: 'Đèn báo rò gas', zh: '瓦斯漏氣表示燈', en: 'Gas warning lamp' },
+      specs: { vi: '24 VDC, màu vàng. Chưa có catalogue ghi mã hàng', zh: 'DC 24 V、黃色，尚無型錄型號', en: '24 VDC, yellow. No catalogue gives a model yet' },
+      pinout: 'IO 7 → + | −DC → −', eol: { vi: 'Không dùng', zh: '無需使用', en: 'None' },
+      source: '9.HE THONG BAO CHAY GAS.dwg', lessonSlug: 'gas-leak-detector'
+    },
+    {
+      id: 'generator-panel', model: '發電機盤 / ATS', brand: '—', category: 'field',
+      name: { vi: 'Tủ máy phát điện', zh: '發電機控制盤', en: 'Generator panel' },
+      specs: { vi: 'Chưa có catalogue. Nhận lệnh khởi động, trả 運轉監視 và 故障監視 bằng tiếp điểm khô', zh: '尚無型錄。接收啟動命令，以乾接點回報運轉與故障', en: 'No catalogue yet. Takes the start command and returns running and fault as dry contacts' },
+      pinout: '啟動點 ← IO 6–7 | 運轉監視 → IO 1–2 | 故障監視 → IM 4–3', eol: '6.8 kΩ × 2',
+      source: 'TT-2506068 · Deep Sea DSE7320 (tham khảo)', url: 'https://www.deepseaelectronics.com/genset/auto-mains-utility-failure-control-modules/dse7320-mkii/downloads/datasheet/849', lessonSlug: 'generator-em-outlet'
+    },
+    {
+      id: 'emergency-outlet', model: '緊急電源插座', brand: '—', category: 'field',
+      name: { vi: 'Ổ cắm khẩn cấp cho lính cứu hỏa', zh: '緊急電源插座', en: 'Firefighters\' emergency outlet' },
+      specs: { vi: 'AC 110 V 15 A có tiếp địa · lắp cao 1–1,5 m · đèn đỏ phía trên · mạch riêng, theo điều 191 quy chuẩn thiết bị PCCC Đài Loan', zh: 'AC 110 V 15 A 接地型 · 高度 1–1.5 m · 上方紅色表示燈 · 專用回路 (設置標準第 191 條)', en: 'AC 110 V 15 A grounded · mounted at 1–1.5 m · red lamp above · dedicated circuit, per article 191 of the Taiwan fire equipment standard' },
+      pinout: '電源插座故障 → IM#2 4–3 | SC1 22 mm² × 2C + 8 mm²', eol: '6.8 kΩ',
+      source: 'TT-2506068 · 各類場所消防安全設備設置標準', url: 'https://law.moj.gov.tw/LawClass/LawAll.aspx?PCode=D0120029', lessonSlug: 'generator-em-outlet'
     }
   ];
   // Match the installed equipment to its single catalogue record in every lesson.
   root.FAWired.lessonDevices = function (lesson) {
     var tags = lesson.modules.join(' ').toLowerCase();
     var models = new Set();
-    if (lesson.sceneType !== 'em_exit') models.add('4100es');
+    if (lesson.sceneType !== 'em_exit' && !lesson.noFacp) models.add('4100es');
     var topo = root.FAWired.Stage3D.collectLessonTopology(lesson);
     topo.modules.forEach(function (module) { models.add(root.FAWired.StageModels.PIN_DEFS[module.type].model); });
     if (topo.eps) models.add('eps-cabinet');
@@ -551,7 +607,7 @@
         ['pbl', 'multi_shutter', 'dual_dampers'].includes(lesson.sceneType)) models.add('pbl-domino');
     if (lesson.sceneType === 'dual_dampers' || lesson.eolValue || /shutter/.test(lesson.sceneType)) models.add('4081-eols');
     return root.FAWired.CATALOGUE_DEVICES.filter(function (dev) {
-      return models.has(dev.id) || tags.includes(dev.id);
+      return models.has(dev.id) || tags.includes(dev.id) || (lesson.devices || []).includes(dev.id);
     });
   };
 })(window);

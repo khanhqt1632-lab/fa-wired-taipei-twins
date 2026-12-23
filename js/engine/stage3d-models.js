@@ -92,7 +92,7 @@
    * Terminal endpoint classification / normalisation
    * ------------------------------------------------------------------ */
   var SOURCE_DEVS = { FACP: 1, EPS: 1, DB: 1, FA: 1, '4004R': 1 };
-  var MODULE_RE = /^(IM|IO|RM|MM|ISO|SRP)(\d*)$/;
+  var MODULE_RE = /^(IM|IO|RM|MM|ISO)(\d*)$/;
 
   function parseEndpoint(ep) {
     var idx = ep.indexOf(':');
@@ -114,7 +114,7 @@
     RM: { count: 8, model: '4090-9002', emptyBlocks: true, pins: { 1: null, 2: null, 3: '+IDNET', 4: '-IDNET', 5: 'N.C.', 6: 'COM', 7: 'N.O.', 8: null } },
     IO: { count: 8, model: '4090-9118', pins: { 1: 'MON+', 2: 'MON-', 3: '+IDNET', 4: '-IDNET', 5: 'N.C.', 6: 'COM', 7: 'N.O.', 8: null } },
     MM: { count: 8, model: '4090-9101', pins: { 1: '+24V', 2: '0V', 3: '+IDNET', 4: '-IDNET', 5: 'ZPWR+', 6: 'ZPWR-', 7: 'IDC+', 8: 'IDC-' } },
-    ISO: { count: 8, model: '4090-9116', pins: { 1: null, 2: null, 3: '+IDNET A', 4: '-IDNET A', 5: null, 6: null, 7: '+IDNET B', 8: '-IDNET B' } },
+    ISO: { count: 8, model: '4090-9116', emptyBlocks: true, pins: { 1: null, 2: null, 3: '+IDNET A', 4: '-IDNET A', 5: null, 6: null, 7: '+IDNET B', 8: '-IDNET B' } },
     SRP: { count: 8, model: '4090-9005', pins: { 1: 'SOL+', 2: 'SOL-', 3: '+IDNET', 4: '-IDNET', 5: '24V+', 6: '24V-', 7: null, 8: null } }
   };
 
@@ -122,7 +122,8 @@
   function buildModule(dev, type, sim) {
     var def = PIN_DEFS[type] || PIN_DEFS.IO;
     if (type === 'MM') return buildZoneModule(dev, def, sim);
-    if (type === 'IO' || type === 'RM') return buildRelayIAM(dev, def, sim);
+    // 4090-9116 dùng cùng kiểu vỏ 105 × 105 × 35 mm (S4090-0005).
+    if (type === 'IO' || type === 'RM' || type === 'ISO') return buildRelayIAM(dev, def, sim);
     var g = new THREE.Group();
     var screws = [];
     var small = def.count === 4;
@@ -145,7 +146,7 @@
       var col = p <= perCol ? -1 : 1;
       var row = (p - 1) % perCol;
       // The 6.1 mounting view shows IM 2/4 above 1/3.
-      if (type === 'IM' && (sim.dampers || sim.pumpRoom || sim.alarmValve)) row = perCol - 1 - row;
+      if (type === 'IM' && (sim.dampers || sim.pumpRoom || sim.alarmValve || sim.kit)) row = perCol - 1 - row;
       var y = top - row * step;
       var fn = def.pins[p];
       var key = fn ? dev + ':' + p : null;
@@ -242,7 +243,7 @@
     var on = sim.idnetV > 0;
     var led = sphere(0.021, on ? 0xf43f35 : 0x631c1c, on);
     led.position.set(0.194, -0.225, 0.34); group.add(led);
-    var flatBoard = !!(sim.dampers || sim.pumpRoom || sim.fans || sim.alarmValve || sim.doorHolder);
+    var flatBoard = !!(sim.dampers || sim.pumpRoom || sim.fans || sim.alarmValve || sim.doorHolder || sim.kit);
     var lastPin = definition.emptyBlocks ? definition.count : 7;
     for (var pin = 1; pin <= lastPin; pin++) {
       var x = pin <= 4 ? -0.292 : 0.292;
@@ -265,7 +266,7 @@
       pinTag.position.set(x * 1.6, y + (flatBoard ? 0.058 : 0), 0.355); group.add(pinTag);
     }
     if (flatBoard || definition.emptyBlocks) {
-      var modelLabel = label((sim.pumpRoom ? dev.replace(/(\d)$/, ' #$1') : sim.fans || sim.doorHolder || definition.emptyBlocks ? dev : 'IO') + ' · ' + definition.model, { h: 0.12 });
+      var modelLabel = label((sim.pumpRoom ? dev.replace(/(\d)$/, ' #$1') : sim.fans || sim.doorHolder || sim.kit || definition.emptyBlocks ? dev : 'IO') + ' · ' + definition.model, { h: 0.12 });
       modelLabel.position.set(0, 0.61, 0.22);
       group.add(modelLabel);
     }
@@ -507,7 +508,7 @@
       }
       var gland = cyl(0.037, 0.037, 0.025, 20, 0x18222d);
       gland.rotation.z = Math.PI / 2;
-      var benchGland = !!(sim.dampers || sim.alarmValve || sim.doorHolder);
+      var benchGland = !!(sim.dampers || sim.alarmValve || sim.doorHolder || sim.kit);
       gland.position.set(0.59, 1.77 - index * (benchGland ? 0.094 : endpoints.length > 8 ? 0.11 : 0.15), benchGland ? 0.125 : -0.04);
       group.add(gland);
       cableEntries.push({ key: ep.key, mesh: gland });
@@ -683,6 +684,7 @@
   }
 
   function buildFieldDevice(lesson, state, sim) {
+    if (lesson.kit) return root.FAWired.FieldKit.buildField(lesson, state, sim, root.FAWired.StageModels.prims);
     var g = new THREE.Group();
     var screws = [], cableEntries = [], internalWires = [], details = {}, terminalSides = {};
     var anim = { spinners: [], blinkers: [], lerps: [], pulses: [] };
